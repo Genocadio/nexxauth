@@ -1,7 +1,7 @@
 package com.nexxserve.nexxauth.dto.request;
 
-import com.nexxserve.nexxauth.validation.ValidPassword;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public record ChangePasswordRequest(
 
@@ -9,7 +9,7 @@ public record ChangePasswordRequest(
         String currentPassword,
 
         @NotBlank(message = "New password is required")
-        @ValidPassword
+        @Size(max = 72, message = "Password must be at most 72 characters")
         String newPassword
 ) {
 }

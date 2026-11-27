@@ -37,7 +37,7 @@ public class OrganisationAuthConfig extends BaseEntity {
     private boolean passwordEnabled = true;
 
     @Column(name = "password_min_length", nullable = false)
-    private int passwordMinLength = 8;
+    private int passwordMinLength = 6;
 
     @Column(name = "password_max_length", nullable = false)
     private int passwordMaxLength = 72;

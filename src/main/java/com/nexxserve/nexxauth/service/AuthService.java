@@ -9,6 +9,7 @@ import com.nexxserve.nexxauth.dto.response.PlatformUserResponse;
 import com.nexxserve.nexxauth.entity.LogCategory;
 import com.nexxserve.nexxauth.entity.LogLevel;
 import com.nexxserve.nexxauth.entity.PlatformUser;
+import com.nexxserve.nexxauth.exception.BadRequestException;
 import com.nexxserve.nexxauth.exception.ConflictException;
 import com.nexxserve.nexxauth.exception.InvalidCredentialsException;
 import com.nexxserve.nexxauth.exception.ResourceNotFoundException;
@@ -19,6 +20,7 @@ import com.nexxserve.nexxauth.security.AuthenticatedUser;
 import com.nexxserve.nexxauth.security.JwtProperties;
 import com.nexxserve.nexxauth.security.JwtService;
 import com.nexxserve.nexxauth.util.Emails;
+import com.nexxserve.nexxauth.validation.PasswordValidator;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -128,6 +130,9 @@ public class AuthService {
         PlatformUser user = findById(requester.id());
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
             throw new InvalidCredentialsException();
+        }
+        if (!new PasswordValidator().isValid(request.newPassword(), null)) {
+            throw new BadRequestException("Password must be between 8 and 72 characters and at most 72 bytes (UTF-8)");
         }
         refreshTokenService.revokeAllForUser(user.getId());
         user.setPassword(passwordEncoder.encode(request.newPassword()));

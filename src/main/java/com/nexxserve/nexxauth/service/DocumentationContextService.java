@@ -107,7 +107,7 @@ public class DocumentationContextService {
                         authConfig.isOtpLoginEnabled(),
                         authConfig.isTwoFactorEnabled(),
                         authConfig.getVerificationMode())
-                        : new AuthConfig(AuthType.PASSWORD, true, 8, 72,
+                        : new AuthConfig(AuthType.PASSWORD, true, 6, 72,
                         false, false, false, false, false, false, false,
                         com.nexxserve.nexxauth.entity.VerificationDelivery.OTP),
                 sessionSettings != null

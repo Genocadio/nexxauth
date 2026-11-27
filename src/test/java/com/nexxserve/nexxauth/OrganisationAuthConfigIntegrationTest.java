@@ -46,11 +46,11 @@ class OrganisationAuthConfigIntegrationTest {
         long orgId = createOrganisation(boss, platform, "Default Org", "default-org");
         String configPath = platform + "/organisations/" + orgId + "/auth-config";
 
-        // defaults: PASSWORD auth, 8-72 length, no expiry, no history
+        // defaults: PASSWORD auth, 6-72 length, no expiry, no history
         mockMvc.perform(get(configPath).header("Authorization", bearer(boss)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authType").value("PASSWORD"))
-                .andExpect(jsonPath("$.passwordMinLength").value(8))
+                .andExpect(jsonPath("$.passwordMinLength").value(6))
                 .andExpect(jsonPath("$.passwordMaxLength").value(72))
                 .andExpect(jsonPath("$.passwordExpirationDays").value(0))
                 .andExpect(jsonPath("$.passwordHistoryCount").value(0))
@@ -100,6 +100,20 @@ class OrganisationAuthConfigIntegrationTest {
                 .andReturn();
         String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asText();
         mockMvc.perform(get(platform + "/organisations/" + orgId + "/users/me").header("Authorization", bearer(token)))
+                .andExpect(status().isOk());
+
+        // raising the minimum length further (e.g. to 16) enforces on new signups,
+        // while existing accounts with shorter passwords still log in normally
+        mockMvc.perform(patch(platform + "/organisations/" + orgId + "/auth-config")
+                        .header("Authorization", bearer(boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("passwordMinLength", 16))))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(orgAuth + "/login")
+                        .header("X-Client-Id", clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("organisationId", orgId, "identifier", "longer",
+                                "identifierType", "USERNAME", "password", "alongerpass"))))
                 .andExpect(status().isOk());
     }
 
@@ -241,7 +255,7 @@ class OrganisationAuthConfigIntegrationTest {
                 .andExpect(status().isOk());
         mockMvc.perform(get(platform + "/organisations/" + otherOrgId + "/auth-config").header("Authorization", bearer(boss)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.passwordMinLength").value(8));
+                .andExpect(jsonPath("$.passwordMinLength").value(6));
 
         // platform register/login are unaffected by org rules: a 9-char
         // password passes the platform's own 8-72 rule even though scope-org
