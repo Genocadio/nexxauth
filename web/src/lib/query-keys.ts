@@ -10,6 +10,10 @@ export const queryKeys = {
   organisations: ["organisations"] as const,
   organisation: (organisationId: number) => ["organisation", organisationId] as const,
   orgUsers: (organisationId: number) => [...queryKeys.organisation(organisationId), "users"] as const,
+  /** Filtered list; keeps orgUsers(orgId) as a prefix so every existing
+   * invalidation still refreshes all filtered views. */
+  orgUserList: (organisationId: number, params: { status?: string; search?: string }) =>
+    [...queryKeys.orgUsers(organisationId), params.status ?? "all", params.search ?? ""] as const,
   orgUser: (organisationId: number, userId: number) =>
     [...queryKeys.orgUsers(organisationId), userId] as const,
   orgRoles: (organisationId: number) => [...queryKeys.organisation(organisationId), "roles"] as const,

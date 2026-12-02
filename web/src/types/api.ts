@@ -120,6 +120,8 @@ export interface OrganisationUserResponse {
   email: string | null;
   phone: string | null;
   enabled: boolean;
+  /** Non-null while the account is soft-deleted and awaiting the 30-day purge. */
+  deletedAt: IsoDate | null;
   emailVerified?: boolean;
   phoneVerified?: boolean;
   emails?: OrganisationUserEmailResponse[];

@@ -238,6 +238,7 @@ Content-Type: application/json
 | `refreshToken` | **opaque** (not a JWT); single-use. `null` while a gating action is pending |
 | `expiresInSeconds` | access token lifetime in seconds |
 | `user.authTypes` | the user's enabled auth methods, e.g. `["PASSWORD"]` — empty when the user has no auth configured |
+| `user.deletedAt` | ISO timestamp while the account is soft-deleted; `null` once restored |
 | `user.roles` | the role **names** the user holds — never ids, never permissions (permissions are resolved server-side on every request) |
 | `actions` | pending org-user actions: `CHANGE_PASSWORD` (gating) and `UPDATE_PROFILE` (advisory) |
 
@@ -256,6 +257,26 @@ Content-Type: application/json
 ```
 
 `204 No Content`. Idempotent; revokes that refresh token.
+
+### 4.5 Delete account
+
+```http
+POST /auth/delete-account
+X-Client-Id: cli_...
+Content-Type: application/json
+
+{ "identifier": "<username/email/phone>", "password": "<password>" }
+```
+
+Replace `password` with `verificationCode` + `channel` (`EMAIL` or `SMS`) to
+prove ownership with a one-time code instead. This flow requires the same
+credential proof as `DELETE /users/me`, so knowing a session token is not
+enough. The account is soft-deleted (signed out, sign-in blocked) and
+permanently purged after 30 days.
+
+```json
+{ "success": true, "message": "Account successfully deleted. Your data will be permanently removed in 30 days." }
+```
 
 ---
 
@@ -317,14 +338,17 @@ endpoints below.
 |---|---|---|
 | `GET /organisations` | read the org itself (resolved from client) | org users of the org (no permission) |
 | `PATCH /organisations` | update identifier flags etc. | `SUPER_USER` |
-| `GET /users` | list users | read · `PERM_ORGANISATION_USER_READ` |
+| `GET /users` (`?status=&search=`) | list users; `status=deleted` includes accounts marked for deletion and `search` matches name/username/addresses/custom fields | read · `PERM_ORGANISATION_USER_READ` |
 | `POST /users` | create a user (optional `temporaryPassword`, `password`) | `SUPER_USER` · `PERM_ORGANISATION_USER_CREATE` |
 | `GET /users/me` | own profile | any org user |
 | `PATCH /users/me` | update own profile (first/last name, `metadata`) — completes `UPDATE_PROFILE` | any org user |
 | `POST /users/me/change-password` | change own password — completes `CHANGE_PASSWORD` | any org user |
+| `POST /users/me/delete-code` | send a re-authentication code to the caller's own email/phone | any org user |
+| `DELETE /users/me` | soft-delete own account — body requires `password` or `verificationCode` (+ optional `channel`) | any org user + re-authentication |
 | `GET /users/{userId}` | read one user | read · `PERM_ORGANISATION_USER_READ` |
-| `PATCH /users/{userId}` | update a user (roles, fields, password reset) | `SUPER_USER` · `PERM_ORGANISATION_USER_UPDATE` |
-| `DELETE /users/{userId}` | delete a user | `SUPER_USER` · `PERM_ORGANISATION_USER_DELETE` |
+| `PATCH /users/{userId}` | update a user (roles, fields, password reset); `{"enabled": true}` also restores a deleted account | `SUPER_USER` · `PERM_ORGANISATION_USER_UPDATE` |
+| `POST /users/{userId}/restore` | undo a soft delete: clears `deleted_at` and allows sign-in again | `SUPER_USER` · `PERM_ORGANISATION_USER_UPDATE` |
+| `DELETE /users/{userId}` | mark a user for deletion (30-day grace period) | `SUPER_USER` · `PERM_ORGANISATION_USER_DELETE` |
 | `GET /roles` | list roles (each carries its `permissions` + `isDefault`) | read · `PERM_ORGANISATION_USER_READ` |
 | `POST /roles` | create a role (`name`, `permissions`, optional `isDefault` — default roles are auto-assigned to new users on register) | `SUPER_USER` |
 | `GET /roles/{roleId}` | read one role | read · `PERM_ORGANISATION_USER_READ` |

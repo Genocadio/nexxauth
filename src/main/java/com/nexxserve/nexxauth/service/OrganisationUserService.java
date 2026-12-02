@@ -2,6 +2,7 @@ package com.nexxserve.nexxauth.service;
 
 import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
 import com.nexxserve.nexxauth.dto.request.CreateOrganisationUserRequest;
+import com.nexxserve.nexxauth.dto.request.DeleteOwnAccountRequest;
 import com.nexxserve.nexxauth.dto.request.UpdateOrganisationUserRequest;
 import com.nexxserve.nexxauth.dto.request.UpdateOwnProfileRequest;
 import com.nexxserve.nexxauth.dto.response.OrganisationUserResponse;
@@ -18,8 +19,10 @@ import com.nexxserve.nexxauth.exception.ForbiddenException;
 import com.nexxserve.nexxauth.exception.InvalidCredentialsException;
 import com.nexxserve.nexxauth.exception.ResourceNotFoundException;
 import com.nexxserve.nexxauth.mapper.OrganisationUserMapper;
+import com.nexxserve.nexxauth.repository.LogEntryRepository;
 import com.nexxserve.nexxauth.repository.OrganisationRoleRepository;
 import com.nexxserve.nexxauth.repository.OrganisationUserRepository;
+import com.nexxserve.nexxauth.repository.OrganisationVerificationTokenRepository;
 import com.nexxserve.nexxauth.security.OrgActor;
 import com.nexxserve.nexxauth.security.OrgUserPrincipal;
 import com.nexxserve.nexxauth.util.Emails;
@@ -42,6 +45,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -67,6 +71,8 @@ public class OrganisationUserService {
     private final OrganisationRefreshTokenService refreshTokenService;
     private final OrganisationUserFieldService userFieldService;
     private final OrganisationVerificationService verificationService;
+    private final OrganisationVerificationTokenRepository verificationTokenRepository;
+    private final LogEntryRepository logEntryRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthAuditService audit;
     private final AuthWebhookEmitter authWebhookEmitter;
@@ -81,6 +87,8 @@ public class OrganisationUserService {
                                    OrganisationRefreshTokenService refreshTokenService,
                                    OrganisationUserFieldService userFieldService,
                                    OrganisationVerificationService verificationService,
+                                   OrganisationVerificationTokenRepository verificationTokenRepository,
+                                   LogEntryRepository logEntryRepository,
                                    PasswordEncoder passwordEncoder, AuthAuditService audit,
                                    AuthWebhookEmitter authWebhookEmitter) {
         this.userRepository = userRepository;
@@ -94,23 +102,62 @@ public class OrganisationUserService {
         this.refreshTokenService = refreshTokenService;
         this.userFieldService = userFieldService;
         this.verificationService = verificationService;
+        this.verificationTokenRepository = verificationTokenRepository;
+        this.logEntryRepository = logEntryRepository;
         this.passwordEncoder = passwordEncoder;
         this.audit = audit;
         this.authWebhookEmitter = authWebhookEmitter;
     }
 
+    /**
+     * Lists tenant users, including soft-deleted ones so administrators can see
+     * accounts marked for deletion and restore them before the purge.
+     *
+     * @param status one of {@code all}, {@code active}, {@code deactivated} or
+     *               {@code deleted}; null/blank means {@code all}
+     * @param search free text matched against name, username, addresses and
+     *               custom field values
+     */
     @Transactional(readOnly = true)
     public List<OrganisationUserResponse> list(String platformSlug, Long organisationId,
-                                               OrgActor requester) {
+                                               OrgActor requester, String status, String search) {
         Organisation organisation = resolve(platformSlug, organisationId, requester, false);
         List<OrganisationUser> users =
                 userRepository.findByOrganisationIdOrderByCreatedAtAsc(organisation.getId());
         Map<Long, Map<String, String>> metadata = userFieldService
                 .readMetadataByUserIds(users.stream().map(OrganisationUser::getId).toList());
+        String wantedStatus = status == null || status.isBlank() ? "all" : status.toLowerCase(Locale.ROOT);
+        String needle = search == null ? null : search.trim().toLowerCase(Locale.ROOT);
         return users.stream()
-                .filter(u -> !u.isDeleted())
+                .filter(user -> matchesStatus(user, wantedStatus))
+                .filter(user -> matchesSearch(user, metadata.getOrDefault(user.getId(), Map.of()), needle))
                 .map(user -> userMapper.toResponse(user, metadata.getOrDefault(user.getId(), Map.of())))
                 .toList();
+    }
+
+    private static boolean matchesStatus(OrganisationUser user, String status) {
+        return switch (status) {
+            case "active" -> !user.isDeleted() && user.isEnabled();
+            case "deactivated" -> !user.isDeleted() && !user.isEnabled();
+            case "deleted" -> user.isDeleted();
+            default -> true;
+        };
+    }
+
+    private static boolean matchesSearch(OrganisationUser user, Map<String, String> metadata, String needle) {
+        if (needle == null || needle.isBlank()) return true;
+        return contains(user.getFirstName(), needle)
+                || contains(user.getLastName(), needle)
+                || contains(user.getUsername(), needle)
+                || contains(user.getPrimaryEmail(), needle)
+                || contains(user.getPrimaryPhone(), needle)
+                || user.getEmails().stream().anyMatch(e -> contains(e.getEmail(), needle))
+                || user.getPhones().stream().anyMatch(p -> contains(p.getPhone(), needle))
+                || metadata.values().stream().anyMatch(value -> contains(value, needle));
+    }
+
+    private static boolean contains(String value, String needle) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(needle);
     }
 
     @Transactional(readOnly = true)
@@ -198,7 +245,13 @@ public class OrganisationUserService {
     public OrganisationUserResponse update(String platformSlug, Long organisationId, Long userId,
                                            OrgActor requester, UpdateOrganisationUserRequest request) {
         Organisation organisation = resolve(platformSlug, organisationId, requester, true, Permission.ORGANISATION_USER_UPDATE);
-        OrganisationUser user = findUser(organisation, userId);
+        // A soft-deleted account is hidden from normal lookups, but an explicit
+        // `enabled: true` is how admins restore one: it must clear deleted_at,
+        // not just flip the flag (which would still block sign-in).
+        OrganisationUser user = Boolean.TRUE.equals(request.enabled())
+                ? userRepository.findByIdAndOrganisationId(userId, organisation.getId())
+                        .orElseThrow(() -> ResourceNotFoundException.of("Organisation user", userId))
+                : findUser(organisation, userId);
 
         if (request.firstName() != null) {
             user.setFirstName(request.firstName());
@@ -241,7 +294,11 @@ public class OrganisationUserService {
         }
 
         boolean notifySessionRevoked = false;
-        if (request.enabled() != null && request.enabled() != user.isEnabled()) {
+        if (Boolean.TRUE.equals(request.enabled()) && user.isDeleted()) {
+            user.restore();
+            audit.logPersisted(LogLevel.INFO, LogCategory.USER_MANAGEMENT, AuthAuditService.ORG_USER_ENABLED,
+                    identifierOf(user), organisation.getSlug(), organisation.getId(), "restore_from_deletion");
+        } else if (request.enabled() != null && request.enabled() != user.isEnabled()) {
             user.setEnabled(request.enabled());
             if (!request.enabled()) {
                 refreshTokenService.revokeAllForUser(user.getId());
@@ -338,27 +395,80 @@ public class OrganisationUserService {
     public void delete(String platformSlug, Long organisationId, Long userId, OrgActor requester) {
         Organisation organisation = resolve(platformSlug, organisationId, requester, true, Permission.ORGANISATION_USER_DELETE);
         OrganisationUser user = findUser(organisation, userId);
-        user.markDeleted();
-        userRepository.save(user);
-        refreshTokenService.revokeAllForUser(user.getId());
-        authWebhookEmitter.userSessionRevoked(user, "USER_DELETED");
-        audit.logPersisted(LogLevel.INFO, LogCategory.USER_MANAGEMENT, AuthAuditService.ORG_USER_DELETED,
-                identifierOf(user), organisation.getSlug(), organisation.getId(), "soft_deleted");
+        softDelete(user, organisation, "soft_deleted");
     }
 
-    /** Self-service account deletion (any org user can delete their own account). */
+    /** Sends the re-authentication code used by self-service account deletion. */
     @Transactional
-    public void deleteOwnAccount(String platformSlug, Long organisationId, OrgActor requester) {
+    public VerificationRequestResponse requestDeletionCode(String platformSlug, Long organisationId,
+                                                           OrgActor requester, VerificationChannel channel) {
         OrganisationUser user = ownUser(platformSlug, organisationId, requester);
         if (user.isDeleted()) {
             throw new BadRequestException("Account is already deleted");
         }
+        return verificationService.requestDeletionCode(user.getOrganisation(), user, channel);
+    }
+
+    /**
+     * Self-service account deletion. The access token only identifies the
+     * caller; the password or a one-time code sent to one of their own
+     * addresses is what authorises the deletion.
+     */
+    @Transactional
+    public void deleteOwnAccount(String platformSlug, Long organisationId, OrgActor requester,
+                                 DeleteOwnAccountRequest request) {
+        OrganisationUser user = ownUser(platformSlug, organisationId, requester);
+        if (user.isDeleted()) {
+            throw new BadRequestException("Account is already deleted");
+        }
+        if (request == null || (request.passwordValue() == null && request.codeValue() == null)) {
+            throw new BadRequestException("Password or verification code is required to delete your account");
+        }
+        try {
+            if (request.passwordValue() != null) {
+                if (user.getPasswordHash() == null
+                        || !passwordEncoder.matches(request.passwordValue(), user.getPasswordHash())) {
+                    throw new InvalidCredentialsException();
+                }
+            } else {
+                verificationService.verifyDeletionCode(user.getOrganisation(), user,
+                        request.resolvedChannel(), request.codeValue());
+            }
+        } catch (InvalidCredentialsException e) {
+            audit.logPersisted(LogLevel.WARN, LogCategory.SECURITY, AuthAuditService.ORG_LOGIN_FAILURE,
+                    identifierOf(user), user.getOrganisation().getSlug(), user.getOrganisation().getId(),
+                    "self_delete_invalid_credentials");
+            throw e;
+        }
+        softDelete(user, user.getOrganisation(), "self_service_soft_delete");
+    }
+
+    /** Admin undo of a soft delete: clears the scheduled purge and restores
+     * sign-in. The account's old sessions remain revoked. */
+    @Transactional
+    public OrganisationUserResponse restore(String platformSlug, Long organisationId, Long userId,
+                                            OrgActor requester) {
+        Organisation organisation = resolve(platformSlug, organisationId, requester, true,
+                Permission.ORGANISATION_USER_UPDATE);
+        OrganisationUser user = userRepository.findByIdAndOrganisationId(userId, organisation.getId())
+                .orElseThrow(() -> ResourceNotFoundException.of("Organisation user", userId));
+        if (!user.isDeleted()) {
+            throw new BadRequestException("Account is not marked for deletion");
+        }
+        user.restore();
+        userRepository.save(user);
+        audit.logPersisted(LogLevel.INFO, LogCategory.USER_MANAGEMENT, AuthAuditService.ORG_USER_ENABLED,
+                identifierOf(user), organisation.getSlug(), organisation.getId(), "restore_from_deletion");
+        return userMapper.toResponse(user, userFieldService.readMetadata(user.getId()));
+    }
+
+    private void softDelete(OrganisationUser user, Organisation organisation, String detail) {
         user.markDeleted();
         userRepository.save(user);
         refreshTokenService.revokeAllForUser(user.getId());
         authWebhookEmitter.userSessionRevoked(user, "USER_DELETED");
         audit.logPersisted(LogLevel.INFO, LogCategory.USER_MANAGEMENT, AuthAuditService.ORG_USER_DELETED,
-                identifierOf(user), user.getOrganisation().getSlug(), user.getOrganisation().getId(), "self_service_soft_delete");
+                identifierOf(user), organisation.getSlug(), organisation.getId(), detail);
     }
 
     /** Nightly maintenance: permanently purge accounts that have been soft-deleted for > 30 days. */
@@ -366,11 +476,34 @@ public class OrganisationUserService {
     public int purgeExpiredSoftDeletedUsers(java.time.Instant cutoff) {
         List<OrganisationUser> expired = userRepository.findAllByDeletedAtBefore(cutoff);
         for (OrganisationUser user : expired) {
+            Organisation organisation = user.getOrganisation();
+            String pseudonym = "redacted-user-" + user.getId();
+            redactPii(user, organisation.getId(), pseudonym);
+            // Do not re-introduce the identifier we just removed: this audit
+            // entry is about the purge itself, not about the person.
             audit.logPersisted(LogLevel.INFO, LogCategory.USER_MANAGEMENT, AuthAuditService.ORG_USER_DELETED,
-                    identifierOf(user), user.getOrganisation().getSlug(), user.getOrganisation().getId(), "30_day_purge");
+                    "system", organisation.getSlug(), organisation.getId(),
+                    "30_day_purge user_id=" + user.getId());
             userRepository.delete(user);
         }
         return expired.size();
+    }
+
+    /**
+     * Erasure also covers data that outlives the user row: audit entries are
+     * never deleted, and verification tokens are detached by an ON DELETE SET
+     * NULL foreign key. Replace identifiers there with a stable pseudonym.
+     */
+    private void redactPii(OrganisationUser user, Long organisationId, String pseudonym) {
+        verificationTokenRepository.redactForUser(user.getId(), "redacted");
+        Set<String> identifiers = new java.util.HashSet<>();
+        if (user.getUsername() != null && !user.getUsername().isBlank()) identifiers.add(user.getUsername());
+        if (user.getPrimaryEmail() != null && !user.getPrimaryEmail().isBlank()) identifiers.add(user.getPrimaryEmail());
+        if (user.getPrimaryPhone() != null && !user.getPrimaryPhone().isBlank()) identifiers.add(user.getPrimaryPhone());
+        for (String identifier : identifiers) {
+            logEntryRepository.redactActor(organisationId, identifier, pseudonym);
+            logEntryRepository.redactDetail(organisationId, identifier, "redacted");
+        }
     }
 
     /** Self-service password change (any org user, regardless of permissions).

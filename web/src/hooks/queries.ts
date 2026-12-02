@@ -7,6 +7,7 @@ import { sessionsApi } from "@/api/sessions";
 import { platformApi } from "@/api/platform";
 import { queryKeys } from "@/lib/query-keys";
 import { selectPlatformSession, useAppSelector } from "@/store/store";
+import type { OrgUserListParams } from "@/types/requests";
 
 /** Platform slug of the current platform session (undefined when logged out). */
 export function usePlatformSlug(): string | undefined {
@@ -67,11 +68,11 @@ export function useOrganisation(organisationId: number) {
   });
 }
 
-export function useOrgUsers(organisationId: number) {
+export function useOrgUsers(organisationId: number, params: OrgUserListParams = {}) {
   const platformSlug = usePlatformSlug();
   return useQuery({
-    queryKey: queryKeys.orgUsers(organisationId),
-    queryFn: () => organisationsApi.users(platformSlug!, organisationId),
+    queryKey: queryKeys.orgUserList(organisationId, params),
+    queryFn: () => organisationsApi.users(platformSlug!, organisationId, params),
     enabled: !!platformSlug && !!organisationId,
   });
 }

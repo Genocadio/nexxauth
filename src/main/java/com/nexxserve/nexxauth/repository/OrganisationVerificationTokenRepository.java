@@ -65,4 +65,18 @@ public interface OrganisationVerificationTokenRepository extends JpaRepository<O
     @Modifying
     @Query("delete from OrganisationVerificationToken t where t.expiresAt < :before")
     void deleteExpired(@Param("before") Instant before);
+
+    /**
+     * Right-to-erasure: verification tokens are detached from the user rather
+     * than deleted (the FK is ON DELETE SET NULL), so scrub the address and hash
+     * before the account row is purged.
+     */
+    @Transactional
+    @Modifying
+    @Query("""
+            update OrganisationVerificationToken t
+            set t.identifier = :redacted, t.tokenHash = :redacted
+            where t.organisationUser.id = :userId
+            """)
+    void redactForUser(@Param("userId") Long userId, @Param("redacted") String redacted);
 }

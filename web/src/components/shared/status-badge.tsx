@@ -36,6 +36,14 @@ export function EnabledBadge({ enabled }: { enabled: boolean }) {
   );
 }
 
+/** Account state including the soft-delete grace period. */
+export function UserStatusBadge({ enabled, deletedAt }: { enabled: boolean; deletedAt?: string | null }) {
+  if (deletedAt) {
+    return <ToneBadge tone="destructive">Marked for deletion</ToneBadge>;
+  }
+  return <EnabledBadge enabled={enabled} />;
+}
+
 export function RoleBadge({ role }: { role: Role }) {
   return <ToneBadge tone={ROLE_TONE[role]}>{ROLE_META[role].label}</ToneBadge>;
 }

@@ -1,12 +1,22 @@
 package com.nexxserve.nexxauth;
 
+import com.nexxserve.nexxauth.entity.OrganisationVerificationToken;
+import com.nexxserve.nexxauth.entity.VerificationChannel;
+import com.nexxserve.nexxauth.entity.VerificationDelivery;
+import com.nexxserve.nexxauth.entity.VerificationPurpose;
+import com.nexxserve.nexxauth.repository.LogEntryRepository;
 import com.nexxserve.nexxauth.repository.OrganisationUserRepository;
+import com.nexxserve.nexxauth.repository.OrganisationVerificationTokenRepository;
+import com.nexxserve.nexxauth.service.NexxbotifyClient;
 import com.nexxserve.nexxauth.service.OrganisationUserService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
@@ -19,8 +29,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -41,7 +57,22 @@ class AccountDeletionIntegrationTest {
     private OrganisationUserRepository userRepository;
 
     @Autowired
+    private OrganisationVerificationTokenRepository verificationTokenRepository;
+
+    @Autowired
+    private LogEntryRepository logEntryRepository;
+
+    @Autowired
     private OrganisationUserService userService;
+
+    @MockitoBean
+    private NexxbotifyClient nexxbotifyClient;
+
+    @BeforeEach
+    void resetNotifierMock() {
+        clearInvocations(nexxbotifyClient);
+        when(nexxbotifyClient.isConfigured()).thenReturn(true);
+    }
 
     @Test
     void testSelfServiceDeleteAndBlockSubsequentLogin() throws Exception {
@@ -71,9 +102,16 @@ class AccountDeletionIntegrationTest {
         String token = login(orgAuth, clientKey, username, password);
         assertNotNull(token);
 
-        // Self-delete via DELETE /me
+        // A stolen access token alone is not enough to delete the account.
         mockMvc.perform(delete(org + "/users/me")
                         .header("Authorization", bearer(token)))
+                .andExpect(status().isBadRequest());
+
+        // Self-delete with re-authentication via password.
+        mockMvc.perform(delete(org + "/users/me")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("password", password))))
                 .andExpect(status().isNoContent());
 
         // Verify soft-deleted in DB: deleted_at is set, enabled is false
@@ -89,6 +127,199 @@ class AccountDeletionIntegrationTest {
                         .content(json(Map.of("identifier", username, "password", password))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("This account has been deleted"));
+    }
+
+    @Test
+    void testSelfServiceDeleteWithOneTimeCode() throws Exception {
+        String platform = "/" + PLATFORM_SLUG + "-otp";
+        String slug = PLATFORM_SLUG + "-otp";
+        String boss = registerPlatform("del-boss-otp@nexx.io", slug);
+        long orgId = createOrganisation(boss, platform);
+        String org = platform + "/organisations/" + orgId;
+        String clientKey = createClient(boss, org, "Delete Code Client");
+        String orgAuth = platform + "/auth";
+
+        String username = "codeuser";
+        String email = "delete-code@nexx.io";
+        String password = "CodePassword123!";
+        mockMvc.perform(post(orgAuth + "/register")
+                        .header("X-Client-Id", clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("username", username, "firstName", "Code",
+                                "email", email, "password", password))))
+                .andExpect(status().isCreated());
+
+        String token = login(orgAuth, clientKey, username, password);
+        mockMvc.perform(post(org + "/users/me/delete-code")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("channel", "EMAIL"))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete(org + "/users/me")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("verificationCode", capturedCode(), "channel", "EMAIL"))))
+                .andExpect(status().isNoContent());
+
+        var deleted = userRepository.findByOrganisationIdAndEmail(orgId, email).orElseThrow();
+        assertTrue(deleted.isDeleted());
+        assertFalse(deleted.isEnabled());
+    }
+
+    @Test
+    void testAdminRestoreClearsDeletedAtAndAllowsLogin() throws Exception {
+        String platform = "/" + PLATFORM_SLUG + "-restore";
+        String slug = PLATFORM_SLUG + "-restore";
+        String boss = registerPlatform("del-boss-r@nexx.io", slug);
+        long orgId = createOrganisation(boss, platform);
+        String org = platform + "/organisations/" + orgId;
+        String clientKey = createClient(boss, org, "Restore Test Client");
+        String orgAuth = platform + "/auth";
+
+        String username = "restoreuser";
+        String password = "RestorePassword123!";
+        mockMvc.perform(post(orgAuth + "/register")
+                        .header("X-Client-Id", clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("username", username, "firstName", "Restore",
+                                "email", "restore-user@nexx.io", "password", password))))
+                .andExpect(status().isCreated());
+
+        String userToken = login(orgAuth, clientKey, username, password);
+        mockMvc.perform(delete(org + "/users/me")
+                        .header("Authorization", bearer(userToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("password", password))))
+                .andExpect(status().isNoContent());
+
+        long userId = userRepository.findByOrganisationIdAndUsername(orgId, username).orElseThrow().getId();
+
+        // Deleted accounts are visible to admins through the status filter.
+        mockMvc.perform(get(org + "/users")
+                        .header("Authorization", bearer(boss))
+                        .param("status", "deleted")
+                        .param("search", "restore"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value((int) userId));
+
+        mockMvc.perform(post(org + "/users/" + userId + "/restore")
+                        .header("Authorization", bearer(boss)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deletedAt").doesNotExist())
+                .andExpect(jsonPath("$.enabled").value(true));
+
+        var restored = userRepository.findById(userId).orElseThrow();
+        assertFalse(restored.isDeleted());
+        assertTrue(restored.isEnabled());
+
+        // The restored user can sign in again.
+        mockMvc.perform(post(orgAuth + "/login")
+                        .header("X-Client-Id", clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("identifier", username, "password", password))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void testEnablingDeletedUserAlsoRestoresIt() throws Exception {
+        String platform = "/" + PLATFORM_SLUG + "-patchrestore";
+        String slug = PLATFORM_SLUG + "-patchrestore";
+        String boss = registerPlatform("del-boss-pr@nexx.io", slug);
+        long orgId = createOrganisation(boss, platform);
+        String org = platform + "/organisations/" + orgId;
+        String clientKey = createClient(boss, org, "Patch Restore Client");
+        String orgAuth = platform + "/auth";
+
+        String username = "patchrestoreuser";
+        String password = "PatchRestore123!";
+        mockMvc.perform(post(orgAuth + "/register")
+                        .header("X-Client-Id", clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("username", username, "firstName", "Patch",
+                                "email", "patch-restore@nexx.io", "password", password))))
+                .andExpect(status().isCreated());
+
+        String userToken = login(orgAuth, clientKey, username, password);
+        mockMvc.perform(delete(org + "/users/me")
+                        .header("Authorization", bearer(userToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("password", password))))
+                .andExpect(status().isNoContent());
+
+        long userId = userRepository.findByOrganisationIdAndUsername(orgId, username).orElseThrow().getId();
+        mockMvc.perform(patch(org + "/users/" + userId)
+                        .header("Authorization", bearer(boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("enabled", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deletedAt").doesNotExist())
+                .andExpect(jsonPath("$.enabled").value(true));
+
+        var restored = userRepository.findById(userId).orElseThrow();
+        assertFalse(restored.isDeleted());
+        mockMvc.perform(post(orgAuth + "/login")
+                        .header("X-Client-Id", clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("identifier", username, "password", password))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void testPurgeRedactsAuditAndVerificationTokenPii() throws Exception {
+        String platform = "/" + PLATFORM_SLUG + "-purge";
+        String slug = PLATFORM_SLUG + "-purge";
+        String boss = registerPlatform("del-boss-p@nexx.io", slug);
+        long orgId = createOrganisation(boss, platform);
+        String org = platform + "/organisations/" + orgId;
+        String clientKey = createClient(boss, org, "Purge Test Client");
+        String orgAuth = platform + "/auth";
+
+        String username = "purgeuser";
+        String email = "purge-user@nexx.io";
+        String password = "PurgePassword123!";
+        mockMvc.perform(post(orgAuth + "/register")
+                        .header("X-Client-Id", clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("username", username, "firstName", "Purge",
+                                "email", email, "password", password))))
+                .andExpect(status().isCreated());
+
+        String userToken = login(orgAuth, clientKey, username, password);
+        mockMvc.perform(delete(org + "/users/me")
+                        .header("Authorization", bearer(userToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("password", password))))
+                .andExpect(status().isNoContent());
+
+        var user = userRepository.findByOrganisationIdAndEmail(orgId, email).orElseThrow();
+        user.setDeletedAt(Instant.now().minus(31, ChronoUnit.DAYS));
+        userRepository.save(user);
+
+        // A token left behind by an earlier OTP flow keeps the address after
+        // the user row is gone (the FK is ON DELETE SET NULL).
+        OrganisationVerificationToken token = new OrganisationVerificationToken();
+        token.setOrganisation(user.getOrganisation());
+        token.setOrganisationUser(user);
+        token.setPurpose(VerificationPurpose.LOGIN_OTP);
+        token.setChannel(VerificationChannel.EMAIL);
+        token.setDelivery(VerificationDelivery.OTP);
+        token.setIdentifier(email);
+        token.setTokenHash("still-a-hash");
+        token.setExpiresAt(Instant.now().plus(1, ChronoUnit.HOURS));
+        token.setSentAt(Instant.now());
+        verificationTokenRepository.save(token);
+
+        assertTrue(logEntryRepository.findAll().stream()
+                .anyMatch(entry -> username.equals(entry.getActor())));
+
+        assertTrue(userService.purgeExpiredSoftDeletedUsers(Instant.now().minus(30, ChronoUnit.DAYS)) >= 1);
+
+        assertTrue(userRepository.findByOrganisationIdAndEmail(orgId, email).isEmpty());
+        assertFalse(logEntryRepository.findAll().stream()
+                .anyMatch(entry -> username.equals(entry.getActor())));
+        assertEquals("redacted", verificationTokenRepository.findById(token.getId()).orElseThrow().getIdentifier());
+        assertEquals("redacted", verificationTokenRepository.findById(token.getId()).orElseThrow().getTokenHash());
     }
 
     @Test
@@ -180,6 +411,15 @@ class AccountDeletionIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+    }
+
+    @SuppressWarnings("unchecked")
+    private String capturedCode() {
+        ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
+        verify(nexxbotifyClient).sendForOrganisation(any(),
+                org.mockito.ArgumentMatchers.eq(VerificationDelivery.OTP),
+                any(VerificationChannel.class), anyString(), variables.capture());
+        return (String) variables.getValue().get("code");
     }
 
     private String bearer(String token) {

@@ -32,6 +32,19 @@ export const endpoints = {
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users`,
     user: (organisationId: number, userId: number) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users/${userId}`,
+    usersWithParams: (organisationId: number, params: { status?: string; search?: string }) => {
+      const query = new URLSearchParams();
+      if (params.status && params.status !== "all") query.set("status", params.status);
+      if (params.search?.trim()) query.set("search", params.search.trim());
+      const suffix = query.toString();
+      return `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users${suffix ? `?${suffix}` : ""}`;
+    },
+    myUser: (organisationId: number) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users/me`,
+    myDeletionCode: (organisationId: number) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users/me/delete-code`,
+    restoreUser: (organisationId: number, userId: number) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users/${userId}/restore`,
     // -- per-user settings (what the Settings dialog drives) ----------------
     userVerifications: (organisationId: number, userId: number) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users/${userId}/verifications`,

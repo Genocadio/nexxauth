@@ -152,5 +152,5 @@ export const put = <T>(path: string, body?: unknown, auth: AuthMode = "none") =>
 export const patch = <T>(path: string, body?: unknown, auth: AuthMode = "none") =>
   request<T>(path, { method: "PATCH", body, auth });
 
-export const del = <T>(path: string, auth: AuthMode = "none") =>
-  request<T>(path, { method: "DELETE", auth });
+export const del = <T>(path: string, auth: AuthMode = "none", body?: unknown) =>
+  request<T>(path, { method: "DELETE", auth, body });

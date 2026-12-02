@@ -170,7 +170,15 @@ export function useDeleteOrgUser(platformSlug: string, organisationId: number) {
   return useApiMutation<void, number>({
     mutationFn: (userId) => organisationsApi.deleteUser(platformSlug, organisationId, userId),
     invalidate: [(qc) => qc.invalidateQueries({ queryKey: queryKeys.orgUsers(organisationId) })],
-    successMessage: "User deleted",
+    successMessage: "User marked for deletion",
+  });
+}
+
+export function useRestoreOrgUser(platformSlug: string, organisationId: number) {
+  return useApiMutation<OrganisationUserResponse, number>({
+    mutationFn: (userId) => organisationsApi.restoreUser(platformSlug, organisationId, userId),
+    invalidate: [(qc) => qc.invalidateQueries({ queryKey: queryKeys.orgUsers(organisationId) })],
+    successMessage: "Account restored — the user can sign in again",
   });
 }
 

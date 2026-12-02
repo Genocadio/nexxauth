@@ -17,6 +17,9 @@ public record OrganisationUserResponse(
         /** Primary phone number (for backwards compatibility and quick access). */
         String phone,
         boolean enabled,
+        /** Non-null while the account is soft-deleted and awaiting the 30-day
+         * purge. Such accounts cannot sign in but can still be restored. */
+        Instant deletedAt,
         boolean temporaryPassword,
         /** Which credentials this user may sign in with. PASSWORD/OTP/
          * PASSWORD_OR_OTP; this is the administrator's per-user choice and is

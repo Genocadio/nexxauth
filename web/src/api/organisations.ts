@@ -21,6 +21,8 @@ import type {
   CreateOrganisationRoleRequest,
   CreateOrganisationUserFieldRequest,
   CreateOrganisationUserRequest,
+  DeleteOwnAccountRequest,
+  OrgUserListParams,
   SendPasswordResetRequest,
   SendUserVerificationRequest,
   SetAddressVerifiedRequest,
@@ -53,8 +55,11 @@ export const organisationsApi = {
     del<void>(endpoints.organisations(platformSlug).one(organisationId), "platform"),
 
   // -- users ---------------------------------------------------------------
-  users: (platformSlug: string, organisationId: number) =>
-    get<OrganisationUserResponse[]>(endpoints.organisations(platformSlug).users(organisationId), "platform"),
+  users: (platformSlug: string, organisationId: number, params: OrgUserListParams = {}) =>
+    get<OrganisationUserResponse[]>(
+      endpoints.organisations(platformSlug).usersWithParams(organisationId, params),
+      "platform",
+    ),
   getUser: (platformSlug: string, organisationId: number, userId: number) =>
     get<OrganisationUserResponse>(endpoints.organisations(platformSlug).user(organisationId, userId), "platform"),
   createUser: (platformSlug: string, organisationId: number, body: CreateOrganisationUserRequest) =>
@@ -76,6 +81,21 @@ export const organisationsApi = {
     ),
   deleteUser: (platformSlug: string, organisationId: number, userId: number) =>
     del<void>(endpoints.organisations(platformSlug).user(organisationId, userId), "platform"),
+  restoreUser: (platformSlug: string, organisationId: number, userId: number) =>
+    post<OrganisationUserResponse>(
+      endpoints.organisations(platformSlug).restoreUser(organisationId, userId),
+      undefined,
+      "platform",
+    ),
+  /** Self-service delete with re-authentication (password or one-time code). */
+  deleteMyAccount: (platformSlug: string, organisationId: number, body: DeleteOwnAccountRequest) =>
+    del<void>(endpoints.organisations(platformSlug).myUser(organisationId), "platform", body),
+  requestMyDeletionCode: (platformSlug: string, organisationId: number, body: DeleteOwnAccountRequest) =>
+    post<VerificationRequestResponse>(
+      endpoints.organisations(platformSlug).myDeletionCode(organisationId),
+      body,
+      "platform",
+    ),
 
   // -- per-user settings ---------------------------------------------------
   /** Sends a code or link to one of the user's own addresses so they can

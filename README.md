@@ -232,12 +232,15 @@ console) include `{organisationId}` in the path.
 
 | Method & path | Auth | Description |
 |---|---|---|
-| `GET /users` | member, or org user with `ORGANISATION_USER_READ` | org user directory |
+| `GET /users` (`?status=&search=`) | member, or org user with `ORGANISATION_USER_READ` | org user directory, including accounts marked for deletion |
 | `GET /users/me` | org user of the org | own profile (no permission needed; platform users → 403) |
+| `POST /users/me/delete-code` | org user of the org | email/SMS code for self-delete re-authentication |
+| `DELETE /users/me` | org user of the org | mark own account for deletion — requires `password` or `verificationCode` |
 | `POST /users` | super user, or org user with `..._CREATE` | create user (`password` optional → no auth until set) |
 | `GET /users/{userId}` | member, or org user with `..._READ` | one org user |
-| `PATCH /users/{userId}` | super user, or org user with `..._UPDATE` | update profile / set or clear password / roles |
-| `DELETE /users/{userId}` | super user, or org user with `..._DELETE` | delete org user |
+| `PATCH /users/{userId}` | super user, or org user with `..._UPDATE` | update profile / set or clear password / roles; `enabled: true` restores a deleted account |
+| `POST /users/{userId}/restore` | super user, or org user with `..._UPDATE` | undo a soft delete (clears `deleted_at`, allows sign-in again) |
+| `DELETE /users/{userId}` | super user, or org user with `..._DELETE` | mark org user for deletion |
 | `GET /roles`, `POST /roles` | member / super user (writes) | list / create roles with permissions |
 | `GET/PATCH/DELETE /roles/{roleId}` | member / super user (writes) | role CRUD |
 | `GET /auth-config` | member, or org user | org auth settings + password rules |
@@ -273,8 +276,10 @@ never direct permissions. A role may have zero permissions. Enforcement matrix:
 | `GET .../users`, `.../users/{id}`, `.../roles` | ✅ | ✅ | needs `..._READ` |
 | `POST .../users` | ❌ | ✅ | needs `..._CREATE` |
 | `PATCH .../users/{id}` | ❌ | ✅ | needs `..._UPDATE` |
+| `POST .../users/{id}/restore` | ❌ | ✅ | needs `..._UPDATE` |
 | `DELETE .../users/{id}` | ❌ | ✅ | needs `..._DELETE` |
 | `GET .../users/me` | ❌ | ❌ | ✅ always |
+| `POST .../users/me/delete-code`, `DELETE .../users/me` | ❌ | ❌ | ✅ own account only; delete requires re-authentication |
 | `GET .../auth-config`, `.../session-settings` | ✅ | ✅ | ✅ org user of the org |
 | `PATCH .../auth-config`, `.../session-settings`, `POST .../keys/rotate` | ❌ | ✅ | ❌ |
 
@@ -309,6 +314,25 @@ purged nightly (03:00). Password changes revoke every outstanding refresh token.
 When an org user hits the org's `maxSessionsPerUser`, the oldest sessions are
 **evicted** (invalidated quietly — an evicted token does *not* trip the theft
 detector, so a stale device cannot kill the user's newer sessions).
+
+## Account deletion & restore
+
+Deleting an org user (self-service or admin) is a **soft delete**: `deleted_at`
+is set, `enabled` is cleared, all refresh tokens are revoked and a signed
+`USER_SESSION_REVOKED` webhook is emitted. The account cannot sign in and is
+shown as *Marked for deletion* in the console's user directory. A platform
+super user (or an org user with `..._UPDATE`) can restore it with
+`POST .../users/{id}/restore` or `PATCH .../users/{id} {"enabled": true}`;
+either clears `deleted_at` so the user can sign in again. Old sessions stay
+revoked — restoring never resurrects a refresh token.
+
+Self-service deletion requires re-authentication: the request body must carry
+the user's password or a one-time code from `POST .../users/me/delete-code`
+(sent to one of the user's own addresses), so a stolen access token alone
+cannot delete an account. The public `POST /auth/delete-account` flow applies
+the same proof. Accounts are permanently purged at 03:00, 30 days after the
+soft delete; the purge redacts the user's identifiers from audit entries and
+verification tokens before removing the row.
 
 ## Security & hardening
 

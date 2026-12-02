@@ -9,8 +9,13 @@
  */
 
 import { decodeJwtPayload } from "@/lib/jwt";
-import type { OrganisationUserResponse, OrgAuthResponse } from "@/types/api";
-import type { LogoutRequest, OrgLoginRequest, RefreshTokenRequest } from "@/types/requests";
+import type { OrganisationUserResponse, OrgAuthResponse, VerificationRequestResponse } from "@/types/api";
+import type {
+  DeleteOwnAccountRequest,
+  LogoutRequest,
+  OrgLoginRequest,
+  RefreshTokenRequest,
+} from "@/types/requests";
 
 /** httpOnly cookies carrying the org session (access + rotating refresh). */
 export const ORG_ACCESS_COOKIE = "org_access_token";
@@ -150,12 +155,17 @@ async function getJson<T>(path: string, token: string): Promise<ApiResult<T>> {
   return { ok: true, data: (await res.json()) as T };
 }
 
-async function deleteJson<T>(path: string, token: string): Promise<ApiResult<T>> {
+async function deleteJson<T>(path: string, token: string, body?: unknown): Promise<ApiResult<T>> {
   let res: Response;
   try {
     res = await fetch(apiPath(path), {
       method: "DELETE",
-      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     return { ok: false, error: "Could not reach the server. Please try again.", status: 0 };
@@ -189,6 +199,34 @@ export async function serverOrgSessions(
   return getJson<OrgSessionInfo[]>(
     `/${platformSlug}/organisations/${organisationId}/sessions?userId=${userId}`,
     accessToken,
+  );
+}
+
+/** POST /{slug}/organisations/{orgId}/users/me/delete-code */
+export function serverOrgRequestDeletionCode(
+  platformSlug: string,
+  organisationId: number,
+  accessToken: string,
+  body: DeleteOwnAccountRequest,
+): Promise<ApiResult<VerificationRequestResponse>> {
+  return postJson<VerificationRequestResponse>(
+    `/${platformSlug}/organisations/${organisationId}/users/me/delete-code`,
+    body,
+    accessToken,
+  );
+}
+
+/** DELETE /{slug}/organisations/{orgId}/users/me — requires re-authentication. */
+export function serverOrgDeleteAccount(
+  platformSlug: string,
+  organisationId: number,
+  accessToken: string,
+  body: DeleteOwnAccountRequest,
+): Promise<ApiResult<void>> {
+  return deleteJson<void>(
+    `/${platformSlug}/organisations/${organisationId}/users/me`,
+    accessToken,
+    body,
   );
 }
 

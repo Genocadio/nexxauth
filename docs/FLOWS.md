@@ -347,6 +347,30 @@ Authorization is re-derived from the **database on every request** (the filter
 re-loads the user, roles and permissions from the DB — the token's roles are just
 a label; the DB is the source of truth), so permission changes are immediate.
 
+### 11.1 Account deletion & restore
+
+Deletion is always a **soft delete** first. `DELETE .../users/{userId}` (admin)
+or `POST /auth/delete-account` / `DELETE .../users/me` (self-service) sets
+`deleted_at`, clears `enabled`, revokes every refresh token, emits a signed
+`USER_SESSION_REVOKED` webhook with `reason=USER_DELETED`, and writes
+`ORG_USER_DELETED`. The identifier stays reserved during the grace period, and
+the account appears in `GET .../users?status=deleted` as **Marked for deletion**.
+
+Self-service deletion cannot be authorised by a bearer token alone: the caller
+must also re-authenticate with a password or a one-time code sent by
+`POST .../users/me/delete-code` to one of their own addresses. The public
+`POST /auth/delete-account` flow enforces the same proof, and a client with
+`allowLogin=false` is blocked from both paths (the former `delete-account`
+restriction was a no-op).
+
+Restore is explicit and idempotent: `POST .../users/{userId}/restore`, or
+`PATCH .../users/{userId} {"enabled": true}`, clears `deleted_at` so the user
+can sign in again. Restoring does **not** revive revoked sessions. The nightly
+03:00 purge removes accounts whose `deleted_at` is older than 30 days; before
+deleting the row it replaces the user's identifiers in audit `actor`/`detail`
+fields and verification-token identifiers/hashes with pseudonyms, so erasure
+also covers data that outlives the user row.
+
 ## 12. Org key generation & rotation
 
 - **Lazily created** on first token issuance (`activeKey`): a 2048-bit RSA keypair,

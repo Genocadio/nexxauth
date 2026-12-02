@@ -4,6 +4,7 @@ import com.nexxserve.nexxauth.dto.request.AddUserEmailRequest;
 import com.nexxserve.nexxauth.dto.request.AddUserPhoneRequest;
 import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
 import com.nexxserve.nexxauth.dto.request.CreateOrganisationUserRequest;
+import com.nexxserve.nexxauth.dto.request.DeleteOwnAccountRequest;
 import com.nexxserve.nexxauth.dto.request.SendPasswordResetRequest;
 import com.nexxserve.nexxauth.dto.request.SendUserVerificationRequest;
 import com.nexxserve.nexxauth.dto.request.SetAddressVerifiedRequest;
@@ -11,6 +12,7 @@ import com.nexxserve.nexxauth.dto.request.UpdateOrganisationUserRequest;
 import com.nexxserve.nexxauth.dto.request.UpdateOwnProfileRequest;
 import com.nexxserve.nexxauth.dto.response.OrganisationUserResponse;
 import com.nexxserve.nexxauth.dto.response.VerificationRequestResponse;
+import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.security.OrgActor;
 import com.nexxserve.nexxauth.security.OrgUserPrincipal;
 import com.nexxserve.nexxauth.service.OrganisationUserService;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -52,8 +55,10 @@ public class OrganisationUserController {
     @PreAuthorize("hasAnyRole('SUPER_USER','READ_ONLY') or hasAuthority('PERM_ORGANISATION_USER_READ')")
     public List<OrganisationUserResponse> list(@PathVariable String slug,
                                                @PathVariable Long organisationId,
-                                               @AuthenticationPrincipal OrgActor requester) {
-        return userService.list(slug, organisationId, requester);
+                                               @AuthenticationPrincipal OrgActor requester,
+                                               @RequestParam(required = false) String status,
+                                               @RequestParam(required = false) String search) {
+        return userService.list(slug, organisationId, requester, status, search);
     }
 
     /** Self-service read: every org user can read their own profile. */
@@ -117,13 +122,37 @@ public class OrganisationUserController {
         return userService.update(slug, organisationId, userId, requester, request);
     }
 
+    /** Send a one-time code to one of the caller's own addresses for the
+     * re-authentication step of self-service deletion. */
+    @PostMapping("/me/delete-code")
+    public VerificationRequestResponse requestDeletionCode(@PathVariable String slug,
+                                                           @PathVariable Long organisationId,
+                                                           @AuthenticationPrincipal OrgActor requester,
+                                                           @RequestBody(required = false) DeleteOwnAccountRequest request) {
+        VerificationChannel channel = request != null ? request.resolvedChannel() : VerificationChannel.EMAIL;
+        return userService.requestDeletionCode(slug, organisationId, requester, channel);
+    }
+
+    /** Self-service deletion. The body must contain a password or a code from
+     * {@code /me/delete-code}; the bearer token alone is not enough. */
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> deleteOwnAccount(@PathVariable String slug,
                                                  @PathVariable Long organisationId,
-                                                 @AuthenticationPrincipal OrgActor requester) {
-        userService.deleteOwnAccount(slug, organisationId, requester);
+                                                 @AuthenticationPrincipal OrgActor requester,
+                                                 @Valid @RequestBody(required = false) DeleteOwnAccountRequest request) {
+        userService.deleteOwnAccount(slug, organisationId, requester, request);
         return ResponseEntity.noContent().build();
+    }
+
+    /** Admin undo of a soft delete; clears deleted_at so the user can sign in. */
+    @PostMapping("/{userId}/restore")
+    @PreAuthorize("hasRole('SUPER_USER') or hasAuthority('PERM_ORGANISATION_USER_UPDATE')")
+    public OrganisationUserResponse restore(@PathVariable String slug,
+                                            @PathVariable Long organisationId,
+                                            @PathVariable Long userId,
+                                            @AuthenticationPrincipal OrgActor requester) {
+        return userService.restore(slug, organisationId, userId, requester);
     }
 
     @DeleteMapping("/{userId}")

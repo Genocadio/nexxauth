@@ -190,6 +190,54 @@ public class OrganisationVerificationService {
     }
 
     /**
+     * Sends a one-time code to one of the user's own addresses as re-authentication
+     * for self-service account deletion. Deliberately not gated by the org's
+     * OTP-login toggle: deleting an account must be possible even for password-only
+     * organisations, provided a notification channel is configured.
+     */
+    @Transactional
+    public VerificationRequestResponse requestDeletionCode(Organisation organisation, OrganisationUser user,
+                                                           VerificationChannel channel) {
+        requireNotifier();
+        VerificationChannel effective = channel != null ? channel : VerificationChannel.EMAIL;
+        if (effective == VerificationChannel.EMAIL && isBlank(user.getPrimaryEmail())) {
+            throw new BadRequestException("This account has no email address to send a deletion code to");
+        }
+        if (effective == VerificationChannel.SMS && isBlank(user.getPrimaryPhone())) {
+            throw new BadRequestException("This account has no phone number to send a deletion code to");
+        }
+        return issue(organisation, user, VerificationPurpose.LOGIN_OTP, effective,
+                VerificationDelivery.OTP, normalizedIdentifier(user, effective), null);
+    }
+
+    /**
+     * Checks a code issued by {@link #requestDeletionCode} and consumes it on
+     * success. Uses the same purpose/channel/identifier lookup as OTP login so
+     * a code issued for sign-in also proves ownership here.
+     */
+    @Transactional
+    public void verifyDeletionCode(Organisation organisation, OrganisationUser user,
+                                   VerificationChannel channel, String code) {
+        VerificationChannel effective = channel != null ? channel : VerificationChannel.EMAIL;
+        String identifier = normalizedIdentifier(user, effective);
+        Instant now = Instant.now();
+        OrganisationVerificationToken token = tokenRepository.findActive(organisation.getId(),
+                        VerificationPurpose.LOGIN_OTP, effective, identifier, now)
+                .orElseThrow(InvalidCredentialsException::new);
+        if (!MessageDigest.isEqual(hashToken(code.trim()).getBytes(StandardCharsets.UTF_8),
+                token.getTokenHash().getBytes(StandardCharsets.UTF_8))) {
+            recordFailedAttempt(token, now);
+            throw new InvalidCredentialsException();
+        }
+        token.setConsumedAt(now);
+        tokenRepository.save(token);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    /**
      * Creates, stores and delivers one verification for {@code identifier},
      * superseding any active token for the same (org, purpose, channel,
      * address). The action token returned tells the client what the address

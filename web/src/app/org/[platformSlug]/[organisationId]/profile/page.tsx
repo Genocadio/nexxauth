@@ -2,6 +2,7 @@ import { Globe, Monitor, ShieldCheck, Smartphone, Wifi } from "lucide-react";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { OrgDeleteAccountForm } from "@/components/org/org-delete-account-form";
 import { OrgLogoutButton } from "@/components/org/org-logout-button";
 import { CopyButton } from "@/components/shared/copy-button";
 import { InitialsAvatar } from "@/components/shared/initials-avatar";
@@ -124,6 +125,14 @@ function OrgProfile({
           </CardContent>
         </Card>
       </div>
+
+      {/* Self-service account deletion with re-authentication */}
+      <OrgDeleteAccountForm
+        platformSlug={platformSlug}
+        organisationId={organisationId}
+        canUseEmail={Boolean(user.email)}
+        canUseSms={Boolean(user.phone)}
+      />
 
       {/* My sessions */}
       {sessions.length > 0 && (

@@ -140,6 +140,15 @@ public class OrganisationUser extends BaseEntity {
         bumpDataHash();
     }
 
+    /** Undo a soft delete: clear the scheduled purge and make the account
+     * sign-inable again. Refresh tokens were revoked at deletion time, so
+     * former sessions stay dead and every user must sign in fresh. */
+    public void restore() {
+        this.deletedAt = null;
+        this.enabled = true;
+        bumpDataHash();
+    }
+
     public String getPrimaryEmail() {
         return emails.stream()
                 .filter(OrganisationUserEmail::isPrimary)

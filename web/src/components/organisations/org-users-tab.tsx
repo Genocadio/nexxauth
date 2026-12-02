@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Settings, Trash2, UserPlus, Users } from "lucide-react";
+import { Power, RotateCcw, Search, Settings, Trash2, UserPlus, Users } from "lucide-react";
 import { OrgUserDialog } from "@/components/organisations/org-user-dialog";
 import { OrgUserSettingsDialog } from "@/components/organisations/org-user-settings-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -9,9 +9,11 @@ import { ErrorState } from "@/components/shared/error-state";
 import { InitialsAvatar } from "@/components/shared/initials-avatar";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { TableSkeleton } from "@/components/shared/loading";
-import { EnabledBadge, UserRoles } from "@/components/shared/status-badge";
+import { UserRoles, UserStatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -20,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useDeleteOrgUser } from "@/hooks/mutations";
+import { useDeleteOrgUser, useRestoreOrgUser, useUpdateOrgUser } from "@/hooks/mutations";
 import { useOrgRoles, useOrgUserFields, useOrgUsers } from "@/hooks/queries";
 import { formatDate } from "@/lib/constants";
 import { fullName, type OrganisationUserResponse } from "@/types/api";
@@ -32,27 +34,55 @@ interface OrgUsersTabProps {
 }
 
 export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }: OrgUsersTabProps) {
-  const users = useOrgUsers(organisationId);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<"all" | "active" | "deactivated" | "deleted">("all");
+  const users = useOrgUsers(organisationId, { search, status });
   const roles = useOrgRoles(organisationId);
   const fields = useOrgUserFields(organisationId);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<OrganisationUserResponse | null>(null);
   const [deleting, setDeleting] = useState<OrganisationUserResponse | null>(null);
+  const [restoring, setRestoring] = useState<OrganisationUserResponse | null>(null);
   const deleteMutation = useDeleteOrgUser(platformSlug, organisationId);
+  const restoreMutation = useRestoreOrgUser(platformSlug, organisationId);
+  const updateMutation = useUpdateOrgUser(platformSlug, organisationId);
 
   const loading = users.isLoading;
   const error = users.error;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {users.data ? `${users.data.length} user${users.data.length === 1 ? "" : "s"}` : "Users"} of this organisation
         </p>
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <UserPlus /> Add user
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              aria-label="Search users"
+              placeholder="Search name, email, username…"
+              className="h-9 w-56 pl-8"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          <Select value={status} onValueChange={(value) => setStatus(value as typeof status)}>
+            <SelectTrigger className="h-9 w-40" aria-label="Filter users by status">
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="deactivated">Deactivated</SelectItem>
+              <SelectItem value="deleted">Marked for deletion</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <UserPlus /> Add user
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -187,27 +217,59 @@ export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }
                       <UserRoles roles={user.roles} />
                     </TableCell>
                     <TableCell>
-                      <EnabledBadge enabled={user.enabled} />
+                      <UserStatusBadge enabled={user.enabled} deletedAt={user.deletedAt} />
                     </TableCell>
                     <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">
                       {formatDate(user.createdAt)}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Settings for ${fullName(user)}`}
-                          title="User settings"
-                          onClick={() => setEditing(user)}
-                        >
-                          <Settings />
-                        </Button>
+                        {user.deletedAt ? (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Restore ${fullName(user)}`}
+                            title="Restore account (clears deletion)"
+                            disabled={restoreMutation.isPending}
+                            onClick={() => setRestoring(user)}
+                          >
+                            <RotateCcw />
+                          </Button>
+                        ) : (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`${user.enabled ? "Deactivate" : "Reactivate"} ${fullName(user)}`}
+                              title={user.enabled ? "Deactivate (sign-in disabled)" : "Reactivate (allow sign-in)"}
+                              disabled={updateMutation.isPending}
+                              onClick={() =>
+                                updateMutation.mutate({
+                                  userId: user.id,
+                                  body: { enabled: !user.enabled },
+                                })
+                              }
+                            >
+                              <Power />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Settings for ${fullName(user)}`}
+                              title="User settings"
+                              onClick={() => setEditing(user)}
+                            >
+                              <Settings />
+                            </Button>
+                          </>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
                           aria-label={`Delete ${fullName(user)}`}
+                          title={user.deletedAt ? "Permanently purge scheduled" : "Mark for deletion"}
                           className="text-destructive hover:text-destructive"
+                          disabled={!!user.deletedAt}
                           onClick={() => setDeleting(user)}
                         >
                           <Trash2 />
@@ -266,15 +328,34 @@ export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }
         title="Delete organisation user"
         description={
           deleting
-            ? `${fullName(deleting)} will be removed from this organisation. This cannot be undone.`
+            ? `${fullName(deleting)} will be signed out and marked for deletion. Data is permanently removed after 30 days unless you restore the account before then.`
             : ""
         }
-        confirmLabel="Delete user"
+        confirmLabel="Mark for deletion"
         pending={deleteMutation.isPending}
         onConfirm={async () => {
           if (deleting) {
             await deleteMutation.mutateAsync(deleting.id);
             setDeleting(null);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={!!restoring}
+        onOpenChange={(open) => !open && setRestoring(null)}
+        title="Restore this account?"
+        description={
+          restoring
+            ? `${fullName(restoring)} will be able to sign in again and will no longer be purged. Old sessions stay revoked; the user must sign in afresh.`
+            : ""
+        }
+        confirmLabel="Restore account"
+        pending={restoreMutation.isPending}
+        onConfirm={async () => {
+          if (restoring) {
+            await restoreMutation.mutateAsync(restoring.id);
+            setRestoring(null);
           }
         }}
       />

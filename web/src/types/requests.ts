@@ -49,6 +49,20 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+/** Re-authentication for self-service account deletion: supply either the
+ * password or a code sent to one of the user's own addresses. */
+export interface DeleteOwnAccountRequest {
+  password?: string;
+  verificationCode?: string;
+  channel?: VerificationChannel;
+}
+
+export interface OrgUserListParams {
+  /** all | active | deactivated | deleted */
+  status?: "all" | "active" | "deactivated" | "deleted";
+  search?: string;
+}
+
 export interface UpdateProfileRequest {
   firstName?: string;
   lastName?: string;

@@ -722,6 +722,14 @@ public class OrganisationAuthService {
                     "client_blocked_login");
             throw new BadRequestException("Login is not allowed from this client");
         }
+        // Account deletion re-authenticates with the same credentials as login,
+        // so it must honour the client's login restriction too.
+        if ("delete-account".equals(action) && !client.isAllowLogin()) {
+            audit.logPersisted(LogLevel.WARN, LogCategory.SECURITY, AuthAuditService.ORG_LOGIN_FAILURE,
+                    null, client.getOrganisation().getSlug(), client.getOrganisation().getId(),
+                    "client_blocked_delete_account");
+            throw new BadRequestException("Account deletion is not allowed from this client");
+        }
     }
 
     /**

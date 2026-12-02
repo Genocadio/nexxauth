@@ -817,7 +817,8 @@ function SecurityTab({
       <div className="space-y-2 rounded-lg border border-destructive/40 p-3">
         <p className="text-sm font-medium text-destructive">Remove this user</p>
         <p className="text-xs text-muted-foreground">
-          Deletes the account from this organisation. This cannot be undone.
+          Signs the user out and marks the account for deletion. Data is removed
+          after 30 days unless you restore the account before then.
         </p>
         <Button
           type="button"
@@ -850,7 +851,7 @@ function SecurityTab({
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title="Delete this user"
-        description={`${user.firstName} ${user.lastName ?? ""}`.trim() + " will be removed from this organisation."}
+        description={`${user.firstName} ${user.lastName ?? ""}`.trim() + " will be signed out and marked for deletion. You can restore the account within 30 days."}
         confirmLabel="Delete user"
         pending={removeUser.isPending}
         onConfirm={async () => {
