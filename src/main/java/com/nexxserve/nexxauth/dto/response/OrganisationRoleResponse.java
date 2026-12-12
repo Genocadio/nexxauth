@@ -10,6 +10,10 @@ public record OrganisationRoleResponse(
         Set<Permission> permissions,
         /** When true, new users of the organisation inherit this role
          * automatically on register. */
-        boolean isDefault
+        boolean isDefault,
+        /** Auth methods allowed for users with this role; empty/null = no restriction. */
+        Set<String> allowedAuthMethods,
+        /** When true, users with this role must satisfy MFA. */
+        boolean requireMfa
 ) {
 }

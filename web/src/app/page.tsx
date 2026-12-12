@@ -70,7 +70,10 @@ export default function HomePage() {
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/25">
             <ShieldCheck className="h-5 w-5" />
           </div>
-          <span className="text-lg font-semibold tracking-tight">Nexxauth</span>
+          <div>
+            <span className="block text-lg font-semibold tracking-tight leading-none">Nexx</span>
+            <span className="block text-[11px] text-muted-foreground">by Nexxserve</span>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="ghost" asChild>
@@ -93,24 +96,22 @@ export default function HomePage() {
           className="mb-8 flex items-center gap-2 rounded-full border bg-secondary/50 px-4 py-1.5 text-xs font-medium text-secondary-foreground backdrop-blur-sm"
         >
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
-          Multi-tenant authentication for the Nexxserve platform
+Nexxserve admin portal for your tenants and services
         </motion.div>
 
         <motion.h1
           variants={item}
           className="max-w-3xl text-center text-4xl font-semibold leading-[1.1] tracking-tight sm:text-6xl"
         >
-          Manage platforms, organisations and{" "}
-          <span className="text-gradient">security policies</span> in one place
+          Manage your Nexxserve tenants and{" "}
+          <span className="text-gradient">services</span> in one place
         </motion.h1>
 
         <motion.p
           variants={item}
           className="mt-6 max-w-2xl text-center text-lg leading-relaxed text-muted-foreground"
         >
-          Nexxauth Console is the admin home for your platform — create organisations,
-          manage their users and roles, tune password policies and session settings,
-          and rotate signing keys, all with a modern, fast interface.
+          Nexx is the admin portal for Nexxserve. Sign in to your platform, manage tenants, and configure services like Nexxauth now — with Nexxnotify coming soon.
         </motion.p>
 
         <motion.div variants={item} className="mt-10 flex flex-col items-center gap-3 sm:flex-row">
@@ -153,10 +154,37 @@ export default function HomePage() {
           })}
         </motion.div>
 
+        {/* Services */}
+        <motion.div variants={item} className="mt-20 w-full">
+          <div className="mb-6 text-center">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nexxserve services</p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight">Built for your tenants</h2>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[
+              { name: "Nexxauth", status: "Active", desc: "Authentication, users, roles, sessions, and security policies." },
+              { name: "Nexxnotify", status: "Coming soon", desc: "Notifications, OTP delivery, and messaging across channels." },
+              { name: "Nexxpay", status: "Coming soon", desc: "Payments, billing, and transaction management." },
+            ].map((svc) => (
+              <Card key={svc.name} className="h-full">
+                <CardContent className="p-5">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">{svc.name}</h3>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${svc.status === "Active" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+                      {svc.status}
+                    </span>
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{svc.desc}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </motion.div>
+
         {/* Trust indicators */}
         <motion.div
           variants={item}
-          className="mt-20 flex flex-wrap items-center justify-center gap-6 text-sm text-muted-foreground"
+          className="mt-16 flex flex-wrap items-center justify-center gap-6 text-sm text-muted-foreground"
         >
           <span className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-primary" />
@@ -182,10 +210,10 @@ export default function HomePage() {
             <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
               <ShieldCheck className="h-3.5 w-3.5" />
             </div>
-            Nexxauth
+            Nexx
           </div>
           <p className="text-xs text-muted-foreground">
-            Multi-tenant authentication platform built with Nexxserve.
+            Nexxserve admin portal. Services: Nexxauth (active), Nexxnotify and Nexxpay (coming soon).
           </p>
         </div>
       </footer>

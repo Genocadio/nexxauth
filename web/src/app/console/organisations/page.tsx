@@ -35,11 +35,11 @@ export default function OrganisationsPage() {
   return (
     <div>
       <PageHeader
-        title="Organisations"
-        description="Every organisation is an isolated tenant under your platform."
+        title="Tenants"
+        description="Tenants are the organisations under your Nexxserve platform. Select a tenant to manage its services (Nexxauth active; Nexxnotify and Nexxpay coming soon)."
         actions={
           <Button onClick={() => setOpen(true)}>
-            <Plus /> New organisation
+            <Plus /> New tenant
           </Button>
         }
       />
@@ -54,7 +54,7 @@ export default function OrganisationsPage() {
               <Rocket className="h-4.5 w-4.5" />
             </div>
             <div>
-              <p className="text-sm font-medium">Finish setting up your organisation</p>
+              <p className="text-sm font-medium">Finish setting up your tenant</p>
               <p className="text-xs text-muted-foreground">
                 Continue the setup wizard — identifiers, fields, auth, sessions, client and keys.
               </p>
@@ -103,11 +103,11 @@ export default function OrganisationsPage() {
       ) : (
         <EmptyState
           icon={Building2}
-          title="No organisations yet"
-          description="Create your first organisation to start managing users, roles and security policies."
+          title="No tenants yet"
+          description="Create your first tenant to start managing Nexxauth users, roles, and security policies."
           action={
             <Button onClick={() => setOpen(true)}>
-              <Plus /> New organisation
+              <Plus /> New tenant
             </Button>
           }
         />

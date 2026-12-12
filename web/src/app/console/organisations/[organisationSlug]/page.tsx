@@ -7,13 +7,14 @@ import { OrgFieldsTab } from "@/components/organisations/org-fields-tab";
 import { OrgKeysTab } from "@/components/organisations/org-keys-tab";
 import { OrgOverviewTab } from "@/components/organisations/org-overview-tab";
 import { OrgRolesTab } from "@/components/organisations/org-roles-tab";
+import { OrgServicesTab } from "@/components/organisations/org-services-tab";
 import { OrgSessionsTab } from "@/components/organisations/org-sessions-tab";
 import { OrgSettingsTab } from "@/components/organisations/org-settings-tab";
 import { OrgUsersTab } from "@/components/organisations/org-users-tab";
 import { FadeIn } from "@/components/shared/fade-in";
 import { useOrganisations, usePlatformSlug } from "@/hooks/queries";
 
-type Tab = "overview" | "users" | "roles" | "fields" | "keys" | "clients" | "settings" | "sessions";
+type Tab = "overview" | "services" | "users" | "roles" | "fields" | "keys" | "clients" | "settings" | "sessions";
 
 export default function OrganisationDetailPage() {
   return (
@@ -50,6 +51,7 @@ function OrganisationDetail() {
 
   const content: Record<Tab, React.ReactNode> = {
     overview: <OrgOverviewTab platformSlug={platformSlug} organisationId={organisationId} />,
+    services: <OrgServicesTab organisationSlug={organisationSlug} />,
     users: (
       <OrgUsersTab
         platformSlug={platformSlug}

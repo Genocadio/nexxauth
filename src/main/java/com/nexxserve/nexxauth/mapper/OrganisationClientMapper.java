@@ -21,12 +21,16 @@ public interface OrganisationClientMapper {
     @Mapping(target = "token", ignore = true)
     @Mapping(target = "settings", ignore = true)
     @Mapping(target = "allowedRoles", expression = "java(splitRoles(client.getAllowedRoles()))")
+    @Mapping(target = "allowedAuthMethods", expression = "java(splitRoles(client.getAllowedAuthMethods()))")
+    @Mapping(target = "links", ignore = true)
     OrganisationClientResponse toResponse(OrganisationClient client);
 
     @Mapping(target = "organisation", ignore = true)
     @Mapping(target = "tokenHash", ignore = true)
     @Mapping(target = "enabled", ignore = true)
     @Mapping(target = "settings", ignore = true)
+    @Mapping(target = "allowedAuthMethods", expression = "java(joinRoles(request.allowedAuthMethods()))")
+    @Mapping(target = "clientKey", ignore = true)
     OrganisationClient toEntity(CreateOrganisationClientRequest request);
 
     default Set<String> splitRoles(String roles) {

@@ -43,6 +43,24 @@ public record UpdateOrganisationClientRequest(
         /** How allowedRoles is interpreted: NONE (clear restrictions),
          *  ALLOWLIST (only these roles may login) or BLOCKLIST (these roles
          *  are prohibited). */
-        RoleRestrictionMode roleRestrictionMode
+        RoleRestrictionMode roleRestrictionMode,
+
+        // --- auth method / MFA policy ---
+        @Size(max = 20, message = "At most 20 allowed auth methods")
+        Set<@NotBlank(message = "Auth method must not be blank") String> allowedAuthMethods,
+        Boolean requireMfa,
+
+        // --- adaptive / risk controls ---
+        @Size(max = 5000, message = "ipAllowlist too large")
+        String ipAllowlist,
+        @Size(max = 5000, message = "ipDenylist too large")
+        String ipDenylist,
+        @Size(max = 500, message = "allowedCountries too large")
+        String allowedCountries,
+        @Size(max = 500, message = "deniedCountries too large")
+        String deniedCountries,
+        Boolean captchaRequired,
+        Boolean notifyNewDevice,
+        Boolean notifySuspiciousLogin
 ) {
 }

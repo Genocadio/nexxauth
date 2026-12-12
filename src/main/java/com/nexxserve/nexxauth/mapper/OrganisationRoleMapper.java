@@ -10,10 +10,25 @@ import org.mapstruct.Mapping;
 public interface OrganisationRoleMapper {
 
     @Mapping(target = "isDefault", source = "defaultRole")
+    @Mapping(target = "allowedAuthMethods", expression = "java(splitMethods(role.getAllowedAuthMethods()))")
     OrganisationRoleResponse toResponse(OrganisationRole role);
 
     /** {@code isDefault} is applied by the service (null -> keep false). */
     @Mapping(target = "organisation", ignore = true)
     @Mapping(target = "defaultRole", ignore = true)
+    @Mapping(target = "allowedAuthMethods", expression = "java(joinMethods(request.allowedAuthMethods()))")
+    @Mapping(target = "requireMfa", expression = "java(Boolean.TRUE.equals(request.requireMfa()))")
     OrganisationRole toEntity(CreateOrganisationRoleRequest request);
+
+    default java.util.Set<String> splitMethods(String methods) {
+        if (methods == null || methods.isBlank()) return java.util.Set.of();
+        return java.util.Arrays.stream(methods.split(","))
+                .map(String::trim).filter(s -> !s.isEmpty())
+                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+    }
+
+    default String joinMethods(java.util.Set<String> methods) {
+        if (methods == null || methods.isEmpty()) return null;
+        return String.join(",", methods);
+    }
 }

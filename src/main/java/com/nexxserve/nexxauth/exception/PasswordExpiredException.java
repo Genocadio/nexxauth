@@ -11,4 +11,10 @@ public class PasswordExpiredException extends ApiException {
     public PasswordExpiredException() {
         super(HttpStatus.UNAUTHORIZED, "Password has expired. Please change it before logging in");
     }
+
+    public PasswordExpiredException(String message) {
+        super(HttpStatus.UNAUTHORIZED, (message == null || message.isBlank())
+                ? "Password has expired. Please change it before logging in"
+                : message);
+    }
 }

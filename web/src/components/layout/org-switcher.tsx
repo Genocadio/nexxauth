@@ -45,14 +45,14 @@ export function OrgSwitcher() {
           >
             <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="max-w-40 truncate font-medium">
-              {current?.name ?? (currentSlug ? currentSlug : "Select an organisation")}
+              {current?.name ?? (currentSlug ? currentSlug : "Select a tenant")}
             </span>
             <ChevronsUpDown className="h-4 w-4 shrink-0 text-muted-foreground" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">
           <DropdownMenuLabel className="flex items-center justify-between">
-            <span>Organisations</span>
+            <span>Tenants</span>
             <span className="text-xs font-normal text-muted-foreground">
               {organisations.data?.length ?? 0}
             </span>
@@ -70,17 +70,17 @@ export function OrgSwitcher() {
               </DropdownMenuItem>
             ))
           ) : (
-            <DropdownMenuItem disabled>No organisations yet</DropdownMenuItem>
+            <DropdownMenuItem disabled>No tenants yet</DropdownMenuItem>
           )}
 
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link href="/console/organisations">
-              <Building2 className="size-4" /> Platform management
+              <Building2 className="size-4" /> All tenants
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setDialogOpen(true)}>
-            <Plus className="size-4" /> Create organisation
+            <Plus className="size-4" /> Create tenant
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

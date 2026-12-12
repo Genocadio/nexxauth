@@ -96,4 +96,32 @@ public class OrganisationAuthConfig extends BaseEntity {
      * their phone number (gating VERIFY_PHONE action until verified). */
     @Column(name = "require_phone_verification_on_register", nullable = false)
     private boolean requirePhoneVerificationOnRegister = false;
+
+    @Column(name = "password_require_uppercase", nullable = false)
+    private boolean passwordRequireUppercase = false;
+
+    @Column(name = "password_require_lowercase", nullable = false)
+    private boolean passwordRequireLowercase = false;
+
+    @Column(name = "password_require_digit", nullable = false)
+    private boolean passwordRequireDigit = false;
+
+    @Column(name = "password_require_symbol", nullable = false)
+    private boolean passwordRequireSymbol = false;
+
+    /** Disallow passwords containing the username, email local-part, or first/last name. */
+    @Column(name = "password_disallow_identifier", nullable = false)
+    private boolean passwordDisallowIdentifier = false;
+
+    /** When true, new passwords are checked against breached-password corpus (HIBP k-anonymity). */
+    @Column(name = "password_breached_check_enabled", nullable = false)
+    private boolean passwordBreachedCheckEnabled = false;
+
+    /** Message shown when a password has expired and must be changed. */
+    @Column(name = "password_expiry_message", length = 500)
+    private String passwordExpiryMessage;
+
+    /** Message shown when password rotation/change is required by policy. */
+    @Column(name = "password_rotation_message", length = 500)
+    private String passwordRotationMessage;
 }

@@ -54,7 +54,7 @@ export default function OverviewPage() {
               <Button asChild className="w-fit">
                 <Link href="/console/organisations">
                   <Plus className="mr-1.5 h-4 w-4" />
-                  New organisation
+                  New tenant
                 </Link>
               </Button>
             </div>
@@ -62,7 +62,7 @@ export default function OverviewPage() {
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
               <HeroStat
                 icon={<Building2 className="h-5 w-5" />}
-                label="Organisations"
+                label="Tenants"
                 value={orgCount}
                 color="text-blue-600 dark:text-blue-400"
                 bg="bg-blue-500/10"
@@ -104,7 +104,7 @@ export default function OverviewPage() {
             <Card className="h-full">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">Organisations</CardTitle>
+                  <CardTitle className="text-base">Tenants</CardTitle>
                   {orgCount > 0 && (
                     <Button variant="ghost" size="sm" asChild>
                       <Link href="/console/organisations">
@@ -145,9 +145,9 @@ export default function OverviewPage() {
                 ) : (
                   <div className="flex flex-col items-center gap-3 py-8 text-center">
                     <Building2 className="h-8 w-8 text-muted-foreground/40" />
-                    <p className="text-sm text-muted-foreground">No organisations yet</p>
+                    <p className="text-sm text-muted-foreground">No tenants yet</p>
                     <Button asChild size="sm">
-                      <Link href="/console/organisations">Create your first org</Link>
+                      <Link href="/console/organisations">Create your first tenant</Link>
                     </Button>
                   </div>
                 )}

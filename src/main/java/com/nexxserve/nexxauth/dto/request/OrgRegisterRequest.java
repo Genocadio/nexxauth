@@ -44,6 +44,10 @@ public record OrgRegisterRequest(
          * Keys must be defined fields; values are validated against each
          * field's type. Blank or null values are ignored. */
         @Size(max = 100, message = "Metadata must contain at most 100 entries")
-        Map<String, String> metadata
+        Map<String, String> metadata,
+
+        /** Optional CAPTCHA/bot-protection token when required by the client. */
+        @Size(max = 5000, message = "Captcha token too large")
+        String captchaToken
 ) {
 }

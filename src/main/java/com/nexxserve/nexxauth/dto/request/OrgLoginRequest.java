@@ -51,7 +51,11 @@ public record OrgLoginRequest(
          *  clients must never send this field; the organisation is resolved from
          *  the client header. The client header takes precedence when both are
          *  supplied. */
-        Long organisationId
+        Long organisationId,
+
+        /** Optional CAPTCHA/bot-protection token when required by the client. */
+        @Size(max = 5000, message = "Captcha token too large")
+        String captchaToken
 ) {
     public AuthType resolvedMode() {
         if (mode != null) return mode;

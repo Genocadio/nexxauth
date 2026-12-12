@@ -70,6 +70,10 @@ public class AuthWebhookEmitter {
         emit(user, "USER_SESSION_REVOKED", reason == null || reason.isBlank() ? "LOGOUT" : reason);
     }
 
+    public void securityEvent(OrganisationUser user, String event, String reason) {
+        emit(user, event, reason == null || reason.isBlank() ? "SECURITY" : reason);
+    }
+
     private void emit(OrganisationUser user, String event, String reason) {
         if (!isConfigured() || user == null) return;
         Organisation organisation = user.getOrganisation();

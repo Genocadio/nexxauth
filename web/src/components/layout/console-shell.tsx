@@ -95,7 +95,10 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
                 )}
               </div>
               {!collapsed && (
-                <span className="text-sm font-semibold tracking-tight">Nexxauth</span>
+                <div className="min-w-0">
+                  <span className="block text-sm font-semibold tracking-tight leading-none">Nexx</span>
+                  <span className="block text-[10px] text-muted-foreground leading-tight">Nexxserve</span>
+                </div>
               )}
             </button>
           </div>
@@ -141,7 +144,10 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-sm shadow-primary/20">
                 {isOrg ? <Building2 className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
               </div>
-              <span className="text-sm font-semibold">Nexxauth</span>
+              <div>
+                <span className="block text-sm font-semibold leading-none">Nexx</span>
+                <span className="block text-[10px] text-muted-foreground leading-tight">Nexxserve</span>
+              </div>
             </div>
           </SheetTitle>
         </SheetHeader>

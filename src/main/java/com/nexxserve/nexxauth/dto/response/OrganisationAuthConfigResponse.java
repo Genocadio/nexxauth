@@ -32,6 +32,14 @@ public record OrganisationAuthConfigResponse(
          * login and 2FA challenges are rejected with a 400 instead of
          * delivering codes/links.
          */
-        boolean verificationServiceAvailable
+        boolean verificationServiceAvailable,
+        boolean passwordRequireUppercase,
+        boolean passwordRequireLowercase,
+        boolean passwordRequireDigit,
+        boolean passwordRequireSymbol,
+        boolean passwordDisallowIdentifier,
+        boolean passwordBreachedCheckEnabled,
+        String passwordExpiryMessage,
+        String passwordRotationMessage
 ) {
 }

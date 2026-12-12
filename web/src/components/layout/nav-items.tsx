@@ -3,7 +3,10 @@
 import { Suspense } from "react";
 import {
   AppWindow,
+  Bell,
   BookOpen,
+  Boxes,
+  Building2,
   FileText,
   Fingerprint,
   KeyRound,
@@ -33,16 +36,19 @@ export interface OrgNavItem {
 
 export const CONSOLE_NAV: NavItem[] = [
   { href: "/console/overview", label: "Overview", icon: LayoutDashboard },
-  { href: "/console/users", label: "Users", icon: Users },
+  { href: "/console/organisations", label: "Tenants", icon: Building2 },
+  { href: "/console/services", label: "Services", icon: Boxes },
+  { href: "/console/users", label: "Platform users", icon: Users },
   { href: "/console/logs", label: "Logs", icon: FileText },
   { href: "/console/profile", label: "Profile & security", icon: Settings },
 ];
 
 export const ORG_NAV: OrgNavItem[] = [
   { tab: "overview", label: "Overview", icon: LayoutDashboard },
-  { tab: "users", label: "Users", icon: Users },
+  { tab: "services", label: "Services", icon: Boxes },
+  { tab: "users", label: "Users", icon: Users, section: "Nexxauth" },
   { tab: "roles", label: "Roles", icon: ShieldCheck },
-  { tab: "fields", label: "Fields", icon: Layers, section: "Configuration" },
+  { tab: "fields", label: "Fields", icon: Layers },
   { tab: "keys", label: "Keys", icon: KeyRound, section: "Security" },
   { tab: "clients", label: "Clients", icon: AppWindow },
   { tab: "sessions", label: "Sessions", icon: Fingerprint },

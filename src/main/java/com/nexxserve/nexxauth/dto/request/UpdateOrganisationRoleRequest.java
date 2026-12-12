@@ -18,6 +18,10 @@ public record UpdateOrganisationRoleRequest(
 
         /** When true, new users of the organisation inherit this role
          * automatically on register; false turns it off. */
-        Boolean isDefault
+        Boolean isDefault,
+
+        Set<@jakarta.validation.constraints.NotBlank(message = "Auth method must not be blank") String> allowedAuthMethods,
+
+        Boolean requireMfa
 ) {
 }

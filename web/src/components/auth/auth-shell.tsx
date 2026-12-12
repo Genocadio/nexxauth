@@ -50,8 +50,9 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
             <ShieldCheck className="h-7 w-7" />
           </motion.div>
           <Link href="/" className="text-lg font-semibold tracking-tight">
-            Nexxauth
+            Nexx
           </Link>
+          <p className="text-xs text-muted-foreground">Nexxserve Admin Portal</p>
         </div>
         <Card className="shadow-2xl shadow-primary/5 ring-1 ring-border/50">
           <CardHeader className="text-center">

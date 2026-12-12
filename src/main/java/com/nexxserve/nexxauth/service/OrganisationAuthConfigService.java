@@ -39,6 +39,7 @@ public class OrganisationAuthConfigService {
     private final EntityManager entityManager;
     private final PasswordEncoder passwordEncoder;
     private final NexxbotifyClient nexxbotifyClient;
+    private final PasswordPolicyService passwordPolicyService;
 
     public OrganisationAuthConfigService(OrganisationAuthConfigRepository configRepository,
                                          OrganisationPasswordHistoryRepository historyRepository,
@@ -46,7 +47,8 @@ public class OrganisationAuthConfigService {
                                          OrganisationRefreshTokenService refreshTokenService,
                                          EntityManager entityManager,
                                          PasswordEncoder passwordEncoder,
-                                         NexxbotifyClient nexxbotifyClient) {
+                                         NexxbotifyClient nexxbotifyClient,
+                                         PasswordPolicyService passwordPolicyService) {
         this.configRepository = configRepository;
         this.historyRepository = historyRepository;
         this.userRepository = userRepository;
@@ -54,6 +56,7 @@ public class OrganisationAuthConfigService {
         this.entityManager = entityManager;
         this.passwordEncoder = passwordEncoder;
         this.nexxbotifyClient = nexxbotifyClient;
+        this.passwordPolicyService = passwordPolicyService;
     }
 
     /** The organisation's config, lazily created with defaults if missing. The
@@ -120,6 +123,14 @@ public class OrganisationAuthConfigService {
         if (request.passwordHistoryCount() != null) {
             config.setPasswordHistoryCount(request.passwordHistoryCount());
         }
+        if (request.passwordRequireUppercase() != null) config.setPasswordRequireUppercase(request.passwordRequireUppercase());
+        if (request.passwordRequireLowercase() != null) config.setPasswordRequireLowercase(request.passwordRequireLowercase());
+        if (request.passwordRequireDigit() != null) config.setPasswordRequireDigit(request.passwordRequireDigit());
+        if (request.passwordRequireSymbol() != null) config.setPasswordRequireSymbol(request.passwordRequireSymbol());
+        if (request.passwordDisallowIdentifier() != null) config.setPasswordDisallowIdentifier(request.passwordDisallowIdentifier());
+        if (request.passwordBreachedCheckEnabled() != null) config.setPasswordBreachedCheckEnabled(request.passwordBreachedCheckEnabled());
+        if (request.passwordExpiryMessage() != null) config.setPasswordExpiryMessage(blankToNull(request.passwordExpiryMessage()));
+        if (request.passwordRotationMessage() != null) config.setPasswordRotationMessage(blankToNull(request.passwordRotationMessage()));
         if (request.emailVerificationEnabled() != null) {
             config.setEmailVerificationEnabled(request.emailVerificationEnabled());
             if (!request.emailVerificationEnabled() && request.requireEmailVerificationOnRegister() == null) {
@@ -268,17 +279,7 @@ public class OrganisationAuthConfigService {
     }
 
     private void validateNewPassword(OrganisationAuthConfig config, OrganisationUser user, String raw) {
-        if (raw == null || raw.isBlank()) {
-            throw new BadRequestException("Password is required");
-        }
-        int length = raw.length();
-        if (length < config.getPasswordMinLength() || length > config.getPasswordMaxLength()) {
-            throw new BadRequestException("Password must be between " + config.getPasswordMinLength()
-                    + " and " + config.getPasswordMaxLength() + " characters");
-        }
-        if (raw.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new BadRequestException("Password must be at most 72 bytes (UTF-8)");
-        }
+        passwordPolicyService.validate(config, user, raw);
         if (config.getPasswordHistoryCount() > 0 && matchesHistory(config, user, raw)) {
             throw new BadRequestException("Password was used recently. Choose a different password");
         }
@@ -336,6 +337,20 @@ public class OrganisationAuthConfigService {
                 config.getVerificationMode(),
                 config.isRequireEmailVerificationOnRegister(),
                 config.isRequirePhoneVerificationOnRegister(),
-                nexxbotifyClient.isConfigured());
+                nexxbotifyClient.isConfigured(),
+                config.isPasswordRequireUppercase(),
+                config.isPasswordRequireLowercase(),
+                config.isPasswordRequireDigit(),
+                config.isPasswordRequireSymbol(),
+                config.isPasswordDisallowIdentifier(),
+                config.isPasswordBreachedCheckEnabled(),
+                config.getPasswordExpiryMessage(),
+                config.getPasswordRotationMessage());
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null) return null;
+        String t = value.trim();
+        return t.isEmpty() ? null : t;
     }
 }

@@ -76,6 +76,8 @@ public class OrganisationAuthService {
     private final VerificationProperties verificationProperties;
     private final OrganisationVerificationService verificationService;
     private final AuthWebhookEmitter authWebhookEmitter;
+    private final AuthRiskService authRiskService;
+    private final CaptchaVerificationService captchaVerificationService;
 
     public OrganisationAuthService(PlatformAccess platformAccess,
                                    OrganisationClientRepository clientRepository,
@@ -94,7 +96,9 @@ public class OrganisationAuthService {
                                    com.nexxserve.nexxauth.repository.OrganisationVerificationTokenRepository verificationTokenRepository,
                                    VerificationProperties verificationProperties,
                                    OrganisationVerificationService verificationService,
-                                   AuthWebhookEmitter authWebhookEmitter) {
+                                   AuthWebhookEmitter authWebhookEmitter,
+                                   AuthRiskService authRiskService,
+                                   CaptchaVerificationService captchaVerificationService) {
         this.platformAccess = platformAccess;
         this.clientRepository = clientRepository;
         this.organisationRepository = organisationRepository;
@@ -118,6 +122,8 @@ public class OrganisationAuthService {
         this.verificationProperties = verificationProperties;
         this.verificationService = verificationService;
         this.authWebhookEmitter = authWebhookEmitter;
+        this.authRiskService = authRiskService;
+        this.captchaVerificationService = captchaVerificationService;
     }
 
     @Transactional
@@ -129,7 +135,17 @@ public class OrganisationAuthService {
     @Transactional
     public OrgAuthResponse register(String platformSlug, OrgRegisterRequest request, String clientId,
                                      String ipAddress, String userAgent, String hostname) {
+        return register(platformSlug, request, clientId, ipAddress, userAgent, hostname, null);
+    }
+
+    @Transactional
+    public OrgAuthResponse register(String platformSlug, OrgRegisterRequest request, String clientId,
+                                     String ipAddress, String userAgent, String hostname, String countryCode) {
         OrganisationClient client = resolveClient(clientId);
+        if (client != null && client.isCaptchaRequired()) {
+            captchaVerificationService.verifyRequired(request.captchaToken(), ipAddress);
+        }
+        authRiskService.enforceClientNetworkPolicy(client, ipAddress, countryCode);
         enforceClientRestrictions(client, "register");
         Organisation organisation = resolveOrganisation(platformSlug, client, null);
         String email = normalizedEmail(request.email());
@@ -180,6 +196,8 @@ public class OrganisationAuthService {
         // Re-fetch with roles loaded for the role restriction check
         OrganisationUser userWithRoles = userRepository.findById(saved.getId()).orElse(saved);
         enforceRoleRestrictions(client, userWithRoles);
+        authRiskService.enforceAllowedAuthMethod(client, userWithRoles,
+                request.password() != null && !request.password().isBlank() ? "PASSWORD" : "OTP");
         // When the org requires verification on registration, kick the flow
         // off immediately: a code/link (org's verification mode) is sent to
         // the unverified identifier, and the session below is gated until it
@@ -205,7 +223,17 @@ public class OrganisationAuthService {
     @Transactional
     public OrgAuthResponse login(String platformSlug, OrgLoginRequest request, String clientId,
                                   String ipAddress, String userAgent, String hostname, String authHeader) {
+        return login(platformSlug, request, clientId, ipAddress, userAgent, hostname, authHeader, null);
+    }
+
+    @Transactional
+    public OrgAuthResponse login(String platformSlug, OrgLoginRequest request, String clientId,
+                                  String ipAddress, String userAgent, String hostname, String authHeader, String countryCode) {
         OrganisationClient client = resolveClient(clientId);
+        if (client != null && client.isCaptchaRequired()) {
+            captchaVerificationService.verifyRequired(request.captchaToken(), ipAddress);
+        }
+        authRiskService.enforceClientNetworkPolicy(client, ipAddress, countryCode);
         enforceClientRestrictions(client, "login");
 
         String extractedIdentifier = request.identifier() != null && !request.identifier().isBlank()
@@ -492,6 +520,7 @@ public class OrganisationAuthService {
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_LOGIN_SUCCESS, identifier,
                 organisation.getSlug(), organisation.getId(), "verify");
         enforceRoleRestrictions(client, user);
+        authRiskService.enforceAllowedAuthMethod(client, user, "OTP");
         return issueTokens(user, client, ipAddress, userAgent, hostname);
     }
 
@@ -589,16 +618,23 @@ public class OrganisationAuthService {
         if (authConfigService.isPasswordExpired(config, user)) {
             audit.logPersisted(LogLevel.WARN, LogCategory.SECURITY, AuthAuditService.ORG_LOGIN_FAILURE, identifier,
                     organisation.getSlug(), organisation.getId(), "password_expired");
+            String msg = config.getPasswordExpiryMessage();
+            if (msg != null && !msg.isBlank()) throw new PasswordExpiredException(msg);
             throw new PasswordExpiredException();
         }
         accountLockout.clearFailures(organisation.getId(), identifier);
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_LOGIN_SUCCESS, identifier,
                 organisation.getSlug(), organisation.getId(), null);
         enforceRoleRestrictions(client, user);
+        authRiskService.enforceAllowedAuthMethod(client, user, "PASSWORD");
         // A login may not hand out tokens immediately: 2FA (every login) and
         // an admin-set "verify at next login" force a server-sent challenge
         // that must be solved on the challenge endpoint first.
-        var pending = firstPendingLoginObligation(authConfigService.configOf(organisation), user);
+        var pending = firstPendingLoginObligation(config, user);
+        if (pending == null && authRiskService.isMfaRequired(client, user)) {
+            pending = new LoginObligation(VerificationPurpose.TWO_FACTOR,
+                    user.getPrimaryEmail() != null ? VerificationChannel.EMAIL : VerificationChannel.SMS);
+        }
         if (pending != null) {
             LoginChallenge challenge = verificationService.startLoginChallenge(
                     organisation, user, pending.purpose(), pending.channel());
@@ -846,6 +882,21 @@ public class OrganisationAuthService {
     private OrgAuthResponse issueTokens(OrganisationUser user, String refreshToken,
                                          OrganisationClient client, String ipAddress,
                                          String userAgent, String sessionId, String hostname) {
+        // Adaptive/risk: detect new device and emit best-effort signal.
+        try {
+            boolean newDevice = authRiskService.recordDeviceAndCheckNew(user, ipAddress, userAgent, hostname, null);
+            if (newDevice) {
+                audit.logPersisted(LogLevel.INFO, LogCategory.SECURITY, "ORG_LOGIN_NEW_DEVICE",
+                        identifierOf(user), user.getOrganisation().getSlug(), user.getOrganisation().getId(),
+                        "ip=" + (ipAddress == null ? "?" : ipAddress));
+                if (client != null && (client.isNotifyNewDevice() || client.isNotifySuspiciousLogin())) {
+                    authWebhookEmitter.securityEvent(user, "USER_NEW_DEVICE",
+                            "New device login" + (ipAddress != null ? " from " + ipAddress : ""));
+                }
+            }
+        } catch (Exception ignored) {
+            // Risk signal must not break authentication.
+        }
         return issueTokens(user, refreshToken, sessionSettingsService.accessTokenTtl(user.getOrganisation(), client),
                 ipAddress, userAgent, sessionId, hostname);
     }

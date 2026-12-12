@@ -4,6 +4,7 @@ import com.nexxserve.nexxauth.entity.AuthType;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 
 /**
  * Partial update of an organisation's auth config: only provided fields are
@@ -79,6 +80,19 @@ public record UpdateOrganisationAuthConfigRequest(
          * login (sets requirePhoneVerificationAtNextLogin = true and revokes
          * their active sessions). When false or omitted, verification stays
          * optional for existing accounts (normal tokens + VERIFY_PHONE action). */
-        Boolean enforcePhoneVerificationForExistingUsers
+        Boolean enforcePhoneVerificationForExistingUsers,
+
+        Boolean passwordRequireUppercase,
+        Boolean passwordRequireLowercase,
+        Boolean passwordRequireDigit,
+        Boolean passwordRequireSymbol,
+        Boolean passwordDisallowIdentifier,
+        Boolean passwordBreachedCheckEnabled,
+
+        @Size(max = 500, message = "passwordExpiryMessage must be at most 500 characters")
+        String passwordExpiryMessage,
+
+        @Size(max = 500, message = "passwordRotationMessage must be at most 500 characters")
+        String passwordRotationMessage
 ) {
 }

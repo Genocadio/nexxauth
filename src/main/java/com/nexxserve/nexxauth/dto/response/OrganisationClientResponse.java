@@ -34,6 +34,17 @@ public record OrganisationClientResponse(
         Set<String> allowedRoles,
         /** How allowedRoles is interpreted. */
         RoleRestrictionMode roleRestrictionMode,
+        // --- auth method / MFA policy ---
+        Set<String> allowedAuthMethods,
+        boolean requireMfa,
+        // --- adaptive / risk controls ---
+        String ipAllowlist,
+        String ipDenylist,
+        String allowedCountries,
+        String deniedCountries,
+        boolean captchaRequired,
+        boolean notifyNewDevice,
+        boolean notifySuspiciousLogin,
         // --- link management ---
         /** Per-link CORS and source-restriction settings. */
         List<OrganisationClientLinkResponse> links

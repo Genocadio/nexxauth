@@ -132,6 +132,15 @@ public class OrganisationClientService {
         client.setRoleRestrictionMode(request.roleRestrictionMode() != null
                 ? request.roleRestrictionMode()
                 : com.nexxserve.nexxauth.entity.RoleRestrictionMode.NONE);
+        client.setAllowedAuthMethods(clientMapper.joinRoles(request.allowedAuthMethods()));
+        client.setRequireMfa(Boolean.TRUE.equals(request.requireMfa()));
+        client.setIpAllowlist(blankToNull(request.ipAllowlist()));
+        client.setIpDenylist(blankToNull(request.ipDenylist()));
+        client.setAllowedCountries(blankToNull(request.allowedCountries()));
+        client.setDeniedCountries(blankToNull(request.deniedCountries()));
+        client.setCaptchaRequired(Boolean.TRUE.equals(request.captchaRequired()));
+        client.setNotifyNewDevice(Boolean.TRUE.equals(request.notifyNewDevice()));
+        client.setNotifySuspiciousLogin(Boolean.TRUE.equals(request.notifySuspiciousLogin()));
 
         String token = null;
         if (requireAuth) {
@@ -202,6 +211,17 @@ public class OrganisationClientService {
         if (request.roleRestrictionMode() != null) {
             client.setRoleRestrictionMode(request.roleRestrictionMode());
         }
+        if (request.allowedAuthMethods() != null) {
+            client.setAllowedAuthMethods(clientMapper.joinRoles(request.allowedAuthMethods()));
+        }
+        if (request.requireMfa() != null) client.setRequireMfa(request.requireMfa());
+        if (request.ipAllowlist() != null) client.setIpAllowlist(blankToNull(request.ipAllowlist()));
+        if (request.ipDenylist() != null) client.setIpDenylist(blankToNull(request.ipDenylist()));
+        if (request.allowedCountries() != null) client.setAllowedCountries(blankToNull(request.allowedCountries()));
+        if (request.deniedCountries() != null) client.setDeniedCountries(blankToNull(request.deniedCountries()));
+        if (request.captchaRequired() != null) client.setCaptchaRequired(request.captchaRequired());
+        if (request.notifyNewDevice() != null) client.setNotifyNewDevice(request.notifyNewDevice());
+        if (request.notifySuspiciousLogin() != null) client.setNotifySuspiciousLogin(request.notifySuspiciousLogin());
         OrganisationClient saved = clientRepository.save(client);
         invalidateClientCacheAfterCommit(client.getClientKey());
         audit.logPersisted(LogLevel.INFO, LogCategory.CONFIG, AuthAuditService.ORG_CLIENT_UPDATED, null,
@@ -315,6 +335,18 @@ public class OrganisationClientService {
                 client.getMaxSessionsPerUser(),
                 client.isAllowRegister(), client.isAllowLogin(),
                 clientMapper.splitRoles(client.getAllowedRoles()),
-                client.getRoleRestrictionMode(), links);
+                client.getRoleRestrictionMode(),
+                clientMapper.splitRoles(client.getAllowedAuthMethods()),
+                client.isRequireMfa(),
+                client.getIpAllowlist(), client.getIpDenylist(),
+                client.getAllowedCountries(), client.getDeniedCountries(),
+                client.isCaptchaRequired(), client.isNotifyNewDevice(), client.isNotifySuspiciousLogin(),
+                links);
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null) return null;
+        String t = value.trim();
+        return t.isEmpty() ? null : t;
     }
 }

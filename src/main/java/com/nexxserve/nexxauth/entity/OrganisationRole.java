@@ -45,4 +45,12 @@ public class OrganisationRole extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "permission", nullable = false, length = 50)
     private Set<Permission> permissions = new HashSet<>();
+
+    /** Comma-separated auth methods allowed for users with this role. Null/blank = no restriction. */
+    @Column(name = "allowed_auth_methods", length = 200)
+    private String allowedAuthMethods;
+
+    /** When true, users with this role must satisfy MFA/2FA. */
+    @Column(name = "require_mfa", nullable = false)
+    private boolean requireMfa = false;
 }

@@ -22,4 +22,16 @@ public final class ClientIps {
         }
         return request.getRemoteAddr();
     }
+
+    public static String resolveCountry(HttpServletRequest request) {
+        if (request == null) return null;
+        String[] headers = {"CF-IPCountry", "X-Vercel-IP-Country", "X-Country-Code", "X-Geo-Country", "CloudFront-Viewer-Country"};
+        for (String h : headers) {
+            String v = request.getHeader(h);
+            if (v != null && !v.isBlank() && !"XX".equalsIgnoreCase(v.trim())) {
+                return v.trim().toUpperCase();
+            }
+        }
+        return null;
+    }
 }

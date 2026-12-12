@@ -20,6 +20,11 @@ public record CreateOrganisationRoleRequest(
 
         /** When true, new users of the organisation inherit this role
          * automatically on register. Defaults to false when omitted. */
-        Boolean isDefault
+        Boolean isDefault,
+
+        /** Auth methods allowed for this role (null/empty = no restriction). */
+        Set<@NotBlank(message = "Auth method must not be blank") String> allowedAuthMethods,
+
+        Boolean requireMfa
 ) {
 }

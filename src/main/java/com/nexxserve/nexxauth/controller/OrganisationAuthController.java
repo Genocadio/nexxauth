@@ -54,7 +54,8 @@ public class OrganisationAuthController {
                                     @RequestHeader(value = CLIENT_ID_HEADER, required = false) String clientId,
                                     @Valid @RequestBody OrgRegisterRequest request,
                                     HttpServletRequest httpRequest) {
-        return authService.register(slug, request, clientId, resolveIp(httpRequest), httpRequest.getHeader("User-Agent"), resolveHostname(httpRequest));
+        return authService.register(slug, request, clientId, resolveIp(httpRequest),
+                httpRequest.getHeader("User-Agent"), resolveHostname(httpRequest), resolveCountry(httpRequest));
     }
 
     @PostMapping("/login")
@@ -64,7 +65,7 @@ public class OrganisationAuthController {
                                  @Valid @RequestBody OrgLoginRequest request,
                                  HttpServletRequest httpRequest) {
         return authService.login(slug, request, clientId, resolveIp(httpRequest),
-                httpRequest.getHeader("User-Agent"), resolveHostname(httpRequest), authHeader);
+                httpRequest.getHeader("User-Agent"), resolveHostname(httpRequest), authHeader, resolveCountry(httpRequest));
     }
 
     @PostMapping("/challenges/verify")
@@ -111,5 +112,9 @@ public class OrganisationAuthController {
 
     private String resolveHostname(HttpServletRequest request) {
         return Hostnames.resolve(request, resolveIp(request));
+    }
+
+    private String resolveCountry(HttpServletRequest request) {
+        return ClientIps.resolveCountry(request);
     }
 }

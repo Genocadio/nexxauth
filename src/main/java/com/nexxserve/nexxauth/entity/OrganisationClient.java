@@ -88,4 +88,45 @@ public class OrganisationClient extends BaseEntity {
     /** Override for concurrent sessions per user. Null falls back to org default. */
     @Column(name = "max_sessions_per_user")
     private Integer maxSessionsPerUser;
+
+    // --- auth method / MFA policy ---
+
+    /** Comma-separated auth methods allowed for this client (e.g. PASSWORD,OTP).
+     * Null/blank means all org-enabled methods are allowed. */
+    @Column(name = "allowed_auth_methods", length = 200)
+    private String allowedAuthMethods;
+
+    /** When true, users authenticating via this client must satisfy MFA/2FA. */
+    @Column(name = "require_mfa", nullable = false)
+    private boolean requireMfa = false;
+
+    // --- adaptive / risk controls ---
+
+    /** Comma/newline-separated IPs or CIDRs allowed to authenticate via this client. */
+    @Column(name = "ip_allowlist", columnDefinition = "TEXT")
+    private String ipAllowlist;
+
+    /** Comma/newline-separated IPs or CIDRs denied for this client. */
+    @Column(name = "ip_denylist", columnDefinition = "TEXT")
+    private String ipDenylist;
+
+    /** Comma-separated ISO country codes allowed (requires trusted country header). */
+    @Column(name = "allowed_countries", length = 500)
+    private String allowedCountries;
+
+    /** Comma-separated ISO country codes denied. */
+    @Column(name = "denied_countries", length = 500)
+    private String deniedCountries;
+
+    /** When true, public auth endpoints require a valid CAPTCHA token. */
+    @Column(name = "captcha_required", nullable = false)
+    private boolean captchaRequired = false;
+
+    /** Notify user (via nexxnotify/webhook) when a login comes from a new device. */
+    @Column(name = "notify_new_device", nullable = false)
+    private boolean notifyNewDevice = false;
+
+    /** Notify on suspicious login signals (new device/country/blocked attempt). */
+    @Column(name = "notify_suspicious_login", nullable = false)
+    private boolean notifySuspiciousLogin = false;
 }

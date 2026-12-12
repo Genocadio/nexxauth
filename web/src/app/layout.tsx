@@ -15,10 +15,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Nexxauth Console",
-    template: "%s · Nexxauth",
+    default: "Nexxserve",
+    template: "%s · Nexxserve",
   },
-  description: "Multi-tenant authentication — manage platforms, organisations, users and security policies.",
+  description: "Nexxserve admin portal — manage your tenant, services, and security across Nexxauth and more.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -71,6 +71,8 @@ public class OrganisationRoleService {
         OrganisationRole role = roleMapper.toEntity(request);
         role.setOrganisation(organisation);
         role.setDefaultRole(Boolean.TRUE.equals(request.isDefault()));
+        role.setAllowedAuthMethods(roleMapper.joinMethods(request.allowedAuthMethods()));
+        role.setRequireMfa(Boolean.TRUE.equals(request.requireMfa()));
         rejectNullPermissions(request.permissions());
         OrganisationRole saved = roleRepository.save(role);
         audit.logPersisted(LogLevel.INFO, LogCategory.CONFIG, AuthAuditService.ORG_ROLE_CREATED, null,
@@ -97,6 +99,12 @@ public class OrganisationRoleService {
         }
         if (request.isDefault() != null) {
             role.setDefaultRole(request.isDefault());
+        }
+        if (request.allowedAuthMethods() != null) {
+            role.setAllowedAuthMethods(roleMapper.joinMethods(request.allowedAuthMethods()));
+        }
+        if (request.requireMfa() != null) {
+            role.setRequireMfa(request.requireMfa());
         }
         OrganisationRole saved = roleRepository.save(role);
         audit.logPersisted(LogLevel.INFO, LogCategory.CONFIG, AuthAuditService.ORG_ROLE_UPDATED, null,
