@@ -5,8 +5,13 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useNexxnotifyStatus } from "@/hooks/queries";
 
 export function OrgServicesTab({ organisationSlug }: { organisationSlug: string }) {
+  const nexxnotify = useNexxnotifyStatus();
+  const notifyAvailable = nexxnotify.data?.available === true;
+  const notifyChecking = nexxnotify.isLoading;
+
   const services = [
     {
       id: "nexxauth",
@@ -16,15 +21,17 @@ export function OrgServicesTab({ organisationSlug }: { organisationSlug: string 
       status: "Active" as const,
       action: { label: "Open users", href: `/console/organisations/${organisationSlug}?tab=users` },
       secondary: { label: "Settings", href: `/console/organisations/${organisationSlug}?tab=settings` },
+      note: null as string | null,
     },
     {
       id: "nexxnotify",
       name: "Nexxnotify",
-      description: "Notifications and OTP/message delivery for this tenant. Configure templates, channels, and delivery policies.",
+      description: "Notifications and message delivery for this tenant. Channel-level config is managed globally; tenant templates live in Nexxauth settings when the service is available.",
       icon: Bell,
-      status: "Coming soon" as const,
-      action: null,
-      secondary: null,
+      status: (notifyChecking ? "Checking" : notifyAvailable ? "Active" : "Unavailable") as "Active" | "Unavailable" | "Checking",
+      action: notifyAvailable ? { label: "Global channels", href: "/console/services/nexxnotify" } : null,
+      secondary: notifyAvailable ? { label: "Tenant templates", href: `/console/organisations/${organisationSlug}?tab=settings` } : null,
+      note: notifyChecking ? "Checking service status..." : notifyAvailable ? null : "Service unavailable. Configure NEXXNOTIFY_URL in backend env and ensure Nexxnotify is running.",
     },
     {
       id: "nexxpay",
@@ -34,47 +41,47 @@ export function OrgServicesTab({ organisationSlug }: { organisationSlug: string 
       status: "Coming soon" as const,
       action: null,
       secondary: null,
+      note: "Coming soon." as string | null,
     },
   ];
 
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold">Services</h2>
-        <p className="text-sm text-muted-foreground">
-          Services available for this tenant. Nexxauth is active now; Nexxnotify and Nexxpay are coming soon.
-        </p>
+        <h2 className="text-base font-medium">Services</h2>
+        <p className="text-sm text-muted-foreground">Services available to this tenant in Nexxserve.</p>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {services.map((service) => {
           const Icon = service.icon;
+          const active = service.status === "Active";
           return (
-            <Card key={service.id}>
-              <CardHeader className="pb-3">
+            <Card key={service.id} className={active ? "" : "opacity-80"}>
+              <CardHeader className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${active ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
                     <Icon className="h-5 w-5" />
                   </div>
-                  <Badge variant={service.status === "Active" ? "default" : "secondary"}>{service.status}</Badge>
+                  <Badge variant={service.status === "Active" ? "default" : service.status === "Unavailable" ? "destructive" : "secondary"}>{service.status}</Badge>
                 </div>
-                <CardTitle className="text-base">{service.name}</CardTitle>
+                <div>
+                  <CardTitle className="text-base">{service.name}</CardTitle>
+                  <p className="mt-1 text-sm text-muted-foreground">{service.description}</p>
+                </div>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">{service.description}</p>
+              <CardContent className="flex items-center gap-2">
                 {service.action ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Button asChild size="sm">
-                      <Link href={service.action.href}>{service.action.label}</Link>
-                    </Button>
-                    {service.secondary ? (
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={service.secondary.href}>{service.secondary.label}</Link>
-                      </Button>
-                    ) : null}
-                  </div>
+                  <Button asChild size="sm">
+                    <Link href={service.action.href}>{service.action.label}</Link>
+                  </Button>
                 ) : (
-                  <p className="text-xs text-muted-foreground">This service is not available yet for this tenant.</p>
+                  <p className="text-xs text-muted-foreground">{service.note}</p>
                 )}
+                {service.secondary ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={service.secondary.href}>{service.secondary.label}</Link>
+                  </Button>
+                ) : null}
               </CardContent>
             </Card>
           );

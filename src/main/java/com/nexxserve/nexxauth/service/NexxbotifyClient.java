@@ -92,23 +92,47 @@ public class NexxbotifyClient {
         return properties.getBaseUrl() != null && !properties.getBaseUrl().isBlank();
     }
 
+    private static final long HEALTH_CACHE_TTL_MS = 15_000;
+    private volatile long lastHealthCheckMs = 0;
+    private volatile boolean lastHealthOk = false;
+
     /**
      * Performs a health check against nexxnotify's {@code GET /healthz} endpoint.
      * Returns {@code true} if the service responds with HTTP 200, {@code false} otherwise.
      * The health endpoint is public (no API key required) so this always works.
+     * Results are cached briefly to avoid hammering the notifier service.
      */
     public boolean checkHealth() {
         if (!isConfigured()) return false;
-        try {
-            var response = restClient.get()
-                    .uri("/healthz")
-                    .retrieve()
-                    .toBodilessEntity();
-            return response.getStatusCode().is2xxSuccessful();
-        } catch (Exception e) {
-            log.warn("nexxnotify health check failed: {}", e.getMessage());
-            return false;
+        long now = System.currentTimeMillis();
+        if (now - lastHealthCheckMs < HEALTH_CACHE_TTL_MS) {
+            return lastHealthOk;
         }
+        synchronized (this) {
+            now = System.currentTimeMillis();
+            if (now - lastHealthCheckMs < HEALTH_CACHE_TTL_MS) {
+                return lastHealthOk;
+            }
+            boolean ok = false;
+            try {
+                var response = restClient.get()
+                        .uri("/healthz")
+                        .retrieve()
+                        .toBodilessEntity();
+                ok = response.getStatusCode().is2xxSuccessful();
+            } catch (Exception e) {
+                log.warn("nexxnotify health check failed: {}", e.getMessage());
+                ok = false;
+            }
+            lastHealthOk = ok;
+            lastHealthCheckMs = System.currentTimeMillis();
+            return ok;
+        }
+    }
+
+    /** Cached/efficient availability check for UI and guards. */
+    public boolean isAvailable() {
+        return isConfigured() && checkHealth();
     }
 
     /**
@@ -228,6 +252,7 @@ public class NexxbotifyClient {
                 : properties.flowIdFor(delivery, channel);
 
         SendRequest body = new SendRequest(flowId, java.util.UUID.randomUUID().toString(),
+                organisation != null && organisation.getId() != null ? String.valueOf(organisation.getId()) : null,
                 variables, receiverFor(channel, identifier));
         try {
             executeSend(body, flowId, identifier);
@@ -250,13 +275,18 @@ public class NexxbotifyClient {
      */
     public void send(VerificationDelivery delivery, VerificationChannel channel,
                      String identifier, Map<String, Object> variables) {
+        send(null, delivery, channel, identifier, variables);
+    }
+
+    public void send(String tenantId, VerificationDelivery delivery, VerificationChannel channel,
+                     String identifier, Map<String, Object> variables) {
         if (!isConfigured()) {
             throw new IllegalStateException(
                     "The verification service is not configured; this feature is unavailable");
         }
         String flowId = properties.flowIdFor(delivery, channel);
         SendRequest body = new SendRequest(flowId, java.util.UUID.randomUUID().toString(),
-                variables, receiverFor(channel, identifier));
+                tenantId, variables, receiverFor(channel, identifier));
         executeSend(body, flowId, identifier);
     }
 
@@ -522,7 +552,7 @@ public class NexxbotifyClient {
 
     /** Request body for {@code POST /send}. The {@code id} doubles as the
      * idempotency key in nexxbotify. */
-    public record SendRequest(String flow_id, String id, Map<String, Object> variables,
+    public record SendRequest(String flow_id, String id, String tenant_id, Map<String, Object> variables,
                               List<Map<String, Object>> receivers) {
     }
 

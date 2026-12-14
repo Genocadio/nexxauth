@@ -24,6 +24,15 @@ export const endpoints = {
   /** Slug availability/suggestions; type + name/slug are query params. */
   slugSuggestions: `${API_BASE_URL}/slug-suggestions`,
 
+  services: (platformSlug: string) => ({
+    nexxnotifyStatus: `${API_BASE_URL}/${platformSlug}/services/nexxnotify/status`,
+    nexxnotifyAdminConfig: `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/config`,
+    nexxnotifyAdminChannel: (channel: string) => `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/channels/${channel}`,
+    nexxnotifyAdminProfiles: `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/profiles`,
+    nexxnotifyAdminProfile: (id: string) => `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/profiles/${id}`,
+    nexxnotifyTenantPolicy: (tenantId: string) => `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/tenants/${tenantId}/policy`,
+  }),
+
   organisations: (platformSlug: string) => ({
     list: `${API_BASE_URL}/${platformSlug}/organisations`,
     one: (organisationId: number) =>
@@ -90,6 +99,16 @@ export const endpoints = {
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/clients/${clientKey}`,
     rotateClientToken: (organisationId: number, clientKey: string) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/clients/${clientKey}/rotate-token`,
+    nexxnotifyConfig: (organisationId: number) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/nexxnotify/config`,
+    nexxnotifyChannel: (organisationId: number, channel: string) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/nexxnotify/channels/${channel}`,
+    nexxnotifyProfiles: (organisationId: number) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/nexxnotify/profiles`,
+    nexxnotifyProfile: (organisationId: number, id: string) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/nexxnotify/profiles/${id}`,
+    nexxnotifyPolicy: (organisationId: number) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/nexxnotify/policy`,
     // -- client links -------------------------------------------------------
     clientLinks: (organisationId: number, clientKey: string) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/clients/${clientKey}/links`,

@@ -53,9 +53,9 @@ export function OrganisationDialog({ platformSlug, open, onOpenChange }: Organis
     <Dialog open={open} onOpenChange={(next) => !create.isPending && onOpenChange(next)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>New organisation</DialogTitle>
+          <DialogTitle>New tenant</DialogTitle>
           <DialogDescription>
-            Organisations are independent tenants with their own users, roles and security policies.
+            Tenants are isolated environments with their own users, roles, and security policies.
           </DialogDescription>
         </DialogHeader>
         <form id="organisation-form" onSubmit={form.handleSubmit(() => submit())} className="space-y-4">
@@ -101,7 +101,7 @@ export function OrganisationDialog({ platformSlug, open, onOpenChange }: Organis
         <DialogFooter>
           <Button type="submit" form="organisation-form" disabled={create.isPending} className="gap-2">
             {create.isPending ? <Loader2 className="animate-spin" /> : null}
-            Create organisation
+            Create tenant
           </Button>
         </DialogFooter>
       </DialogContent>

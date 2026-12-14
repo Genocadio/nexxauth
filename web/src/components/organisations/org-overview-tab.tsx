@@ -1,23 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  Bell,
   Building2,
+  CreditCard,
   KeyRound,
   Pencil,
-  Server,
   ShieldCheck,
   Users,
   Wifi,
+  ArrowRight,
+  Boxes,
 } from "lucide-react";
+import Link from "next/link";
 import { ErrorState } from "@/components/shared/error-state";
 import { FormField } from "@/components/shared/form-field";
 import { TableSkeleton } from "@/components/shared/loading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CopyButton } from "@/components/shared/copy-button";
-
 import {
   Dialog,
   DialogContent,
@@ -31,13 +33,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { StatCard } from "@/components/shared/stat-card";
 import { sessionsApi } from "@/api/sessions";
 import { useUpdateOrganisation } from "@/hooks/mutations";
-import { useOrganisation, useOrgUsers, useOrgKeys, useOrgClients, usePlatform } from "@/hooks/queries";
+import { useNexxnotifyStatus, useOrganisation, useOrgUsers, useOrgKeys, useOrgClients } from "@/hooks/queries";
 import { useForm } from "@/hooks/use-form";
-import { resolvePlatformApiUrl } from "@/lib/api-url";
-import { useBackendOrigin } from "@/lib/backend-url";
 import { formatDate } from "@/lib/constants";
 import { updateOrganisationSchema } from "@/lib/validation";
-import type { OrganisationSessionResponse } from "@/types/api";
 
 interface OrgOverviewTabProps {
   platformSlug: string;
@@ -46,23 +45,21 @@ interface OrgOverviewTabProps {
 
 export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabProps) {
   const org = useOrganisation(organisationId);
-  const platform = usePlatform();
   const users = useOrgUsers(organisationId);
   const keys = useOrgKeys(organisationId);
   const clients = useOrgClients(organisationId);
-  const backendOrigin = useBackendOrigin();
+  const nexxnotify = useNexxnotifyStatus();
+  const notifyAvailable = nexxnotify.data?.available === true;
+  const notifyChecking = nexxnotify.isLoading;
 
   const [editOpen, setEditOpen] = useState(false);
   const update = useUpdateOrganisation(platformSlug, organisationId);
-
-  const projectUrl = resolvePlatformApiUrl(platform.data?.apiBaseUrl, platformSlug, backendOrigin);
 
   const form = useForm(updateOrganisationSchema, {
     name: org.data?.name ?? "",
     description: org.data?.description ?? "",
   });
 
-  // Session stats
   const [sessionStats, setSessionStats] = useState<{ active: number; total: number }>({ active: 0, total: 0 });
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
   const loadingSessions = !sessionsLoaded;
@@ -83,26 +80,66 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
       .finally(() => {
         if (!cancelled) setSessionsLoaded(true);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [platformSlug, organisationId]);
 
   if (org.isLoading) return <TableSkeleton rows={4} columns={2} />;
-  if (org.isError || !org.data) return <ErrorState error={org.error ?? new Error("Organisation not found")} onRetry={() => org.refetch()} />;
+  if (org.isError || !org.data) return <ErrorState error={org.error ?? new Error("Tenant not found")} onRetry={() => org.refetch()} />;
 
   const data = org.data;
-  const userCount = users.data?.length ?? 0;
-  const keyCount = keys.data?.length ?? 0;
-  const clientCount = clients.data?.length ?? 0;
+  const orgBase = `/console/organisations/${data.slug}`;
+
+  const services = [
+    {
+      id: "nexxauth",
+      name: "Nexxauth",
+      description: "Identity, authentication, users, roles, sessions, and security policies.",
+      icon: ShieldCheck,
+      status: "Active" as const,
+      href: `${orgBase}?tab=users`,
+      meta: [
+        { label: "Users", value: String(users.data?.length ?? 0) },
+        { label: "Active sessions", value: loadingSessions ? "…" : String(sessionStats.active) },
+        { label: "Clients", value: String(clients.data?.length ?? 0) },
+      ],
+    },
+    {
+      id: "nexxnotify",
+      name: "Nexxnotify",
+      description: "Notifications, OTP delivery, and messaging across channels. Global channel config is available only when the service is running.",
+      icon: Bell,
+      status: (notifyChecking ? "Checking" : notifyAvailable ? "Active" : "Unavailable") as "Active" | "Unavailable" | "Checking",
+      href: notifyAvailable ? `/console/services/nexxnotify` : null,
+      meta: [],
+    },
+    {
+      id: "nexxpay",
+      name: "Nexxpay",
+      description: "Payments, billing, and transaction management.",
+      icon: CreditCard,
+      status: "Coming soon" as const,
+      href: null,
+      meta: [],
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      {/* Stat cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
+          icon={Boxes}
+          label="Services"
+          value={notifyAvailable ? 2 : 1}
+          sub={notifyAvailable ? "2 active · 1 coming soon" : "1 active · 1 unavailable · 1 coming soon"}
+          gradient="bg-gradient-to-br from-primary/10 to-primary/5 text-primary"
+        />
+        <StatCard
           icon={Users}
-          label="Users"
-          value={userCount}
-          sub="in this org"
+          label="Nexxauth users"
+          value={users.data?.length ?? 0}
+          sub="in this tenant"
           gradient="bg-gradient-to-br from-blue-500/10 to-indigo-500/10 text-blue-600 dark:text-blue-400"
         />
         <StatCard
@@ -115,61 +152,101 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
         <StatCard
           icon={KeyRound}
           label="Signing keys"
-          value={keyCount}
-          sub={keyCount > 0 ? "active" : "none yet"}
+          value={keys.data?.length ?? 0}
+          sub={(keys.data?.length ?? 0) > 0 ? "configured" : "none yet"}
           gradient="bg-gradient-to-br from-violet-500/10 to-purple-500/10 text-violet-600 dark:text-violet-400"
-        />
-        <StatCard
-          icon={ShieldCheck}
-          label="API clients"
-          value={clientCount}
-          sub={clientCount > 0 ? "registered" : "none yet"}
-          gradient="bg-gradient-to-br from-amber-500/10 to-orange-500/10 text-amber-600 dark:text-amber-400"
         />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        {/* Quick Connect — 2 cols */}
-        <div className="lg:col-span-2">
-          <OrgQuickConnect platformSlug={platformSlug} orgId={organisationId} projectUrl={projectUrl} />
-        </div>
-
-        {/* Details — 3 cols */}
-        <div className="lg:col-span-3">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between text-base">
-                <span className="flex items-center gap-2">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 text-primary">
-                    <Building2 className="h-3.5 w-3.5" />
+        <Card className="lg:col-span-3">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Services</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Manage the Nexxserve products enabled for this tenant.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {services.map((service) => {
+              const Icon = service.icon;
+              const active = service.status === "Active";
+              return (
+                <div
+                  key={service.id}
+                  className="flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-start sm:justify-between"
+                >
+                  <div className="flex min-w-0 gap-3">
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${active ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium">{service.name}</p>
+                        <Badge variant={service.status === "Active" ? "default" : service.status === "Unavailable" ? "destructive" : "secondary"}>{service.status}</Badge>
+                      </div>
+                      <p className="mt-1 text-sm text-muted-foreground">{service.description}</p>
+                      {service.meta.length > 0 ? (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {service.meta.map((m) => (
+                            <span key={m.label} className="rounded-md bg-muted px-2 py-1 text-[11px] text-muted-foreground">
+                              <span className="font-medium text-foreground">{m.value}</span> {m.label}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
-                  Organisation details
-                </span>
-                <Button variant="outline" size="sm" className="gap-2" onClick={() => setEditOpen(true)}>
-                  <Pencil /> Edit
-                </Button>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <DetailRow label="Name" value={data.name} />
-              <DetailRow label="Slug" value={data.slug} mono />
-              <DetailRow label="Description" value={data.description ?? "—"} />
-              <DetailRow
-                label="Login identifier"
-                value={data.useEmailAsUsername ? "Email" : "Username"}
-              />
-              <DetailRow label="Created" value={formatDate(data.createdAt)} />
-            </CardContent>
-          </Card>
-        </div>
+                  <div className="flex shrink-0 items-center gap-2 sm:pt-1">
+                    {service.href ? (
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={service.href}>
+                          Manage <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                        </Link>
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">{service.status === "Unavailable" ? "Service unavailable" : "Not available yet"}</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between text-base">
+              <span className="flex items-center gap-2">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 text-primary">
+                  <Building2 className="h-3.5 w-3.5" />
+                </div>
+                Tenant details
+              </span>
+              <Button variant="outline" size="sm" className="gap-2" onClick={() => setEditOpen(true)}>
+                <Pencil className="h-3.5 w-3.5" /> Edit
+              </Button>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <DetailRow label="Name" value={data.name} />
+            <DetailRow label="Slug" value={data.slug} mono />
+            <DetailRow label="Description" value={data.description ?? "—"} />
+            <DetailRow label="Login identifier" value={data.useEmailAsUsername ? "Email" : "Username"} />
+            <DetailRow label="Created" value={formatDate(data.createdAt)} />
+            <div className="pt-3">
+              <Button asChild variant="ghost" size="sm" className="px-0 text-muted-foreground">
+                <Link href={`${orgBase}?tab=settings`}>Open tenant settings <ArrowRight className="ml-1 h-3.5 w-3.5" /></Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Edit dialog */}
       <Dialog open={editOpen} onOpenChange={(next) => !update.isPending && setEditOpen(next)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Edit organisation</DialogTitle>
-            <DialogDescription>The slug can never be changed.</DialogDescription>
+            <DialogTitle>Edit tenant</DialogTitle>
+            <DialogDescription>Update tenant name or description. The slug cannot be changed.</DialogDescription>
           </DialogHeader>
           <form
             id="org-edit-form"
@@ -183,24 +260,13 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
             className="space-y-4"
           >
             <FormField label="Name" htmlFor="oe-name" error={form.errors.name}>
-              <Input
-                id="oe-name"
-                value={form.values.name}
-                onChange={(e) => form.setValue("name", e.target.value)}
-              />
+              <Input id="oe-name" value={form.values.name} onChange={(e) => form.setValue("name", e.target.value)} />
             </FormField>
             <FormField label="Description" htmlFor="oe-description" error={form.errors.description}>
-              <Textarea
-                id="oe-description"
-                rows={3}
-                value={form.values.description}
-                onChange={(e) => form.setValue("description", e.target.value)}
-              />
+              <Textarea id="oe-description" rows={3} value={form.values.description} onChange={(e) => form.setValue("description", e.target.value)} />
             </FormField>
             {form.submitError ? (
-              <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {form.submitError}
-              </p>
+              <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{form.submitError}</p>
             ) : null}
           </form>
           <DialogFooter>
@@ -214,122 +280,11 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
   );
 }
 
-// ---------------------------------------------------------------------------
-// Quick Connect for org
-// ---------------------------------------------------------------------------
-
-function OrgQuickConnect({
-  platformSlug,
-  orgId,
-  projectUrl,
-}: {
-  platformSlug: string;
-  orgId: number;
-  projectUrl: string | null;
-}) {
-  const [snippet, setSnippet] = useState<"curl" | "fetch">("curl");
-
-  const baseUrl = projectUrl ? `${projectUrl}` : "";
-
-  const curlCmd = baseUrl
-    ? `curl -X POST ${baseUrl}/auth/login \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "organisationId": ${orgId},
-    "identifier": "user@example.com",
-    "identifierType": "EMAIL",
-    "password": "..."
-  }'`
-    : "";
-
-  const fetchCmd = baseUrl
-    ? `const res = await fetch("${baseUrl}/auth/login", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    organisationId: ${orgId},
-    identifier: "user@example.com",
-    identifierType: "EMAIL",
-    password: "..."
-  })
-});
-const { accessToken, refreshToken } = await res.json();`
-    : "";
-
-  return (
-    <Card className="h-full">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Server className="h-4 w-4" />
-          Quick connect
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {baseUrl && (
-          <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2">
-            <code className="truncate font-mono text-xs">{baseUrl}</code>
-            <CopyButton value={baseUrl} label="Copy project URL" />
-          </div>
-        )}
-
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-[10px]">
-            Org ID: {orgId}
-          </Badge>
-          <Badge variant="outline" className="text-[10px]">
-            {baseUrl ? "HTTPS" : "—"}
-          </Badge>
-        </div>
-
-        <div className="flex gap-1">
-          <Button
-            variant={snippet === "curl" ? "default" : "ghost"}
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => setSnippet("curl")}
-          >
-            cURL
-          </Button>
-          <Button
-            variant={snippet === "fetch" ? "default" : "ghost"}
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => setSnippet("fetch")}
-          >
-            fetch()
-          </Button>
-        </div>
-
-        <div className="relative rounded-lg bg-muted/50 p-3">
-          <pre className="overflow-x-auto text-[11px] leading-relaxed text-muted-foreground">
-            <code>{snippet === "curl" ? curlCmd : fetchCmd}</code>
-          </pre>
-          <CopyButton
-            value={snippet === "curl" ? curlCmd : fetchCmd}
-            label="Copy snippet"
-            className="absolute right-2 top-2"
-          />
-        </div>
-
-        <p className="text-[11px] text-muted-foreground/60">
-          Org auth returns signed JWTs. Tokens are scoped to this organisation only.
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Detail Row
-// ---------------------------------------------------------------------------
-
 function DetailRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/50">
+    <div className="flex items-center justify-between gap-4 border-b py-2 last:border-0">
       <span className="text-muted-foreground">{label}</span>
-      <span className={`max-w-[65%] truncate text-right font-medium ${mono ? "font-mono text-xs" : ""}`}>
-        {value}
-      </span>
+      <span className={mono ? "font-mono text-xs" : "font-medium"}>{value}</span>
     </div>
   );
 }

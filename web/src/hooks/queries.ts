@@ -5,6 +5,7 @@ import { authApi } from "@/api/auth";
 import { organisationsApi } from "@/api/organisations";
 import { sessionsApi } from "@/api/sessions";
 import { platformApi } from "@/api/platform";
+import { servicesApi } from "@/api/services";
 import { queryKeys } from "@/lib/query-keys";
 import { selectPlatformSession, useAppSelector } from "@/store/store";
 import type { OrgUserListParams } from "@/types/requests";
@@ -36,6 +37,38 @@ export function usePlatformUsers() {
     enabled: !!slug,
   });
 }
+
+export function useNexxnotifyStatus() {
+  const platformSlug = usePlatformSlug();
+  return useQuery({
+    queryKey: ["services", "nexxnotify", "status", platformSlug],
+    queryFn: () => servicesApi.nexxnotifyStatus(platformSlug!),
+    enabled: !!platformSlug,
+    staleTime: 15_000,
+    retry: false,
+  });
+}
+
+export function useNexxnotifyConfig(params?: { scope?: "global" | "tenant"; tenant_id?: string }) {
+  const platformSlug = usePlatformSlug();
+  return useQuery({
+    queryKey: ["services", "nexxnotify", "config", platformSlug, params?.scope ?? "global", params?.tenant_id ?? ""],
+    queryFn: () => servicesApi.getNexxnotifyConfig(platformSlug!, params),
+    enabled: !!platformSlug && (params?.scope !== "tenant" || Boolean(params?.tenant_id)),
+    retry: false,
+  });
+}
+
+export function useNexxnotifyTenantPolicy(tenantId: string | undefined) {
+  const platformSlug = usePlatformSlug();
+  return useQuery({
+    queryKey: ["services", "nexxnotify", "tenant-policy", platformSlug, tenantId ?? ""],
+    queryFn: () => servicesApi.getTenantNotifyPolicy(platformSlug!, tenantId!),
+    enabled: !!platformSlug && !!tenantId,
+    retry: false,
+  });
+}
+
 
 export function useOrganisations() {
   const slug = usePlatformSlug();

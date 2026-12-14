@@ -49,6 +49,7 @@ import {
 } from "@/hooks/mutations";
 import type { OrganisationUserResponse } from "@/types/api";
 import {
+  useNexxnotifyStatus,
   useOrganisation,
   useOrgAuthConfig,
   useOrgNotificationTemplates,
@@ -68,6 +69,9 @@ interface OrgSettingsTabProps {
 
 export function OrgSettingsTab({ platformSlug, organisationId }: OrgSettingsTabProps) {
   const [section, setSection] = useState("auth");
+  const notifyStatus = useNexxnotifyStatus();
+  const notifyAvailable = notifyStatus.data?.available === true;
+  const notifyChecking = notifyStatus.isLoading;
 
   return (
     <Tabs value={section} onValueChange={setSection}>
@@ -75,8 +79,9 @@ export function OrgSettingsTab({ platformSlug, organisationId }: OrgSettingsTabP
         <TabsTrigger value="auth" className="gap-2">
           <KeyRound className="h-4 w-4" /> Auth & Security
         </TabsTrigger>
-        <TabsTrigger value="notifications" className="gap-2">
+        <TabsTrigger value="notifications" className="gap-2" disabled={!notifyChecking && !notifyAvailable}>
           <Bell className="h-4 w-4" /> Notifications & Templates
+          {!notifyChecking && !notifyAvailable ? <Badge variant="secondary" className="ml-1 text-[10px]">Unavailable</Badge> : null}
         </TabsTrigger>
         <TabsTrigger value="session" className="gap-2">
           <Timer className="h-4 w-4" /> Session
@@ -91,13 +96,29 @@ export function OrgSettingsTab({ platformSlug, organisationId }: OrgSettingsTabP
         <VerificationFeaturesCard
           platformSlug={platformSlug}
           organisationId={organisationId}
-          onNavigateToNotifications={() => setSection("notifications")}
+          onNavigateToNotifications={() => { if (notifyAvailable) setSection("notifications"); }}
+          nexxnotifyAvailable={notifyAvailable}
+          nexxnotifyChecking={notifyChecking}
         />
         <AuthConfigCard platformSlug={platformSlug} organisationId={organisationId} />
       </TabsContent>
 
       <TabsContent value="notifications" className="mt-6 space-y-6">
-        <NotificationTemplatesCard platformSlug={platformSlug} organisationId={organisationId} />
+        {notifyChecking ? (
+          <Card><CardContent className="flex items-center gap-2 p-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Checking Nexxnotify service...</CardContent></Card>
+        ) : notifyAvailable ? (
+          <NotificationTemplatesCard platformSlug={platformSlug} organisationId={organisationId} />
+        ) : (
+          <Card className="border-destructive/30">
+            <CardContent className="flex items-start gap-3 p-6">
+              <X className="mt-0.5 h-5 w-5 text-destructive" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Nexxnotify unavailable</p>
+                <p className="text-sm text-muted-foreground">Notification templates and delivery features are disabled because the Nexxnotify service is not configured or not reachable.</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </TabsContent>
 
       <TabsContent value="session" className="mt-6">
@@ -196,6 +217,8 @@ function IdentifiersCard({ platformSlug, organisationId }: OrgSettingsTabProps) 
 
 interface VerificationFeaturesCardProps extends OrgSettingsTabProps {
   onNavigateToNotifications: () => void;
+  nexxnotifyAvailable: boolean;
+  nexxnotifyChecking: boolean;
 }
 
 type PendingVerificationFlag =
@@ -278,6 +301,8 @@ function VerificationFeaturesCard({
   platformSlug,
   organisationId,
   onNavigateToNotifications,
+  nexxnotifyAvailable,
+  nexxnotifyChecking,
 }: VerificationFeaturesCardProps) {
   const config = useOrgAuthConfig(organisationId);
   const update = useUpdateOrgAuthConfig(platformSlug, organisationId);
@@ -291,7 +316,7 @@ function VerificationFeaturesCard({
     return <ErrorState error={config.error ?? new Error("Auth config not found")} onRetry={() => config.refetch()} />;
 
   const data = config.data;
-  const locked = !data.verificationServiceAvailable;
+  const locked = nexxnotifyChecking || !nexxnotifyAvailable || !data.verificationServiceAvailable;
 
   const existingAccounts = users.data ?? [];
   const accountsKnown = users.isSuccess;
@@ -429,10 +454,12 @@ function VerificationFeaturesCard({
         {locked ? (
           <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
             <p className="font-medium text-amber-600 dark:text-amber-400">
-              Verification features are currently unavailable
+              {nexxnotifyChecking ? "Checking Nexxnotify service..." : "Nexxnotify service unavailable"}
             </p>
             <p className="text-xs text-muted-foreground">
-              Configure <code className="font-mono text-xs">NEXXNOTIFY_URL</code> on the server to deliver verification OTPs and magic links.
+              {nexxnotifyChecking
+                ? "Verifying the notification service status."
+                : "Notification features are disabled because Nexxnotify is not configured or not running. Configure NEXXNOTIFY_URL in backend env and make sure the service is healthy."}
             </p>
           </div>
         ) : null}

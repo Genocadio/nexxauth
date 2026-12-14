@@ -14,12 +14,12 @@ test.describe("organisation management", () => {
   }) => {
     const slug = uniqueSlug("org");
     await authedPage.goto("/console/organisations");
-    await authedPage.getByRole("button", { name: "New organisation" }).first().click();
+    await authedPage.getByRole("button", { name: "New tenant" }).first().click();
     await authedPage.getByLabel("Organisation name").fill(`Org ${slug}`);
     // The slug input is hidden until "+" is used; slugs are suggested as chips.
     await authedPage.getByRole("button", { name: "Create your own" }).click();
     await authedPage.getByLabel("Slug").fill(slug);
-    await authedPage.getByRole("button", { name: "Create organisation" }).click();
+    await authedPage.getByRole("button", { name: "Create tenant" }).click();
 
     // A brand-new organisation hasn't been set up yet, so its onboarding
     // wizard launches automatically — no manual switch or banner click.
@@ -60,7 +60,7 @@ test.describe("organisation management", () => {
 
     // The platform view is never gated, even with an unfinished org present.
     await authedPage.goto("/console/organisations");
-    await expect(authedPage.getByRole("heading", { name: "Organisations", exact: true })).toBeVisible();
+    await expect(authedPage.getByRole("heading", { name: "Tenants", exact: true })).toBeVisible();
 
     // Entering the unfinished org forces its own onboarding wizard, which
     // names the dedicated organisation (heading + header switcher).
@@ -82,8 +82,8 @@ test.describe("organisation management", () => {
 
   test("requires a name when creating an organisation", async ({ authedPage }) => {
     await authedPage.goto("/console/organisations");
-    await authedPage.getByRole("button", { name: "New organisation" }).first().click();
-    await authedPage.getByRole("button", { name: "Create organisation" }).click();
+    await authedPage.getByRole("button", { name: "New tenant" }).first().click();
+    await authedPage.getByRole("button", { name: "Create tenant" }).click();
 
     await expect(authedPage.getByText("Organisation name is required")).toBeVisible();
   });

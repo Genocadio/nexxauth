@@ -34,7 +34,7 @@ test.describe("authentication", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
 
     await expect(page).toHaveURL(/\/console\/organisations/);
-    await expect(page.getByRole("heading", { name: "Organisations", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tenants", exact: true })).toBeVisible();
 
     // Sign out via the user menu — the console sends users back to /login.
     await page.getByRole("button", { name: platform.session.user.firstName }).click();

@@ -125,7 +125,7 @@ test.describe("organisation user management", () => {
     const row = authedPage.locator("tr", { hasText: seeded.username });
     await expect(row).toHaveCount(1);
     await row.getByRole("button", { name: /Delete/i }).click();
-    await authedPage.getByRole("button", { name: "Delete user" }).click();
+    await authedPage.getByRole("button", { name: "Mark for deletion" }).click();
 
     await expect(authedPage.locator("tr", { hasText: seeded.username })).toHaveCount(0);
   });
