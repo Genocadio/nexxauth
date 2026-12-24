@@ -49,3 +49,9 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### macOS ###
+.DS_Store
+
+# Local AI-tool state
+.freebuff/

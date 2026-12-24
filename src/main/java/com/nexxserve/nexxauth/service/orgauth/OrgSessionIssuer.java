@@ -1,0 +1,159 @@
+package com.nexxserve.nexxauth.service.orgauth;
+
+import com.nexxserve.nexxauth.service.audit.AuthAuditService;
+import com.nexxserve.nexxauth.service.notify.AuthWebhookEmitter;
+import com.nexxserve.nexxauth.service.organisation.OrgKeyService;
+import com.nexxserve.nexxauth.service.organisation.OrganisationSessionService;
+import com.nexxserve.nexxauth.service.organisation.OrganisationSessionSettingsService;
+import com.nexxserve.nexxauth.service.orguser.OrgUserInput;
+import com.nexxserve.nexxauth.service.orguser.OrganisationUserFieldService;
+import com.nexxserve.nexxauth.dto.response.LoginChallenge;
+import com.nexxserve.nexxauth.dto.response.OrgAuthResponse;
+import com.nexxserve.nexxauth.entity.LogCategory;
+import com.nexxserve.nexxauth.entity.LogLevel;
+import com.nexxserve.nexxauth.entity.OrgUserAction;
+import com.nexxserve.nexxauth.entity.Organisation;
+import com.nexxserve.nexxauth.entity.OrganisationClient;
+import com.nexxserve.nexxauth.entity.OrganisationUser;
+import com.nexxserve.nexxauth.mapper.OrganisationUserMapper;
+import com.nexxserve.nexxauth.security.jwt.OrgJwtService;
+import com.nexxserve.nexxauth.util.RequestInfo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Turns an authenticated organisation user into the response of an auth
+ * endpoint: a full session (access + refresh token), a gated token while a
+ * required action is pending, or a challenge token while a sign-in step
+ * (2FA, address verification) is open.
+ */
+@Component
+public class OrgSessionIssuer {
+
+    private static final Logger log = LoggerFactory.getLogger(OrgSessionIssuer.class);
+
+    private final OrgJwtService orgJwtService;
+    private final OrgKeyService orgKeyService;
+    private final OrgUserActions orgUserActions;
+    private final OrganisationUserMapper userMapper;
+    private final OrganisationUserFieldService userFieldService;
+    private final OrganisationRefreshTokenService refreshTokenService;
+    private final OrganisationSessionService sessionService;
+    private final OrganisationSessionSettingsService sessionSettingsService;
+    private final AuthRiskService authRiskService;
+    private final AuthWebhookEmitter authWebhookEmitter;
+    private final AuthAuditService audit;
+
+    public OrgSessionIssuer(OrgJwtService orgJwtService, OrgKeyService orgKeyService,
+                            OrgUserActions orgUserActions, OrganisationUserMapper userMapper,
+                            OrganisationUserFieldService userFieldService,
+                            OrganisationRefreshTokenService refreshTokenService,
+                            OrganisationSessionService sessionService,
+                            OrganisationSessionSettingsService sessionSettingsService,
+                            AuthRiskService authRiskService, AuthWebhookEmitter authWebhookEmitter,
+                            AuthAuditService audit) {
+        this.orgJwtService = orgJwtService;
+        this.orgKeyService = orgKeyService;
+        this.orgUserActions = orgUserActions;
+        this.userMapper = userMapper;
+        this.userFieldService = userFieldService;
+        this.refreshTokenService = refreshTokenService;
+        this.sessionService = sessionService;
+        this.sessionSettingsService = sessionSettingsService;
+        this.authRiskService = authRiskService;
+        this.authWebhookEmitter = authWebhookEmitter;
+        this.audit = audit;
+    }
+
+    /**
+     * After a completed sign-in or registration: a new session, or a gated
+     * token when the user still has a required action to take first.
+     */
+    public OrgAuthResponse signIn(OrganisationUser user, OrganisationClient client, RequestInfo request) {
+        Organisation organisation = user.getOrganisation();
+        if (orgUserActions.hasPendingGatingAction(user)) {
+            List<OrgUserAction> actions = orgUserActions.of(user);
+            String gated = orgJwtService.generateGatedToken(
+                    organisation, OrgUserInput.contactIdentifier(user), user.getId(), actions);
+            return pendingStep(gated, user, actions);
+        }
+        authWebhookEmitter.userSignedIn(user);
+        refreshTokenService.enforceSessionLimit(organisation, user.getId(), client, user);
+        // The same device (IP + user agent) keeps its session id.
+        String sessionId = sessionService.findExistingSessionId(user.getId(), request.ip(), request.userAgent());
+        if (sessionId == null) {
+            sessionId = sessionService.newSessionId();
+        }
+        String refreshToken = refreshTokenService.issueWithClient(user,
+                sessionSettingsService.refreshTokenTtl(organisation, client),
+                client != null ? client.getClientKey() : null,
+                request.ip(), request.userAgent(), sessionId, request.hostname());
+        noteDevice(user, client, request.ip(), request.userAgent(), null);
+        return session(user, refreshToken, client);
+    }
+
+    /** After a refresh-token rotation: new access token for the same session. */
+    public OrgAuthResponse refreshed(OrganisationUser user, String refreshToken, OrganisationClient client,
+                                     RequestInfo request) {
+        noteDevice(user, client, request.ip(), request.userAgent(), request.hostname());
+        return session(user, refreshToken, client);
+    }
+
+    /** A sign-in step is open: the challenge token plus the action to take. */
+    public OrgAuthResponse challenge(OrganisationUser user, LoginChallenge challenge) {
+        List<OrgUserAction> actions = new ArrayList<>(orgUserActions.of(user));
+        OrgUserAction step = challenge == null ? null : switch (challenge.purpose()) {
+            case TWO_FACTOR, LOGIN_OTP -> OrgUserAction.OTP_NEEDED;
+            case EMAIL_VERIFICATION -> OrgUserAction.VERIFY_EMAIL;
+            case PHONE_VERIFICATION -> OrgUserAction.VERIFY_PHONE;
+            case PASSWORD_RESET -> null;
+        };
+        if (step != null && !actions.contains(step)) {
+            actions.add(0, step);
+        }
+        String token = orgJwtService.generateChallengeToken(
+                user.getOrganisation(), OrgUserInput.contactIdentifier(user), user.getId(), actions);
+        return pendingStep(token, user, actions);
+    }
+
+    private OrgAuthResponse pendingStep(String actionToken, OrganisationUser user, List<OrgUserAction> actions) {
+        return OrgAuthResponse.of(actionToken, null, OrgJwtService.ACTION_TOKEN_TTL.toSeconds(),
+                userMapper.toResponse(user, userFieldService.readMetadata(user.getId())), actions);
+    }
+
+    private OrgAuthResponse session(OrganisationUser user, String refreshToken, OrganisationClient client) {
+        Duration accessTtl = sessionSettingsService.accessTokenTtl(user.getOrganisation(), client);
+        List<OrgUserAction> actions = orgUserActions.of(user);
+        String accessToken = orgJwtService.generateAccessToken(
+                user, orgKeyService.activeKey(user.getOrganisation()), accessTtl, actions);
+        return OrgAuthResponse.of(accessToken, refreshToken, accessTtl.toSeconds(),
+                userMapper.toResponse(user, userFieldService.readMetadata(user.getId())), actions);
+    }
+
+    /** Records the device; a first sign-in from it is audited and, when the
+     * client asks for it, announced by webhook. Never fails the sign-in. */
+    private void noteDevice(OrganisationUser user, OrganisationClient client, String ip, String userAgent,
+                            String hostname) {
+        try {
+            if (!authRiskService.recordDeviceAndCheckNew(user, ip, userAgent, hostname, null)) {
+                return;
+            }
+            Organisation organisation = user.getOrganisation();
+            audit.logPersisted(LogLevel.INFO, LogCategory.SECURITY, "ORG_LOGIN_NEW_DEVICE",
+                    OrgUserInput.auditName(user), organisation.getSlug(), organisation.getId(),
+                    "ip=" + (ip == null ? "?" : ip));
+            if (client != null && (client.isNotifyNewDevice() || client.isNotifySuspiciousLogin())) {
+                authWebhookEmitter.securityEvent(user, "USER_NEW_DEVICE",
+                        "New device login" + (ip != null ? " from " + ip : ""));
+            }
+        } catch (RuntimeException e) {
+            // A risk signal must not break authentication.
+            log.warn("New-device check failed for org user {}: {}", user.getId(), e.toString());
+        }
+    }
+}

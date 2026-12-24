@@ -6,6 +6,7 @@
 import type {
   AuthType,
   ClientType,
+  InvitationStatus,
   Permission,
   Role,
   SlugType,
@@ -18,10 +19,12 @@ import type {
 /** ISO-8601 timestamp, as serialized by the backend. */
 export type IsoDate = string;
 
-export interface PlatformSummary {
+/** A platform the account belongs to, with its role there. */
+export interface PlatformMembershipSummary {
   id: number;
   name: string;
   slug: string;
+  role: Role;
 }
 
 export interface PlatformResponse {
@@ -41,10 +44,48 @@ export interface PlatformUserResponse {
   lastName: string;
   email: string;
   phone: string | null;
-  role: Role;
   enabled: boolean;
-  platform: PlatformSummary;
+  /** Platforms the account belongs to (empty right after sign-up). */
+  platforms: PlatformMembershipSummary[];
   createdAt: IsoDate;
+}
+
+/** A member of a platform; `id` is the member's account id. */
+export interface PlatformMemberResponse {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: Role;
+  joinedAt: IsoDate;
+}
+
+/** An invitation as the platform's admins see it (never its token). */
+export interface PlatformInvitationResponse {
+  id: number;
+  email: string;
+  role: Role;
+  status: InvitationStatus;
+  /** Email of the admin who sent it, if that account still exists. */
+  invitedBy: string | null;
+  expiresAt: IsoDate;
+  createdAt: IsoDate;
+}
+
+/** A sent (or re-sent) invitation with its link's secret token, shown only once. */
+export interface SentInvitationResponse {
+  invitation: PlatformInvitationResponse;
+  token: string;
+}
+
+/** What an open invitation link is for. */
+export interface InvitationPreviewResponse {
+  platformName: string;
+  platformSlug: string;
+  email: string;
+  role: Role;
+  invitedBy: string | null;
+  expiresAt: IsoDate;
 }
 
 export interface AuthResponse {
@@ -181,7 +222,7 @@ export interface OrganisationAuthConfigResponse {
   verificationMode: "OTP" | "LINK";
   requireEmailVerificationOnRegister: boolean;
   requirePhoneVerificationOnRegister: boolean;
-  /** False when the notification service (nexxbotify) is not configured:
+  /** False when the notification service (nexxnotify) is not configured:
    * email/phone verification, password reset, OTP login and 2FA are locked. */
   verificationServiceAvailable: boolean;
 }

@@ -1,22 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/shared/form-field";
-import { SlugField } from "@/components/shared/slug-field";
 import { useIsClient } from "@/hooks/use-is-client";
-import { usePlatformRegister } from "@/hooks/use-auth";
+import { safeNextPath, usePlatformRegister } from "@/hooks/use-auth";
 import { useForm } from "@/hooks/use-form";
 import { registerSchema } from "@/lib/validation";
 import { selectPlatformSession, useAppSelector } from "@/store/store";
 
 export default function RegisterPage() {
-  const register = usePlatformRegister();
+  return (
+    <Suspense fallback={null}>
+      <RegisterForm />
+    </Suspense>
+  );
+}
+
+/**
+ * Step one of joining the console: an account. Its platform is created next
+ * (/start) — or, coming from an invitation link (`?email=…&next=/invite/…`),
+ * it joins the inviting platform, signed up with the invited email.
+ */
+function RegisterForm() {
+  const params = useSearchParams();
+  const next = safeNextPath(params.get("next"));
+  const invitedEmail = params.get("email") ?? "";
+  const register = usePlatformRegister(next);
   const router = useRouter();
   const session = useAppSelector(selectPlatformSession);
   const mounted = useIsClient();
@@ -24,35 +39,34 @@ export default function RegisterPage() {
   const form = useForm(registerSchema, {
     firstName: "",
     lastName: "",
-    email: "",
+    email: invitedEmail,
     password: "",
     phone: "",
-    platformName: "",
-    platformSlug: "",
   });
 
   // Set synchronously on submit: after a successful register the session
-  // appears in the store, and the bounce-below must not fight the onboarding
-  // redirect fired by the register mutation's onSuccess.
+  // appears in the store, and the bounce-below must not fight the redirect
+  // fired by the register mutation's onSuccess.
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
-    // Already signed in (e.g. a returning user visiting /register): go to the
-    // console. Skipped right after a fresh register — that navigation is
-    // handled by usePlatformRegister (onboarding wizard).
-    if (mounted && session && !submitted) router.replace("/console");
-  }, [mounted, session, router, submitted]);
+    // Already signed in (e.g. a returning user visiting /register): continue.
+    if (mounted && session && !submitted) router.replace(next ?? "/console");
+  }, [mounted, session, router, submitted, next]);
 
   if (!mounted || session) return null;
 
+  const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
   return (
     <AuthShell
-      title="Create your platform"
-      subtitle="Your platform becomes the tenant that owns your organisations."
+      title="Create your account"
+      subtitle={invitedEmail
+        ? "Sign up with the email you were invited at to join the platform."
+        : "Next you create your platform — or join one you're invited to."}
       footer={
         <>
           Already have an account?{" "}
-          <Link href="/login" className="font-medium text-primary hover:underline">
+          <Link href={loginHref} className="font-medium text-primary hover:underline">
             Sign in
           </Link>
         </>
@@ -67,8 +81,6 @@ export default function RegisterPage() {
             email: data.email,
             password: data.password,
             phone: data.phone?.trim() || undefined,
-            platformName: data.platformName,
-            platformSlug: data.platformSlug?.trim() || undefined,
           });
         })}
         className="space-y-4"
@@ -91,42 +103,22 @@ export default function RegisterPage() {
             />
           </FormField>
         </div>
-        <FormField label="Work email" htmlFor="email" error={form.errors.email}>
+        <FormField
+          label="Work email"
+          htmlFor="email"
+          error={form.errors.email}
+          hint={invitedEmail ? "The invitation can only be accepted with this email" : undefined}
+        >
           <Input
             id="email"
             type="email"
             autoComplete="email"
             placeholder="you@company.com"
             value={form.values.email}
+            readOnly={!!invitedEmail}
             onChange={(e) => form.setValue("email", e.target.value)}
           />
         </FormField>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
-            label="Platform name"
-            htmlFor="platformName"
-            error={form.errors.platformName}
-            hint="Shown to everyone in your organisation"
-          >
-            <Input
-              id="platformName"
-              placeholder="Acme Inc."
-              value={form.values.platformName}
-              onChange={(e) => form.setValue("platformName", e.target.value)}
-            />
-          </FormField>
-          <SlugField
-            id="platformSlug"
-            label="Platform slug"
-            name={form.values.platformName}
-            value={form.values.platformSlug}
-            onChange={(v) => form.setValue("platformSlug", v)}
-            type="PLATFORM"
-            error={form.errors.platformSlug}
-            hint="Lowercase letters, digits and hyphens. Derived from the name if omitted — and it can never change."
-            placeholder="acme"
-          />
-        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Password" htmlFor="password" error={form.errors.password} hint="At least 8 characters">
             <Input
@@ -153,7 +145,7 @@ export default function RegisterPage() {
         ) : null}
         <Button type="submit" className="w-full" disabled={register.isPending}>
           {register.isPending ? <Loader2 className="animate-spin" /> : null}
-          Create platform
+          Create account
         </Button>
       </form>
     </AuthShell>

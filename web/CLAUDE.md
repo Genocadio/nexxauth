@@ -20,7 +20,7 @@ client and signing keys.
 
 | Trigger | Where | Behaviour |
 |---|---|---|
-| Fresh platform register | `hooks/use-auth.ts` `usePlatformRegister` | redirects to `/console/onboarding/{platformSlug}` (no org yet → step 1 creates one) |
+| New platform created | `hooks/use-auth.ts` `useCreatePlatform` (from `/start`, after sign-up) | redirects to `/console/onboarding/{platformSlug}` (no org yet → step 1 creates one) |
 | Creating an organisation | `components/organisations/organisation-dialog.tsx` | `router.push('/console/onboarding/{platformSlug}?org={slug}')` — resumes at step 2 |
 | Active org is incomplete | `components/layout/onboarding-gate.tsx` | forced redirect to `.../onboarding/{platformSlug}?org={slug}` before the page renders |
 | Any org incomplete | `app/console/organisations/page.tsx` | "Finish setting up your organisation" banner → wizard (no `?org=` → first incomplete org wins) |

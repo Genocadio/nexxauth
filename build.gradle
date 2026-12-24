@@ -30,6 +30,8 @@ dependencies {
 	implementation 'com.bucket4j:bucket4j_jdk17-lettuce:8.19.0'
 	implementation 'io.lettuce:lettuce-core'
 	implementation 'com.github.ben-manes.caffeine:caffeine'
+	// Phone numbers: parsing / E.164 formatting of org user phones
+	implementation 'com.googlecode.libphonenumber:libphonenumber:9.0.0'
 
 	// Versioned schema migrations (starter pulls in flyway-core + Boot 4 auto-configuration)
 	implementation 'org.springframework.boot:spring-boot-starter-flyway'

@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth;
 
+import com.nexxserve.nexxauth.repository.PlatformUserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -7,11 +8,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -28,36 +29,45 @@ class AuthHardeningIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private PlatformUserRepository platformUserRepository;
+
     @Test
-    void disabledUserAccessTokenIsRejectedImmediately() throws Exception {
+    void removedMemberLosesPlatformAccessImmediately() throws Exception {
         String superAccess = tokenOf(register("boss@hardening.com", "Boss Co", "password1"));
-
-        MvcResult add = mockMvc.perform(post("/boss-co/users")
-                        .header("Authorization", bearer(superAccess))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "firstName", "Worker",
-                                "lastName", "One",
-                                "email", "worker@hardening.com",
-                                "password", "password1"))))
-                .andExpect(status().isCreated())
-                .andReturn();
-        long workerId = objectMapper.readTree(add.getResponse().getContentAsString()).get("id").asLong();
-
+        MvcResult worker = PlatformSignup.addMember(mockMvc, objectMapper, superAccess, "boss-co",
+                Map.of("firstName", "Worker", "lastName", "One",
+                        "email", "worker@hardening.com", "password", "password1"), null);
+        long workerId = PlatformSignup.accountId(objectMapper, worker);
         String workerAccess = login("worker@hardening.com", "password1");
 
-        // Token works while the account is enabled...
-        mockMvc.perform(get("/auth/me").header("Authorization", bearer(workerAccess)))
+        // The token reaches the platform while the account is a member...
+        mockMvc.perform(get("/boss-co").header("Authorization", bearer(workerAccess)))
                 .andExpect(status().isOk());
 
-        // ...and is rejected immediately once the account is disabled.
-        mockMvc.perform(patch("/users/" + workerId)
-                        .header("Authorization", bearer(superAccess))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("enabled", false))))
+        mockMvc.perform(delete("/boss-co/members/" + workerId).header("Authorization", bearer(superAccess)))
+                .andExpect(status().isNoContent());
+
+        // ...and loses it at once when removed; the account itself still works.
+        mockMvc.perform(get("/boss-co").header("Authorization", bearer(workerAccess)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/auth/me").header("Authorization", bearer(workerAccess)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.platforms.length()").value(0));
+    }
+
+    @Test
+    void disabledAccountAccessTokenIsRejectedImmediately() throws Exception {
+        MvcResult register = register("disabled@hardening.com", "Disabled Co", "password1");
+        String access = tokenOf(register);
+        mockMvc.perform(get("/auth/me").header("Authorization", bearer(access)))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/auth/me").header("Authorization", bearer(workerAccess)))
+        var account = platformUserRepository.findByEmail("disabled@hardening.com").orElseThrow();
+        account.setEnabled(false);
+        platformUserRepository.save(account);
+
+        mockMvc.perform(get("/auth/me").header("Authorization", bearer(access)))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -148,14 +158,12 @@ class AuthHardeningIntegrationTest {
     // --- helpers ---
 
     private MvcResult register(String email, String platformName, String password) throws Exception {
-        return mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        return PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F",
                                 "lastName", "L",
                                 "email", email,
                                 "password", password,
-                                "platformName", platformName))))
+                                "platformName", platformName))
                 .andExpect(status().isCreated())
                 .andReturn();
     }

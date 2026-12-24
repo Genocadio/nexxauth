@@ -1,30 +1,41 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/shared/form-field";
 import { useIsClient } from "@/hooks/use-is-client";
-import { usePlatformLogin } from "@/hooks/use-auth";
+import { safeNextPath, usePlatformLogin } from "@/hooks/use-auth";
 import { useForm } from "@/hooks/use-form";
 import { loginSchema } from "@/lib/validation";
 import { selectPlatformSession, useAppSelector } from "@/store/store";
 
 export default function LoginPage() {
-  const login = usePlatformLogin();
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+/** Console sign-in; `?next=/invite/…` returns to an invitation link afterwards. */
+function LoginForm() {
+  const params = useSearchParams();
+  const next = safeNextPath(params.get("next"));
+  const login = usePlatformLogin(next);
   const router = useRouter();
   const session = useAppSelector(selectPlatformSession);
   const mounted = useIsClient();
 
-  const form = useForm(loginSchema, { email: "", password: "" });
+  const form = useForm(loginSchema, { email: params.get("email") ?? "", password: "" });
 
   useEffect(() => {
-    if (mounted && session) router.replace("/console");
-  }, [mounted, session, router]);
+    if (mounted && session) router.replace(next ?? "/console");
+  }, [mounted, session, router, next]);
 
   if (!mounted || session) return null;
 
@@ -35,8 +46,11 @@ export default function LoginPage() {
       footer={
         <>
           New here?{" "}
-          <Link href="/register" className="font-medium text-primary hover:underline">
-            Create a platform
+          <Link
+            href={next ? `/register?next=${encodeURIComponent(next)}` : "/register"}
+            className="font-medium text-primary hover:underline"
+          >
+            Create an account
           </Link>
         </>
       }

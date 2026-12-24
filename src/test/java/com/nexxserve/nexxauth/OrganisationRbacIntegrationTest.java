@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -7,7 +8,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
@@ -49,7 +49,7 @@ class OrganisationRbacIntegrationTest {
                         .header("Authorization", bearer(boss))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("name", "Admin",
-                                "permissions", java.util.List.of("ORGANISATION_USER_READ", "ORGANISATION_USER_CREATE")))))
+                                "permissions", List.of("ORGANISATION_USER_READ", "ORGANISATION_USER_CREATE")))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("Admin"))
                 .andExpect(jsonPath("$.permissions.length()").value(2))
@@ -62,7 +62,7 @@ class OrganisationRbacIntegrationTest {
                         .header("Authorization", bearer(boss))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("name", "Defaulted",
-                                "permissions", java.util.List.of("ORGANISATION_USER_READ"),
+                                "permissions", List.of("ORGANISATION_USER_READ"),
                                 "isDefault", true))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.isDefault").value(true))
@@ -98,7 +98,7 @@ class OrganisationRbacIntegrationTest {
                         .header("Authorization", bearer(boss))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("name", "Reader",
-                                "permissions", java.util.List.of("ORGANISATION_USER_READ")))))
+                                "permissions", List.of("ORGANISATION_USER_READ")))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Reader"))
                 .andExpect(jsonPath("$.permissions.length()").value(1));
@@ -134,7 +134,7 @@ class OrganisationRbacIntegrationTest {
                                 "lastName", "Doe",
                                 "username", "jane",
                                 "email", "jane@acme.io",
-                                "roleIds", java.util.List.of(adminRoleId)))))
+                                "roleIds", List.of(adminRoleId)))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value("jane"))
                 .andExpect(jsonPath("$.email").value("jane@acme.io"))
@@ -173,7 +173,7 @@ class OrganisationRbacIntegrationTest {
                                 "firstName", "Janet",
                                 "lastName", "",
                                 "email", "",
-                                "roleIds", java.util.List.of(),
+                                "roleIds", List.of(),
                                 "enabled", false))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Janet"))
@@ -264,7 +264,7 @@ class OrganisationRbacIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "firstName", "A", "lastName", "B",
-                                "roleIds", java.util.List.of(roleB)))))
+                                "roleIds", List.of(roleB)))))
                 .andExpect(status().isBadRequest());
 
         // a member of the other platform cannot touch this org's roles/users
@@ -274,15 +274,10 @@ class OrganisationRbacIntegrationTest {
                 .andExpect(status().isForbidden());
 
         // read-only platform member can read but not write org data
-        MvcResult add = mockMvc.perform(post("/rbac-scope/users")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        PlatformSignup.addMember(mockMvc, objectMapper, boss, "rbac-scope",
+                Map.of(
                                 "firstName", "R", "lastName", "O",
-                                "email", "ro-rbac@nexx.io", "password", "password1"))))
-                .andExpect(status().isCreated())
-                .andReturn();
-        long memberId = objectMapper.readTree(add.getResponse().getContentAsString()).get("id").asLong();
+                                "email", "ro-rbac@nexx.io", "password", "password1"), null);
         MvcResult login = mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("email", "ro-rbac@nexx.io", "password", "password1"))))
@@ -307,15 +302,13 @@ class OrganisationRbacIntegrationTest {
     // --- helpers ---
 
     private String register(String email, String platformName, String platformSlug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F",
                                 "lastName", "L",
                                 "email", email,
                                 "password", "password1",
                                 "platformName", platformName,
-                                "platformSlug", platformSlug))))
+                                "platformSlug", platformSlug))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
@@ -346,7 +339,7 @@ class OrganisationRbacIntegrationTest {
         MvcResult result = mockMvc.perform(post(orgPath + "/roles")
                         .header("Authorization", bearer(boss))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("name", name, "permissions", java.util.List.of(permissions)))))
+                        .content(json(Map.of("name", name, "permissions", List.of(permissions)))))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();

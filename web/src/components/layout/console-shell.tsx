@@ -12,22 +12,53 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useOrganisations } from "@/hooks/queries";
-import { selectPlatformSession, useAppSelector } from "@/store/store";
+import { authApi } from "@/api/auth";
+import { platformsOf, setPlatformUser } from "@/store/authSlice";
+import { selectPlatformSession, useAppDispatch, useAppSelector } from "@/store/store";
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_STORAGE_KEY = "console-sidebar-collapsed";
 
-/** Redirects to /login when no platform session exists. */
+/**
+ * Redirects to /login when no platform session exists, and to /start when the
+ * account belongs to no platform yet. The account is re-read once per visit
+ * so platforms joined, left or removed elsewhere show up (and sessions stored
+ * before accounts had several platforms are upgraded).
+ */
 export function RequirePlatformAuth({ children }: { children: React.ReactNode }) {
   const session = useAppSelector(selectPlatformSession);
+  const dispatch = useAppDispatch();
   const router = useRouter();
   const mounted = useIsClient();
+  const [synced, setSynced] = useState(false);
+  const hasSession = !!session;
+  const platformCount = platformsOf(session).length;
+
+  useEffect(() => {
+    if (!mounted || !hasSession) return;
+    let cancelled = false;
+    authApi
+      .me()
+      .then((me) => {
+        if (!cancelled) dispatch(setPlatformUser(me));
+      })
+      // An expired session is handled by the API client (refresh or sign-out);
+      // anything else keeps the stored account and lets the pages show errors.
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setSynced(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mounted, hasSession, dispatch]);
 
   useEffect(() => {
     if (mounted && !session) router.replace("/login");
-  }, [mounted, session, router]);
+    else if (synced && platformCount === 0) router.replace("/start");
+  }, [mounted, session, synced, platformCount, router]);
 
-  if (!mounted || !session) return null;
+  if (!mounted || !session || !synced || platformCount === 0) return null;
   return <>{children}</>;
 }
 

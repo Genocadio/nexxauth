@@ -1,5 +1,10 @@
 package com.nexxserve.nexxauth;
 
+import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
+import java.security.PublicKey;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.LinkedHashMap;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -328,8 +333,8 @@ class OrganisationAuthIntegrationTest {
 
         // the public key is a real RSA public key (starts with X.509 base64)
         byte[] der = Base64.getDecoder().decode(keyNode.get("publicKey").asText());
-        java.security.KeyFactory factory = java.security.KeyFactory.getInstance("RSA");
-        java.security.PublicKey publicKey = factory.generatePublic(new java.security.spec.X509EncodedKeySpec(der));
+        KeyFactory factory = KeyFactory.getInstance("RSA");
+        PublicKey publicKey = factory.generatePublic(new X509EncodedKeySpec(der));
         assertNotNull(publicKey);
 
         // rotate (platform super user); a new kid becomes active
@@ -992,12 +997,10 @@ class OrganisationAuthIntegrationTest {
     // --- helpers ---
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "OrgAuth Platform", "platformSlug", slug))))
+                                "platformName", "OrgAuth Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
@@ -1029,7 +1032,7 @@ class OrganisationAuthIntegrationTest {
 
     private long createRole(String boss, String org, String name, Boolean isDefault,
                             String... permissions) throws Exception {
-        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
         body.put("permissions", List.of(permissions));
         if (isDefault != null) {
@@ -1076,15 +1079,10 @@ class OrganisationAuthIntegrationTest {
     }
 
     private String addReadOnlyMember(String boss, String platform) throws Exception {
-        MvcResult add = mockMvc.perform(post(platform + "/users")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        PlatformSignup.addMember(mockMvc, objectMapper, boss, platform.substring(1),
+                Map.of(
                                 "firstName", "R", "lastName", "O",
-                                "email", "orgauth-ro@nexx.io", "password", "readonly-pw"))))
-                .andExpect(status().isCreated())
-                .andReturn();
-        long memberId = objectMapper.readTree(add.getResponse().getContentAsString()).get("id").asLong();
+                                "email", "orgauth-ro@nexx.io", "password", "readonly-pw"), null);
         mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("email", "orgauth-ro@nexx.io", "password", "readonly-pw"))))
@@ -1100,13 +1098,13 @@ class OrganisationAuthIntegrationTest {
     private JsonNode decodeClaims(String token) throws Exception {
         String payload = token.split("\\.")[1];
         byte[] decoded = Base64.getUrlDecoder().decode(payload);
-        return objectMapper.readTree(new String(decoded, java.nio.charset.StandardCharsets.UTF_8));
+        return objectMapper.readTree(new String(decoded, StandardCharsets.UTF_8));
     }
 
     private JsonNode decodeHeader(String token) throws Exception {
         String header = token.split("\\.")[0];
         byte[] decoded = Base64.getUrlDecoder().decode(header);
-        return objectMapper.readTree(new String(decoded, java.nio.charset.StandardCharsets.UTF_8));
+        return objectMapper.readTree(new String(decoded, StandardCharsets.UTF_8));
     }
 
     private String bearer(String token) {

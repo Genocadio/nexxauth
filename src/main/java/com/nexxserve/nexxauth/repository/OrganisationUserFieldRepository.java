@@ -22,7 +22,5 @@ public interface OrganisationUserFieldRepository extends JpaRepository<Organisat
 
     Optional<OrganisationUserField> findByIdAndOrganisationId(Long id, Long organisationId);
 
-    Optional<OrganisationUserField> findByOrganisationIdAndKey(Long organisationId, String key);
-
     boolean existsByOrganisationIdAndKey(Long organisationId, String key);
 }

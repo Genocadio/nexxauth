@@ -1,5 +1,5 @@
 import { test, expect, seedOrganisation } from "./fixtures";
-import { createOrganisation, updateOrganisation, uniqueSlug } from "./api";
+import { uniqueSlug } from "./api";
 
 test.describe("logs page", () => {
   test("renders the logs page with connection status", async ({ authedPage }) => {
@@ -34,7 +34,7 @@ test.describe("logs page", () => {
     const name = `Log Org ${slug}`;
 
     // Seed an organisation via the API to generate audit events
-    const org = await seedOrganisation(platform, { name, slug });
+    await seedOrganisation(platform, { name, slug });
 
     // Navigate to logs page
     await authedPage.goto("/console/logs");
@@ -132,7 +132,7 @@ test.describe("logs page", () => {
   test("organisation filter narrows log entries", async ({ authedPage, platform }) => {
     // Create two orgs so we can filter by one
     const org1 = await seedOrganisation(platform, { slug: uniqueSlug("logf1") });
-    const org2 = await seedOrganisation(platform, { slug: uniqueSlug("logf2") });
+    await seedOrganisation(platform, { slug: uniqueSlug("logf2") });
 
     await authedPage.goto("/console/logs");
     await expect(authedPage.getByText(/\d+ total|0 total/)).toBeVisible({ timeout: 10_000 });

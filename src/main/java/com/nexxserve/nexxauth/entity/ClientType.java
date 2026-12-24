@@ -1,8 +1,10 @@
 package com.nexxserve.nexxauth.entity;
 
+import com.nexxserve.nexxauth.security.client.ClientTokenFilter;
+
 /**
  * The kind of app a client is. The type drives the access rules enforced by
- * {@link com.nexxserve.nexxauth.security.ClientTokenFilter}:
+ * {@link ClientTokenFilter}:
  * <ul>
  *   <li>{@code WEB} — never authenticated; only the organisation auth endpoints
  *       (login, register, refresh, logout), unless the request carries a valid

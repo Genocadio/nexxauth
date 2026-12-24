@@ -34,7 +34,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.rate-limit.refresh.capacity=2",
         "app.rate-limit.refresh.refill-per-minute=1",
         "app.rate-limit.suggestions.capacity=2",
-        "app.rate-limit.suggestions.refill-per-minute=1"
+        "app.rate-limit.suggestions.refill-per-minute=1",
+        "app.rate-limit.verification-request.capacity=2",
+        "app.rate-limit.verification-request.refill-per-minute=1",
+        "app.rate-limit.verification-verify.capacity=2",
+        "app.rate-limit.verification-verify.refill-per-minute=1"
 })
 @AutoConfigureMockMvc
 class RateLimitIntegrationTest {
@@ -44,6 +48,37 @@ class RateLimitIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Test
+    void codeRequestsAreLimitedPerIp() throws Exception {
+        // Each request may cost an SMS/email, whatever the address: the third
+        // request from the same IP is throttled before any work is done.
+        for (String identifier : new String[]{"+15550000001", "+15550000002"}) {
+            int status = mockMvc.perform(post("/rl-any/auth/verifications/request")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(Map.of("identifier", identifier, "purpose", "LOGIN_OTP"))))
+                    .andReturn().getResponse().getStatus();
+            org.assertj.core.api.Assertions.assertThat(status).isNotEqualTo(429);
+        }
+        mockMvc.perform(post("/rl-any/auth/verifications/request")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("identifier", "+15550000003", "purpose", "LOGIN_OTP"))))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(org.springframework.http.HttpHeaders.RETRY_AFTER));
+    }
+
+    @Test
+    void codeChecksShareOneBucketPerIp() throws Exception {
+        // verify, password-reset confirm, challenge and delete-account draw on
+        // the same budget, so switching endpoint does not reset the count.
+        mockMvc.perform(post("/rl-any/auth/password-reset/confirm")
+                .contentType(MediaType.APPLICATION_JSON).content("{}"));
+        mockMvc.perform(post("/rl-any/auth/challenges/verify")
+                .contentType(MediaType.APPLICATION_JSON).content("{}"));
+        mockMvc.perform(post("/rl-any/auth/verifications/verify")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isTooManyRequests());
+    }
 
     @Test
     void loginIsLimitedPerIp() throws Exception {
@@ -138,14 +173,12 @@ class RateLimitIntegrationTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions register(String email) throws Exception {
-        return mockMvc.perform(post("/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(Map.of(
+        return PlatformSignup.register(mockMvc, objectMapper, Map.of(
                         "firstName", "A",
                         "lastName", "B",
                         "email", email,
                         "password", "password1",
-                        "platformName", "RL Corp " + email))));
+                        "platformName", "RL Corp " + email));
     }
 
     private String json(Object value) throws Exception {

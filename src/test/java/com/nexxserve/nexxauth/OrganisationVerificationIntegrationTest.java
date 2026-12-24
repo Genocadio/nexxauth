@@ -2,7 +2,7 @@ package com.nexxserve.nexxauth;
 
 import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
-import com.nexxserve.nexxauth.service.NexxbotifyClient;
+import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -31,10 +31,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Org-level verification through nexxbotify: OTP and magic-link flows for
+ * Org-level verification through nexxnotify: OTP and magic-link flows for
  * email verification, phone verification, password reset, and OTP login.
- * nexxbotify is mocked; the OTP/link values it is asked to send are captured
- * from the {@link NexxbotifyClient} mock and reused by the "user".
+ * nexxnotify is mocked; the OTP/link values it is asked to send are captured
+ * from the {@link NexxnotifyClient} mock and reused by the "user".
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -49,14 +49,14 @@ class OrganisationVerificationIntegrationTest {
     private ObjectMapper objectMapper;
 
     @MockitoBean
-    private NexxbotifyClient nexxbotifyClient;
+    private NexxnotifyClient nexxnotifyClient;
 
     @BeforeEach
     void resetMock() {
-        clearInvocations(nexxbotifyClient);
+        clearInvocations(nexxnotifyClient);
         // The verification features are wired to the notification service; the
         // tests exercise the happy path, so the mock is treated as configured.
-        when(nexxbotifyClient.isConfigured()).thenReturn(true);
+        when(nexxnotifyClient.isConfigured()).thenReturn(true);
     }
 
     @Test
@@ -236,6 +236,12 @@ class OrganisationVerificationIntegrationTest {
         String orgAuth = platform + "/auth";
         String clientKey = createClient(boss, org, "Test Client");
         enable(platform, orgId, boss, Map.of("otpLoginEnabled", true));
+        // OTP sign-in by email also needs email to be a sign-in identifier.
+        mockMvc.perform(patch(org)
+                        .header("Authorization", bearer(boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("emailCanLogin", true))))
+                .andExpect(status().isOk());
 
         mockMvc.perform(post(orgAuth + "/register")
                         .header("X-Client-Id", clientKey)
@@ -278,7 +284,7 @@ class OrganisationVerificationIntegrationTest {
     void verificationRequestIsLockedWhenNotifierNotConfigured() throws Exception {
         // Simulate a deployment without NEXXNOTIFY_URL: the feature is locked
         // and the request is rejected up front instead of failing at send time.
-        when(nexxbotifyClient.isConfigured()).thenReturn(false);
+        when(nexxnotifyClient.isConfigured()).thenReturn(false);
         String platform = "/" + SLUGS[5];
         String boss = registerPlatform("ve-lock-boss@nexx.io", SLUGS[5]);
         long orgId = createOrganisation(boss, platform, "Lock Org", "lock-org");
@@ -295,7 +301,7 @@ class OrganisationVerificationIntegrationTest {
                                 "channel", "EMAIL", "purpose", "EMAIL_VERIFICATION", "delivery", "OTP"))))
                 .andExpect(status().isBadRequest());
 
-        verify(nexxbotifyClient, never()).send(any(), any(), anyString(), anyMap());
+        verify(nexxnotifyClient, never()).sendForOrganisation(any(), any(), any(), anyString(), anyMap());
 
         // the admin-facing auth-config surfaces the locked state: verification
         // features show as unavailable so admins know why they fail
@@ -337,7 +343,7 @@ class OrganisationVerificationIntegrationTest {
     @SuppressWarnings("unchecked")
     private String capturedCode() {
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.OTP),
+        verify(nexxnotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.OTP),
                 org.mockito.ArgumentMatchers.any(VerificationChannel.class),
                 org.mockito.ArgumentMatchers.anyString(), variables.capture());
         return (String) variables.getValue().get("code");
@@ -346,7 +352,7 @@ class OrganisationVerificationIntegrationTest {
     @SuppressWarnings("unchecked")
     private String capturedLink() {
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.LINK),
+        verify(nexxnotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.LINK),
                 org.mockito.ArgumentMatchers.any(VerificationChannel.class),
                 org.mockito.ArgumentMatchers.anyString(), variables.capture());
         return (String) variables.getValue().get("link");
@@ -367,12 +373,10 @@ class OrganisationVerificationIntegrationTest {
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "Verification Platform", "platformSlug", slug))))
+                                "platformName", "Verification Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();

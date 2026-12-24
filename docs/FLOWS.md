@@ -50,8 +50,9 @@ OrgJwtAuthenticationFilter   ③ only on /*/organisations/... :
                         org user against the DB, load roles + permissions
   │
   ▼
-JwtAuthenticationFilter      ④ parse platform token (HS256), re-validate platform
-                        user against the DB, load ROLE_*
+JwtAuthenticationFilter      ④ parse platform token (HS256), re-validate the
+                        account against the DB, load ROLE_* from its membership
+                        of the platform named by the first path segment
   │
   ▼
 SecurityConfig rules   ⑤ URL-level authorization (public auth paths, role rules)
@@ -80,27 +81,45 @@ Notes:
 - 401 vs 403: missing/invalid token → 401 (entry point); valid token but missing
   permission → 403 (access denied handler or service `ForbiddenException`).
 
-## 2. Platform register
+## 2. Platform sign-up, create and join
+
+Signing up and running a platform are separate steps: an account first, then a
+platform it creates or an invitation it accepts.
 
 ```
-POST /auth/register
-{ firstName, lastName, email, password, phone?, platformName, platformSlug? }
+POST /auth/register            { firstName, lastName, email, password, phone? }
+POST /platforms                { name, slug? }            (signed in)
+POST /{slug}/invitations       { email, role }            (super user)
+POST /invitations/preview      { token }                  (public)
+POST /invitations/accept       { token }                  (signed in as the invitee)
 ```
 
-1. **Rate limit** — `register` bucket (per IP) is consumed; empty → 429.
-2. **Bean validation** — names/email/password required, email format, password
-   8–72 chars (app-fixed rule), slug pattern `^[a-z0-9]+(-[a-z0-9]+)*$`.
-3. **AuthService.register** (single transaction):
-   - email is normalized (trim + lowercase); duplicate email → 409.
-   - password is **BCrypt-encoded** — never stored in plain text.
-   - `PlatformService.createPlatformWithOwner`:
-     - slug provided → must be globally unique, else 409 (never renamed silently);
-     - slug omitted → derived from the name (`Slugs.slugify`) and suffixed
-       (`-2`, `-3`, …) until unique. The slug is **immutable** afterwards.
-     - platform row is saved, the caller becomes its first `SUPER_USER`.
-   - audit event `PLATFORM_REGISTER`.
-4. **Tokens issued** (see §9) — 201 with
-   `{ accessToken, refreshToken, tokenType, expiresInSeconds, user }`.
+1. **Register** — `register` rate-limit bucket; bean validation (password 8–72,
+   app-fixed); email normalized, duplicate → 409; password BCrypt-encoded; audit
+   `PLATFORM_REGISTER`; 201 with tokens and `user.platforms: []`.
+2. **Create a platform** — same rate-limit bucket. A given slug must be free and not
+   a root API path (`auth`, `platforms`, `invitations`, …) else 409; an omitted slug
+   is derived from the name and suffixed (`-2`, …) until free. The creator joins as
+   `SUPER_USER`; audit `PLATFORM_CREATED`. The slug is **immutable** afterwards.
+3. **Invite** — a super user invites an email with a role. A member already → 409;
+   an earlier pending invitation for that email is revoked; at most 50 open per
+   platform. A random token is returned **once**; only its SHA-256 hash is stored.
+   The invitation expires after 7 days; *resend* issues a new token (old link dead),
+   *revoke* ends it.
+4. **Open the link** — `/invite/{token}` previews the invitation (platform, email,
+   role, inviter). Unknown, used, revoked and expired tokens all answer the same
+   404, so a link reveals nothing once dead. The page sends no referrer.
+5. **Accept / decline** — signed in with the invited email only (else 403); the
+   invitation row is locked so one token joins once. Accepting creates the
+   membership; audit `PLATFORM_INVITATION_ACCEPTED` / `_DECLINED`. Someone without
+   an account signs up with the invited email from the link first.
+6. **Clean-up** — every 10 minutes accounts that joined no platform within 60 minutes
+   of sign-up and hold no open invitation are deleted (`PLATFORM_ACCOUNTS_PURGED`).
+   An account that once joined is kept, even after leaving every platform.
+
+Membership is read per request: changing a role, removing a member or leaving
+(`PATCH|DELETE /{slug}/members/...`) applies to the next request. A platform keeps
+at least one `SUPER_USER` (409 otherwise).
 
 ## 3. Platform login
 
@@ -183,7 +202,7 @@ X-Client-Id: cli_...            # when present, its organisation is authoritativ
 3. **Organisation identified** — from the `X-Client-Id` client when present
    (the client's organisation is authoritative; no `organisationId` is needed
    or documented for external use).
-4. **OrganisationAuthService.register**:
+4. **OrgRegistrationService.register**:
    - org must exist **under this platform** → else 404.
    - **sign-in identifier configuration** — email, username and phone each have
      a `required` and a `canLogin` flag on the org (§6a). Required ones must be
@@ -278,10 +297,12 @@ Mirror of the platform flow, on the org endpoints and the org's refresh-token ta
 // header
 { "alg": "HS256" }
 // payload
-{ "sub": "12", "iss".*"nexxauth", "email": "ada@nexx.io",
-  "role": "SUPER_USER", "platformId": 1, "platformSlug": "analytical-engines",
+{ "sub": "12", "iss": "nexxauth", "email": "ada@nexx.io",
   "type": "access", "iat": ..., "exp": ... }     // exp = iat + 15m
 ```
+
+The token carries no role or platform: one account may belong to several platforms,
+and its role on each is read from the database per request.
 
 Issued together with a refresh token (opaque, stored hashed, 7d) — the client keeps
 the refresh token to get new access tokens after expiry.
@@ -295,11 +316,11 @@ keypair):
 // header — unsigned JOSE, carries the key id
 { "kid": "2f1aa22c5e8f4f10", "alg": "RS256" }
 // payload
-{ "sub": "6", "iss".*"nexxauth", "orgId": 3, "orgSlug": "rbac-corp",
+{ "sub": "6", "iss": "nexxauth", "orgId": 3, "orgSlug": "rbac-corp",
   "roles": ["manager"], "type": "org-access", "iat": ..., "exp": ... }   // exp = iat + org access TTL (default 15m)
 ```
 
-- The token carries **roles only** — permiss.*nexxauth concept
+- The token carries **roles only** — permissions are an internal nexxauth concept
   (a user never holds a permission directly, only via roles) and are resolved
   server-side from the DB on every request, never placed in the token.
 - The **15m lifetime comes from the org's `session-settings`** (default 900s, same
@@ -436,8 +457,8 @@ auth-config: the GET persists the row). Defaults match the platform's `app.jwt.*
 
 Where each setting is enforced:
 
-- **TTLs** — `OrganisationAuthService` reads the org's settings at issue time
-  (`issueTokens` / `refresh`): the access token is signed with the org TTL and the
+- **TTLs** — `OrgSessionIssuer` reads the org's settings at issue time
+  (sign-in / refresh): the access token is signed with the org TTL and the
   refresh token is created/rotated with the org TTL. Changing the settings only
   affects tokens issued afterwards; existing tokens keep their original `exp`.
 - **Session limit** — before issuing a new session (register/login, and on refresh
@@ -565,9 +586,13 @@ error body includes the same id, so a failing request is traceable end to end.
 - Endpoints: `login`, `register`, `refresh` — for platform **and** org (`org-login`,
   `org-register`, `org-refresh` are separate buckets, so one auth system can never
   exhaust the other).
+- `POST /platforms` draws from the `register` bucket; `/invitations/preview|accept|decline`
+  from the verification-check bucket and sending or re-sending an invitation from the
+  verification-request bucket, so tokens cannot be guessed and invitations cannot be spammed.
 - Exhausted → **429** with a `Retry-After` header and the unified error body.
-- Client IP: request remote address; enable `X-Forwarded-For` only behind a trusted
-  proxy (`app.rate-limit.use-forwarded-for=true`).
+- Client IP: the request's remote address, which Tomcat resolves from
+  `X-Forwarded-For` read from the right, skipping only trusted proxy hops
+  (`server.forward-headers-strategy=native`), so a client cannot pick its IP.
 - Defaults: login 5/min, register 3/min, refresh 10/2-per-min.
 
 ## 19. Audit trail

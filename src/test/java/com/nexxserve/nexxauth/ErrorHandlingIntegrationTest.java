@@ -39,21 +39,19 @@ class ErrorHandlingIntegrationTest {
                 .andReturn();
         assertErrorShape(objectMapper.readTree(anonymous.getResponse().getContentAsString()), 401);
 
-        // An authenticated caller hitting a nonexistent path gets a proper 404.
-        MvcResult registered = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        // A member hitting a nonexistent path under its platform gets a proper 404.
+        MvcResult registered = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "A",
                                 "lastName", "B",
                                 "email", "routing@example.com",
                                 "password", "password1",
-                                "platformName", "Routing Inc"))))
+                                "platformName", "Routing Inc"))
                 .andExpect(status().isCreated())
                 .andReturn();
         String accessToken = objectMapper.readTree(registered.getResponse().getContentAsString())
                 .get("accessToken").asText();
 
-        MvcResult result = mockMvc.perform(get("/nope/does-not-exist")
+        MvcResult result = mockMvc.perform(get("/routing-inc/does-not-exist")
                         .header("Authorization", bearer(accessToken)))
                 .andExpect(status().isNotFound())
                 .andExpect(header().exists("X-Request-Id"))
@@ -61,7 +59,7 @@ class ErrorHandlingIntegrationTest {
 
         JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
         assertErrorShape(body, 404);
-        assertThat(body.get("path").asText()).isEqualTo("/nope/does-not-exist");
+        assertThat(body.get("path").asText()).isEqualTo("/routing-inc/does-not-exist");
         assertThat(body.get("requestId").asText()).isEqualTo(result.getResponse().getHeader("X-Request-Id"));
     }
 
@@ -91,14 +89,12 @@ class ErrorHandlingIntegrationTest {
 
     @Test
     void badCredentialsReturn401WithStructuredBody() throws Exception {
-        mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "A",
                                 "lastName", "B",
                                 "email", "errors@example.com",
                                 "password", "password1",
-                                "platformName", "Errors Inc"))))
+                                "platformName", "Errors Inc"))
                 .andExpect(status().isCreated());
 
         MvcResult result = mockMvc.perform(post("/auth/login")

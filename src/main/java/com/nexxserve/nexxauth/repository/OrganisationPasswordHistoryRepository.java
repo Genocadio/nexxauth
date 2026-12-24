@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.repository;
 
+import java.util.Collection;
 import com.nexxserve.nexxauth.entity.OrganisationPasswordHistory;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -9,5 +10,5 @@ public interface OrganisationPasswordHistoryRepository extends JpaRepository<Org
 
     List<OrganisationPasswordHistory> findByUserIdOrderByCreatedAtDesc(Long userId);
 
-    void deleteByUserIdAndIdNotIn(Long userId, java.util.Collection<Long> keepIds);
+    void deleteByUserIdAndIdNotIn(Long userId, Collection<Long> keepIds);
 }

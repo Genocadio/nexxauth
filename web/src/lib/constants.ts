@@ -18,15 +18,6 @@ export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** Platform-level password rules (fixed by the backend). */
 export const PLATFORM_PASSWORD = { min: 8, max: 72 } as const;
 
-/** Default organisation auth config (mirrors the backend defaults). */
-export const DEFAULT_AUTH_CONFIG = {
-  authType: "PASSWORD",
-  passwordMinLength: 6,
-  passwordMaxLength: 72,
-  passwordExpirationDays: 0,
-  passwordHistoryCount: 0,
-} as const;
-
 /** Default organisation session settings (mirrors the backend defaults). */
 export const DEFAULT_SESSION_SETTINGS = {
   accessTokenTtlSeconds: 900,

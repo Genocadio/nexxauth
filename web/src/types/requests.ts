@@ -26,9 +26,13 @@ export interface RegisterRequest {
   email: string;
   password: string;
   phone?: string;
-  platformName: string;
-  /** Derived from the platform name when omitted; immutable afterwards. */
-  platformSlug?: string;
+}
+
+/** A new platform; the signed-in account becomes its first super user. */
+export interface CreatePlatformRequest {
+  name: string;
+  /** Derived from the name when omitted; immutable afterwards. */
+  slug?: string;
 }
 
 export interface LoginRequest {
@@ -73,21 +77,19 @@ export interface UpdateProfileRequest {
 // Platform & users
 // ---------------------------------------------------------------------------
 
-export interface AddPlatformUserRequest {
-  firstName: string;
-  lastName: string;
+export interface InviteMemberRequest {
   email: string;
-  password: string;
-  phone?: string;
+  /** READ_ONLY when omitted. */
   role?: Role;
 }
 
-export interface UpdateUserRequest {
-  firstName?: string;
-  lastName?: string;
-  phone?: string;
-  role?: Role;
-  enabled?: boolean;
+export interface UpdateMemberRoleRequest {
+  role: Role;
+}
+
+/** An invitation link's secret token, sent in the body (never in a URL). */
+export interface InvitationTokenRequest {
+  token: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -119,17 +121,6 @@ export interface UpdateOrganisationRequest {
 // ---------------------------------------------------------------------------
 // Organisation auth
 // ---------------------------------------------------------------------------
-
-export interface OrgRegisterRequest {
-  username?: string;
-  email?: string;
-  phone?: string;
-  password?: string;
-  firstName: string;
-  /** Optional; omit or pass "" for users without a last name. */
-  lastName?: string;
-  metadata?: Record<string, string>;
-}
 
 export type OrgIdentifierType = "USERNAME" | "EMAIL" | "PHONE";
 

@@ -117,7 +117,7 @@ test.describe("organisation user management", () => {
     await expect(authedPage.getByRole("button", { name: "Mark unverified" }).first()).toBeVisible();
   });
 
-  test("deletes a user", async ({ authedPage, platform }) => {
+  test("marks a user for deletion", async ({ authedPage, platform }) => {
     const org = await seedPreparedOrganisation(platform);
     const seeded = await seedOrgUser(platform, org.id, org.roleId);
 
@@ -127,6 +127,8 @@ test.describe("organisation user management", () => {
     await row.getByRole("button", { name: /Delete/i }).click();
     await authedPage.getByRole("button", { name: "Mark for deletion" }).click();
 
-    await expect(authedPage.locator("tr", { hasText: seeded.username })).toHaveCount(0);
+    // Deletion is soft first: the row stays, marked, and can be restored.
+    await expect(row.getByText("Marked for deletion")).toBeVisible();
+    await expect(row.getByRole("button", { name: /Restore/i })).toBeVisible();
   });
 });

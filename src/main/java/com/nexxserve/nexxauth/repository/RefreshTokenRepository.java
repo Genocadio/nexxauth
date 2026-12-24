@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
@@ -30,4 +31,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
             update RefreshToken rt set rt.revokedAt = :now
             where rt.platformUser.id = :userId and rt.revokedAt is null""")
     void revokeAllForUser(@Param("userId") Long userId, @Param("now") Instant now);
+
+    @Modifying
+    @Query("delete from RefreshToken rt where rt.platformUser.id in :userIds")
+    void deleteAllForUsers(@Param("userIds") List<Long> userIds);
 }

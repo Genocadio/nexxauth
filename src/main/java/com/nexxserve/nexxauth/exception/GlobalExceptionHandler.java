@@ -1,6 +1,6 @@
 package com.nexxserve.nexxauth.exception;
 
-import com.nexxserve.nexxauth.security.RequestIdFilter;
+import com.nexxserve.nexxauth.security.web.RequestIdFilter;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;

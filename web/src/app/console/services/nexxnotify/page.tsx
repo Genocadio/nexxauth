@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Bell, CheckCircle2, ChevronLeft, Loader2, Mail, MessageSquare, Phone, Plus, Save, Smartphone, Trash2, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -12,8 +12,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useNexxnotifyConfig, useNexxnotifyStatus } from "@/hooks/queries";
-import { servicesApi, type NotifyConfigSnapshot, type NotifyProfile } from "@/api/services";
+import { servicesApi, type NotifyProfile } from "@/api/services";
 import { usePlatformSlug } from "@/hooks/queries";
+import { getErrorMessage } from "@/types/errors";
+import {
+  NO_DRAFTS,
+  addDraftProfile,
+  editProfile,
+  forgetDraft,
+  shownProfiles,
+  type ProfileDrafts,
+  type ShownProfile,
+} from "@/lib/notify-profile-drafts";
 
 type Channel = "email" | "sms" | "whatsapp" | "push";
 const CHANNEL_META: Record<Channel, { label: string; icon: typeof Mail; description: string }> = {
@@ -31,65 +41,70 @@ export default function NexxnotifyManagementPage() {
   const platformSlug = usePlatformSlug();
   const status = useNexxnotifyStatus();
   const cfgQuery = useNexxnotifyConfig({ scope: "global" });
-  const [draft, setDraft] = useState<NotifyConfigSnapshot | null>(null);
+  const [drafts, setDrafts] = useState<ProfileDrafts>(NO_DRAFTS);
+  const [nextDraftId, setNextDraftId] = useState(1);
   const [saving, setSaving] = useState<string | null>(null);
-
-  useEffect(() => { if (cfgQuery.data) setDraft(cfgQuery.data); }, [cfgQuery.data]);
+  const config = cfgQuery.data;
+  const serverProfiles = useMemo(() => config?.profiles ?? [], [config]);
 
   const configured = status.data?.configured ?? false;
   const available = status.data?.available ?? false;
   const checking = status.isLoading;
 
   const profilesByChannel = useMemo(() => {
-    const map: Record<Channel, NotifyProfile[]> = { email: [], sms: [], whatsapp: [], push: [] };
-    for (const p of draft?.profiles ?? []) map[p.channel]?.push(p);
+    const map: Record<Channel, ShownProfile[]> = { email: [], sms: [], whatsapp: [], push: [] };
+    for (const shown of shownProfiles(serverProfiles, drafts)) map[shown.profile.channel]?.push(shown);
     return map;
-  }, [draft]);
+  }, [serverProfiles, drafts]);
 
-  const catalogById = useMemo(() => Object.fromEntries((draft?.provider_catalog ?? []).map((p) => [p.id, p])), [draft]);
+  const catalogById = useMemo(() => Object.fromEntries((config?.provider_catalog ?? []).map((p) => [p.id, p])), [config]);
 
   const setChannelEnabled = async (channel: Channel, enabled: boolean) => {
     if (!platformSlug) return;
     setSaving(`channel:${channel}`);
     try {
       await servicesApi.putNexxnotifyChannel(platformSlug, channel, { scope: "global", enabled });
-      setDraft((d) => d ? { ...d, channels: d.channels.map((c) => c.channel === channel ? { ...c, enabled } : c) } : d);
+      await cfgQuery.refetch();
       toast.success(`${CHANNEL_META[channel].label} ${enabled ? "enabled" : "disabled"}`);
-    } catch (e: any) { toast.error(e?.message ?? "Failed to update channel"); }
+    } catch (e) { toast.error(getErrorMessage(e)); }
     finally { setSaving(null); }
   };
 
-  const updateProfile = (idOrIdx: string, updater: (p: NotifyProfile) => NotifyProfile) => {
-    setDraft((d) => d ? { ...d, profiles: d.profiles.map((p, i) => ((p.id || `new-${i}`) === idOrIdx ? updater(p) : p)) } : d);
+  const updateProfile = (key: string, updater: (p: NotifyProfile) => NotifyProfile) => {
+    setDrafts((d) => editProfile(d, serverProfiles, key, updater));
   };
 
   const addProfile = (channel: Channel) => {
-    const options = (draft?.provider_catalog ?? []).filter((p) => p.channels.includes(channel));
+    const options = (config?.provider_catalog ?? []).filter((p) => p.channels.includes(channel));
     const provider = options[0]?.id ?? "smtp";
-    setDraft((d) => d ? { ...d, profiles: [...d.profiles, newProfile(channel, provider)] } : d);
+    setDrafts((d) => addDraftProfile(d, `new:${nextDraftId}`, newProfile(channel, provider)));
+    setNextDraftId((n) => n + 1);
   };
 
-  const saveProfile = async (p: NotifyProfile, idx: number) => {
+  // Saving or deleting one config drops only its own draft; the reload that
+  // follows leaves every other unsaved edit in place.
+  const saveProfile = async ({ key, profile }: ShownProfile) => {
     if (!platformSlug) return;
-    setSaving(`profile:${p.id || idx}`);
+    setSaving(`profile:${key}`);
     try {
-      const res = await servicesApi.upsertNexxnotifyProfile(platformSlug, { ...p, scope: "global", tenant_id: null });
-      setDraft((d) => d ? { ...d, profiles: d.profiles.map((x, i) => (i === idx ? { ...x, id: res.id } : x)) } : d);
+      await servicesApi.upsertNexxnotifyProfile(platformSlug, { ...profile, scope: "global", tenant_id: null });
+      await cfgQuery.refetch();
+      setDrafts((d) => forgetDraft(d, key));
       toast.success("Provider config saved");
-      cfgQuery.refetch();
-    } catch (e: any) { toast.error(e?.message ?? "Failed to save provider config"); }
+    } catch (e) { toast.error(getErrorMessage(e)); }
     finally { setSaving(null); }
   };
 
-  const removeProfile = async (p: NotifyProfile, idx: number) => {
+  const removeProfile = async ({ key, profile, saved }: ShownProfile) => {
     if (!platformSlug) return;
-    if (!p.id) { setDraft((d) => d ? { ...d, profiles: d.profiles.filter((_, i) => i !== idx) } : d); return; }
-    setSaving(`delete:${p.id}`);
+    if (!saved) { setDrafts((d) => forgetDraft(d, key)); return; }
+    setSaving(`delete:${key}`);
     try {
-      await servicesApi.deleteNexxnotifyProfile(platformSlug, p.id, { scope: "global" });
-      setDraft((d) => d ? { ...d, profiles: d.profiles.filter((x) => x.id !== p.id) } : d);
+      await servicesApi.deleteNexxnotifyProfile(platformSlug, profile.id, { scope: "global" });
+      await cfgQuery.refetch();
+      setDrafts((d) => forgetDraft(d, key));
       toast.success("Provider config removed");
-    } catch (e: any) { toast.error(e?.message ?? "Failed to remove"); }
+    } catch (e) { toast.error(getErrorMessage(e)); }
     finally { setSaving(null); }
   };
 
@@ -104,7 +119,7 @@ export default function NexxnotifyManagementPage() {
       const res = await post<{ status: string; error?: string }>(base, { channel, to, body: `Nexxnotify ${channel} test`, subject: "Nexxnotify test" }, "platform");
       if (res.status === "sent") toast.success(`${channel} test sent`);
       else toast.error(res.error || `Test failed (${res.status})`);
-    } catch (e: any) { toast.error(e?.message ?? "Test failed"); }
+    } catch (e) { toast.error(getErrorMessage(e)); }
     finally { setSaving(null); }
   };
 
@@ -147,7 +162,7 @@ export default function NexxnotifyManagementPage() {
             <Button variant="outline" size="sm" className="mt-2" onClick={() => status.refetch()} disabled={status.isFetching}>{status.isFetching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Retry check</Button>
           </div>
         </CardContent></Card>
-      ) : cfgQuery.isLoading || !draft ? (
+      ) : cfgQuery.isLoading || !config ? (
         <Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading Nexxnotify config...</CardContent></Card>
       ) : (
         <>
@@ -156,7 +171,7 @@ export default function NexxnotifyManagementPage() {
             <CardContent className="grid gap-3 md:grid-cols-2">
               {(Object.keys(CHANNEL_META) as Channel[]).map((ch) => {
                 const meta = CHANNEL_META[ch]; const Icon = meta.icon;
-                const enabled = draft.channels.find((c) => c.channel === ch)?.enabled ?? (ch === "email");
+                const enabled = config.channels.find((c) => c.channel === ch)?.enabled ?? (ch === "email");
                 return (
                   <div key={ch} className="flex items-start justify-between gap-4 rounded-lg border p-3">
                     <div className="flex items-start gap-3">
@@ -175,7 +190,7 @@ export default function NexxnotifyManagementPage() {
 
           {(Object.keys(CHANNEL_META) as Channel[]).map((ch) => {
             const meta = CHANNEL_META[ch]; const Icon = meta.icon;
-            const options = (draft.provider_catalog ?? []).filter((p) => p.channels.includes(ch));
+            const options = (config.provider_catalog ?? []).filter((p) => p.channels.includes(ch));
             const profiles = profilesByChannel[ch];
             return (
               <Card key={ch}>
@@ -188,9 +203,8 @@ export default function NexxnotifyManagementPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {profiles.length === 0 ? <p className="text-sm text-muted-foreground">No {meta.label.toLowerCase()} provider config yet. Global env/defaults will be used if configured.</p> : null}
-                  {profiles.map((p, idx) => {
-                    const realIdx = draft.profiles.indexOf(p);
-                    const key = p.id || `new-${realIdx}`;
+                  {profiles.map((shown) => {
+                    const { key, profile: p } = shown;
                     const catalog = catalogById[p.provider];
                     return (
                       <div key={key} className="rounded-lg border p-4 space-y-3">
@@ -210,8 +224,8 @@ export default function NexxnotifyManagementPage() {
                             <label className="flex items-center gap-2 text-sm"><Switch checked={p.is_default} onCheckedChange={(v) => updateProfile(key, (x) => ({ ...x, is_default: v }))} />Default</label>
                           </div>
                           <div className="flex items-end justify-end gap-2">
-                            <Button variant="outline" size="sm" onClick={() => saveProfile(p, realIdx)} disabled={saving === `profile:${p.id || realIdx}`}>{saving === `profile:${p.id || realIdx}` ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save</Button>
-                            <Button variant="ghost" size="sm" onClick={() => removeProfile(p, realIdx)} disabled={saving === `delete:${p.id}`}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                            <Button variant="outline" size="sm" onClick={() => saveProfile(shown)} disabled={saving === `profile:${key}`}>{saving === `profile:${key}` ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save</Button>
+                            <Button variant="ghost" size="sm" onClick={() => removeProfile(shown)} disabled={saving === `delete:${key}`}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                           </div>
                         </div>
                         <div className="grid gap-3 md:grid-cols-2">

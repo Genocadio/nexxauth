@@ -17,6 +17,8 @@ public record OrganisationResponse(
         Integer onboardingStep,
         /** Backwards-compatible: true when email is the primary login identifier. */
         boolean useEmailAsUsername,
-        Instant createdAt
+        Instant createdAt,
+        /** Receiver of signed lifecycle webhooks; null = deployment default. */
+        String webhookUrl
 ) {
 }

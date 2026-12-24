@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { FadeIn } from "@/components/shared/fade-in";
 import { PageHeader } from "@/components/shared/page-header";
-import { CardsSkeleton, TableSkeleton } from "@/components/shared/loading";
+import { TableSkeleton } from "@/components/shared/loading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -56,7 +56,14 @@ const EVENT_TYPES = [
   "PLATFORM_REFRESH",
   "PLATFORM_LOGOUT",
   "PLATFORM_PASSWORD_CHANGED",
+  "PLATFORM_CREATED",
   "PLATFORM_USER_ADDED",
+  "PLATFORM_INVITATION_SENT",
+  "PLATFORM_INVITATION_REVOKED",
+  "PLATFORM_INVITATION_ACCEPTED",
+  "PLATFORM_INVITATION_DECLINED",
+  "PLATFORM_USER_ROLE_CHANGED",
+  "PLATFORM_USER_REMOVED",
   "PLATFORM_TOKEN_REUSE",
   "PLATFORM_DISABLED",
   "ORG_REGISTER",

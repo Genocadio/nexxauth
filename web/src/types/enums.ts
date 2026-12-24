@@ -6,6 +6,9 @@
 
 export type Role = "SUPER_USER" | "READ_ONLY";
 
+/** Lifecycle of a platform invitation; only PENDING ones can be answered. */
+export type InvitationStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "REVOKED";
+
 /** Which slug space a slug-suggestion lookup targets. */
 export type SlugType = "PLATFORM" | "ORGANISATION";
 
@@ -15,13 +18,6 @@ export const ROLE_META: Record<Role, { label: string; description: string }> = {
 };
 
 export type AuthType = "PASSWORD" | "OTP" | "PASSWORDLESS" | "VERIFY";
-
-export const AUTH_TYPE_META: Record<AuthType, { label: string; description: string }> = {
-  PASSWORD: { label: "Password", description: "Users authenticate with an identifier and password" },
-  OTP: { label: "One-Time Password (OTP)", description: "Passwordless authentication via one-time codes sent to email or SMS" },
-  PASSWORDLESS: { label: "Passwordless", description: "Authenticate via one-time codes sent to email or SMS" },
-  VERIFY: { label: "Verify", description: "Submit verification code to complete sign-in or multi-factor authentication" },
-};
 
 /**
  * How one organisation user signs in, chosen per user by an administrator.

@@ -3,7 +3,6 @@
 import { Suspense } from "react";
 import {
   AppWindow,
-  Bell,
   BookOpen,
   Boxes,
   Building2,
@@ -38,7 +37,7 @@ export const CONSOLE_NAV: NavItem[] = [
   { href: "/console/overview", label: "Overview", icon: LayoutDashboard },
   { href: "/console/organisations", label: "Tenants", icon: Building2 },
   { href: "/console/services", label: "Services", icon: Boxes },
-  { href: "/console/users", label: "Platform users", icon: Users },
+  { href: "/console/users", label: "Members", icon: Users },
   { href: "/console/logs", label: "Logs", icon: FileText },
   { href: "/console/profile", label: "Profile & security", icon: Settings },
 ];
@@ -125,7 +124,6 @@ export function NavContent({
       <nav className="flex flex-col gap-0.5">
         <Suspense fallback={null}>
           {ORG_NAV.map((item, idx) => {
-            const href = `/console/organisations/${organisationSlug}?tab=${item.tab}`;
             const prevSection = idx > 0 ? ORG_NAV[idx - 1].section : undefined;
             const showSection = item.section && item.section !== prevSection && !collapsed;
 

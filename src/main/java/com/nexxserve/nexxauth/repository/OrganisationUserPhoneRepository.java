@@ -13,4 +13,7 @@ public interface OrganisationUserPhoneRepository extends JpaRepository<Organisat
     Optional<OrganisationUserPhone> findByOrganisationIdAndPhone(Long organisationId, String phone);
 
     boolean existsByOrganisationIdAndPhone(Long organisationId, String phone);
+
+    /** International numbers, for the one-time E.164 backfill. */
+    List<OrganisationUserPhone> findByPhoneStartingWith(String prefix);
 }

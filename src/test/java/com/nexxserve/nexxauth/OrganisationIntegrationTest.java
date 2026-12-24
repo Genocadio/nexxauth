@@ -7,7 +7,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
@@ -107,17 +106,12 @@ class OrganisationIntegrationTest {
                 .andReturn();
         long orgId = objectMapper.readTree(createResult.getResponse().getContentAsString()).get("id").asLong();
 
-        MvcResult add = mockMvc.perform(post("/ro-platform/users")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        PlatformSignup.addMember(mockMvc, objectMapper, boss, "ro-platform",
+                Map.of(
                                 "firstName", "R",
                                 "lastName", "O",
                                 "email", "ro@nexx.io",
-                                "password", "password1"))))
-                .andExpect(status().isCreated())
-                .andReturn();
-        long memberId = objectMapper.readTree(add.getResponse().getContentAsString()).get("id").asLong();
+                                "password", "password1"), null);
 
         MvcResult login = mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -180,10 +174,12 @@ class OrganisationIntegrationTest {
                         .header("Authorization", bearer(bossB)))
                 .andExpect(status().isForbidden());
 
-        // unknown platform / organisation
+        // A platform the caller is not a member of is refused the same way
+        // whether or not it exists, so slugs cannot be probed; an unknown
+        // organisation in the caller's own platform is a 404.
         mockMvc.perform(get("/does-not-exist/organisations")
                         .header("Authorization", bearer(bossA)))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
         mockMvc.perform(get("/isolation-a/organisations/999999")
                         .header("Authorization", bearer(bossA)))
                 .andExpect(status().isNotFound());
@@ -211,14 +207,12 @@ class OrganisationIntegrationTest {
     // --- helpers ---
 
     private String register(String email, String platformName) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F",
                                 "lastName", "L",
                                 "email", email,
                                 "password", "password1",
-                                "platformName", platformName))))
+                                "platformName", platformName))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();

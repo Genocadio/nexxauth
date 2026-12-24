@@ -27,11 +27,11 @@ export interface PlatformSession {
     lastName: string;
     email: string;
     phone: string | null;
-    role: "SUPER_USER" | "READ_ONLY";
     enabled: boolean;
-    platform: { id: number; name: string; slug: string };
+    platforms: { id: number; name: string; slug: string; role: "SUPER_USER" | "READ_ONLY" }[];
     createdAt: string;
   };
+  activePlatformSlug?: string;
   loginAt: number;
 }
 
@@ -75,7 +75,8 @@ function fail(what: string, res: JsonResponse): never {
   throw new Error(`${what} failed (${res.status}): ${typeof message === "string" ? message : res.text}`);
 }
 
-/** Register a fresh platform + super user. Retries on the register rate limit. */
+/** Sign up a fresh account and create its platform (it becomes the super user).
+ * Retries on the register rate limit. */
 export async function registerPlatform(api: APIRequestContext): Promise<PlatformSetup> {
   const email = uniqueEmail("ada");
   const password = "sup3r-secret";
@@ -88,12 +89,15 @@ export async function registerPlatform(api: APIRequestContext): Promise<Platform
       lastName: "Lovelace",
       email,
       password,
-      platformName,
-      platformSlug,
     });
     if (res.status === 201) {
+      // Signing up creates the account; the platform is a second step.
+      const auth = res.json as unknown as Omit<PlatformSession, "loginAt">;
+      const created = await postJson(api, "/platforms", { name: platformName, slug: platformSlug }, auth.accessToken);
+      if (created.status !== 201) fail("create platform", created);
+      const me = await api.get(`${API_BASE}/auth/me`, { headers: { Authorization: `Bearer ${auth.accessToken}` } });
       return {
-        session: { ...(res.json as unknown as Omit<PlatformSession, "loginAt">), loginAt: Date.now() },
+        session: { ...auth, user: await me.json(), activePlatformSlug: platformSlug, loginAt: Date.now() },
         email,
         password,
         platformSlug,

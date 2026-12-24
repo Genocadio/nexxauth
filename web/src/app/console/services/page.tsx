@@ -74,7 +74,6 @@ export default function ServicesPage() {
         <div className="grid gap-4 md:grid-cols-3">
           {SERVICES.map((service) => {
             const Icon = service.icon;
-            const active = service.status === "Active";
             return (
               <Card key={service.id} className={!service.disabled ? "" : "opacity-80"}>
                 <CardHeader className="space-y-3">

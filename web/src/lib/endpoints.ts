@@ -14,12 +14,25 @@ export const endpoints = {
     changePassword: `${API_BASE_URL}/auth/me/password`,
   },
 
+  /** POST: create a platform as the signed-in account. */
+  platforms: `${API_BASE_URL}/platforms`,
+
   platform: (slug: string) => ({
     get: `${API_BASE_URL}/${slug}`,
-    users: `${API_BASE_URL}/${slug}/users`,
+    members: `${API_BASE_URL}/${slug}/members`,
+    member: (accountId: number) => `${API_BASE_URL}/${slug}/members/${accountId}`,
+    leave: `${API_BASE_URL}/${slug}/members/me`,
+    invitations: `${API_BASE_URL}/${slug}/invitations`,
+    invitation: (invitationId: number) => `${API_BASE_URL}/${slug}/invitations/${invitationId}`,
+    resendInvitation: (invitationId: number) => `${API_BASE_URL}/${slug}/invitations/${invitationId}/resend`,
   }),
 
-  user: (id: number) => `${API_BASE_URL}/users/${id}`,
+  /** Answering an invitation link (token in the body). */
+  invitations: {
+    preview: `${API_BASE_URL}/invitations/preview`,
+    accept: `${API_BASE_URL}/invitations/accept`,
+    decline: `${API_BASE_URL}/invitations/decline`,
+  },
 
   /** Slug availability/suggestions; type + name/slug are query params. */
   slugSuggestions: `${API_BASE_URL}/slug-suggestions`,

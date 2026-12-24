@@ -7,13 +7,21 @@ import { sessionsApi } from "@/api/sessions";
 import { platformApi } from "@/api/platform";
 import { servicesApi } from "@/api/services";
 import { queryKeys } from "@/lib/query-keys";
+import { platformSlugOf, platformsOf } from "@/store/authSlice";
 import { selectPlatformSession, useAppSelector } from "@/store/store";
 import type { OrgUserListParams } from "@/types/requests";
 
-/** Platform slug of the current platform session (undefined when logged out). */
+/** Slug of the platform the console is working in (undefined when logged
+ * out or when the account has no platform yet). */
 export function usePlatformSlug(): string | undefined {
+  return platformSlugOf(useAppSelector(selectPlatformSession));
+}
+
+/** The signed-in account's role in the platform the console is working in. */
+export function usePlatformRole() {
   const session = useAppSelector(selectPlatformSession);
-  return session?.user.platform.slug;
+  const slug = platformSlugOf(session);
+  return platformsOf(session).find((p) => p.slug === slug)?.role;
 }
 
 // ---------------------------------------------------------------------------
@@ -29,12 +37,22 @@ export function usePlatform() {
   });
 }
 
-export function usePlatformUsers() {
+export function usePlatformMembers() {
   const slug = usePlatformSlug();
   return useQuery({
-    queryKey: queryKeys.platformUsers,
-    queryFn: () => platformApi.users(slug!),
+    queryKey: queryKeys.platformMembers,
+    queryFn: () => platformApi.members(slug!),
     enabled: !!slug,
+  });
+}
+
+/** Pending invitations; only super users may list them. */
+export function usePlatformInvitations(enabled: boolean) {
+  const slug = usePlatformSlug();
+  return useQuery({
+    queryKey: queryKeys.platformInvitations,
+    queryFn: () => platformApi.invitations(slug!),
+    enabled: !!slug && enabled,
   });
 }
 

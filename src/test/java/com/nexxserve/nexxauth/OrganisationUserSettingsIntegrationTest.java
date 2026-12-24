@@ -1,8 +1,9 @@
 package com.nexxserve.nexxauth;
 
+import java.util.LinkedHashMap;
 import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
-import com.nexxserve.nexxauth.service.NexxbotifyClient;
+import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -52,12 +53,12 @@ class OrganisationUserSettingsIntegrationTest {
     private ObjectMapper objectMapper;
 
     @MockitoBean
-    private NexxbotifyClient nexxbotifyClient;
+    private NexxnotifyClient nexxnotifyClient;
 
     @BeforeEach
     void resetMock() {
-        clearInvocations(nexxbotifyClient);
-        when(nexxbotifyClient.isConfigured()).thenReturn(true);
+        clearInvocations(nexxnotifyClient);
+        when(nexxnotifyClient.isConfigured()).thenReturn(true);
     }
 
     @Test
@@ -350,12 +351,18 @@ class OrganisationUserSettingsIntegrationTest {
         long orgId = createOrganisation(boss, platform, "Settings Org " + n, "set-org-" + n);
         String org = platform + "/organisations/" + orgId;
         String clientKey = createClient(boss, org, "Test Client");
+        // Code sign-in by email/phone also needs them to be sign-in identifiers.
+        mockMvc.perform(patch(org)
+                        .header("Authorization", bearer(boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("emailCanLogin", true, "phoneCanLogin", true))))
+                .andExpect(status().isOk());
         return new Ctx(boss, platform, "set-org-" + n, orgId, clientKey);
     }
 
     /** @param phone E.164, or null. @param password null creates a placeholder. */
     private long createUser(Ctx c, String email, String phone, String username, String password) throws Exception {
-        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+        Map<String, Object> body = new LinkedHashMap<>();
         body.put("firstName", "F");
         body.put("lastName", "L");
         if (email != null) body.put("email", email);
@@ -385,7 +392,7 @@ class OrganisationUserSettingsIntegrationTest {
     }
 
     private void enable(Ctx c, Map<String, Object> body) throws Exception {
-        Map<String, Object> all = new java.util.LinkedHashMap<>(body);
+        Map<String, Object> all = new LinkedHashMap<>(body);
         mockMvc.perform(patch(c.org() + "/auth-config")
                         .header("Authorization", bearer(c.boss()))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -395,7 +402,7 @@ class OrganisationUserSettingsIntegrationTest {
 
     private String capturedCode() {
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(),
+        verify(nexxnotifyClient).sendForOrganisation(any(),
                 org.mockito.ArgumentMatchers.eq(VerificationDelivery.OTP),
                 org.mockito.ArgumentMatchers.any(VerificationChannel.class),
                 anyString(), variables.capture());
@@ -407,12 +414,10 @@ class OrganisationUserSettingsIntegrationTest {
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "Settings Platform", "platformSlug", slug))))
+                                "platformName", "Settings Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();

@@ -34,15 +34,13 @@ class PlatformApiBaseUrlIntegrationTest {
 
     @Test
     void platformApiBaseUrlCombinesPublicOriginWithSlug() throws Exception {
-        MvcResult register = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult register = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "Anna",
                                 "lastName", "Api",
                                 "email", "anna-api@example.com",
                                 "password", "password1",
                                 "platformName", "API Base Platform",
-                                "platformSlug", "api-base-platform"))))
+                                "platformSlug", "api-base-platform"))
                 .andExpect(status().isCreated())
                 .andReturn();
         String accessToken = objectMapper.readTree(register.getResponse().getContentAsString())

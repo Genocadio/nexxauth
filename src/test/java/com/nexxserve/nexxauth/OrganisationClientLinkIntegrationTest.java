@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -7,7 +8,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
@@ -157,7 +157,7 @@ class OrganisationClientLinkIntegrationTest {
                         .header("Authorization", bearer(boss))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("name", "reader", "permissions",
-                                java.util.List.of("ORGANISATION_USER_READ")))))
+                                List.of("ORGANISATION_USER_READ")))))
                         .andExpect(status().isCreated())
                         .andReturn().getResponse().getContentAsString()
                 ).get("id").asLong();
@@ -173,7 +173,7 @@ class OrganisationClientLinkIntegrationTest {
         mockMvc.perform(patch(orgPath + "/users/" + userId)
                         .header("Authorization", bearer(boss))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("roleIds", java.util.List.of(roleId)))))
+                        .content(json(Map.of("roleIds", List.of(roleId)))))
                 .andExpect(status().isOk());
         String orgUserToken = objectMapper.readTree(
                 mockMvc.perform(post(orgAuth + "/login")
@@ -280,12 +280,10 @@ class OrganisationClientLinkIntegrationTest {
     // --- helpers ---
 
     private String register(String email, String platformName) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", platformName))))
+                                "platformName", platformName))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
@@ -309,7 +307,7 @@ class OrganisationClientLinkIntegrationTest {
                                 .andExpect(status().isOk())
                                 .andReturn()
                                 .getResponse().getContentAsString())
-                .get("platform").get("slug").asText();
+                .get("platforms").get(0).get("slug").asText();
     }
 
     private String createClient(String boss, String platform, long orgId,

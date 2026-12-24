@@ -8,7 +8,10 @@ import java.util.Set;
 /**
  * Principal attached to the {@code SecurityContext} for platform-token
  * requests. Built by {@link JwtAuthenticationFilter} from the freshly loaded
- * user so disabled accounts and role changes take effect immediately. Also an
+ * account and its membership in the platform the request is about (the
+ * {@code /{slug}} the path starts with), so disabling, removal and role
+ * changes take effect immediately. {@code role} and {@code platformId} are
+ * {@code null} when the path names no platform the account belongs to. Also an
  * {@link OrgActor}: org endpoints accept platform tokens with their current
  * membership-based behaviour.
  */
@@ -17,6 +20,13 @@ public record AuthenticatedUser(Long id, String email, Role role, Long platformI
     @Override
     public Long platformId() {
         return platformId;
+    }
+
+    /** Always a platform account, whether or not this request's path names
+     * one of its platforms. */
+    @Override
+    public boolean isPlatformUser() {
+        return true;
     }
 
     @Override

@@ -36,7 +36,6 @@ import { sessionsApi } from "@/api/sessions";
 import {
   useOrgSessions,
   useOrgUsers,
-  usePlatformSlug,
 } from "@/hooks/queries";
 import { queryKeys } from "@/lib/query-keys";
 import type { SessionTimelineEvent } from "@/types/api";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, CalendarDays, FileText, Globe, Plus, Server, Users } from "lucide-react";
+import { Building2, CalendarDays, FileText, Plus, Server, Users } from "lucide-react";
 import Link from "next/link";
 import { FadeIn } from "@/components/shared/fade-in";
 import { AnimatedCounter } from "@/components/shared/animated-counter";
@@ -10,17 +10,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CopyButton } from "@/components/shared/copy-button";
-import { useOrganisations, usePlatform, usePlatformSlug, usePlatformUsers } from "@/hooks/queries";
+import { useOrganisations, usePlatform, usePlatformMembers } from "@/hooks/queries";
 import { resolvePlatformApiUrl } from "@/lib/api-url";
 import { useBackendOrigin } from "@/lib/backend-url";
 import { formatDate } from "@/lib/constants";
 
 export default function OverviewPage() {
   const platform = usePlatform();
-  const users = usePlatformUsers();
+  const users = usePlatformMembers();
   const organisations = useOrganisations();
   const backendOrigin = useBackendOrigin();
-  const platformSlug = usePlatformSlug() ?? "";
 
   const loading = platform.isLoading || users.isLoading || organisations.isLoading;
 
@@ -69,7 +68,7 @@ export default function OverviewPage() {
               />
               <HeroStat
                 icon={<Users className="h-5 w-5" />}
-                label="Platform users"
+                label="Members"
                 value={userCount}
                 color="text-emerald-600 dark:text-emerald-400"
                 bg="bg-emerald-500/10"
@@ -94,7 +93,7 @@ export default function OverviewPage() {
         {/* Quick Connect — 2 cols */}
         <div className="lg:col-span-2">
           <FadeIn delay={0.1}>
-            <QuickConnectCard platformSlug={platformSlug} projectUrl={projectUrl} />
+            <QuickConnectCard projectUrl={projectUrl} />
           </FadeIn>
         </div>
 
@@ -165,10 +164,8 @@ export default function OverviewPage() {
 // ---------------------------------------------------------------------------
 
 function QuickConnectCard({
-  platformSlug,
   projectUrl,
 }: {
-  platformSlug: string;
   projectUrl: string | null;
 }) {
   const [snippet, setSnippet] = useState<"curl" | "fetch">("curl");

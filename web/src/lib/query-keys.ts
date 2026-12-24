@@ -5,7 +5,8 @@
 export const queryKeys = {
   me: ["auth", "me"] as const,
   platform: ["platform"] as const,
-  platformUsers: ["platform-users"] as const,
+  platformMembers: ["platform-members"] as const,
+  platformInvitations: ["platform-invitations"] as const,
 
   organisations: ["organisations"] as const,
   organisation: (organisationId: number) => ["organisation", organisationId] as const,

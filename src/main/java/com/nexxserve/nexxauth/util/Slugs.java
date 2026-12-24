@@ -1,6 +1,7 @@
 package com.nexxserve.nexxauth.util;
 
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -14,7 +15,17 @@ public final class Slugs {
     /** Headroom left for a numeric suffix in {@link #uniqueSlug}. */
     private static final int UNIQUE_BASE_LENGTH = MAX_LENGTH - 3;
 
+    /** Root paths of the API that are not platforms ({@code /auth},
+     * {@code /platforms}, ...): no platform may take one as its slug. */
+    private static final Set<String> RESERVED_PLATFORM_SLUGS = Set.of(
+            "auth", "platforms", "invitations", "slug-suggestions", "health", "users", "error", "actuator");
+
     private Slugs() {
+    }
+
+    /** Whether {@code slug} is a root API path and so cannot name a platform. */
+    public static boolean isReservedPlatformSlug(String slug) {
+        return slug != null && RESERVED_PLATFORM_SLUGS.contains(slug);
     }
 
     /** Derives a URL-safe slug from a display name. */

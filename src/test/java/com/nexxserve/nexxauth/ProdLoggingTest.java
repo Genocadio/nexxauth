@@ -27,7 +27,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * MDC {@code requestId} (set by {@code RequestIdFilter} on every request)
  * included in every event.
  */
-@SpringBootTest
+// The prod profile refuses the public development JWT secret at startup, so
+// this test supplies a throwaway one of its own.
+@SpringBootTest(properties = "app.jwt.secret=dGVzdC1vbmx5LXByb2QtcHJvZmlsZS1zZWNyZXQtbm90LWZvci1yZWFsLXVzZQ==")
 @AutoConfigureMockMvc
 @ActiveProfiles("prod")
 class ProdLoggingTest {

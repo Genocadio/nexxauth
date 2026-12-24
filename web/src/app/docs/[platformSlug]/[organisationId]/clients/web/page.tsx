@@ -1,6 +1,5 @@
 "use client";
 
-import { useDocs } from "@/components/docs/docs-provider";
 import { Endpoint } from "@/components/docs/endpoint";
 import { CodeBlock } from "@/components/docs/code-block";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,8 +7,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertTriangle } from "lucide-react";
 
 export default function WebClientPage() {
-  const docs = useDocs();
-
   return (
     <div className="space-y-8">
       <div>

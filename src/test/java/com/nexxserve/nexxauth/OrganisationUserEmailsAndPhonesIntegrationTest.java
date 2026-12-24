@@ -1,6 +1,6 @@
 package com.nexxserve.nexxauth;
 
-import com.nexxserve.nexxauth.service.NexxbotifyClient;
+import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -44,12 +44,12 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
     private ObjectMapper objectMapper;
 
     @MockitoBean
-    private NexxbotifyClient nexxbotifyClient;
+    private NexxnotifyClient nexxnotifyClient;
 
     @BeforeEach
     void resetMock() {
-        clearInvocations(nexxbotifyClient);
-        when(nexxbotifyClient.isConfigured()).thenReturn(true);
+        clearInvocations(nexxnotifyClient);
+        when(nexxnotifyClient.isConfigured()).thenReturn(true);
     }
 
     @Test
@@ -348,11 +348,11 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
 
     private String capturedCode() {
         ArgumentCaptor<Map<String, Object>> payloadCaptor = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(), any(), any(), anyString(), payloadCaptor.capture());
+        verify(nexxnotifyClient).sendForOrganisation(any(), any(), any(), anyString(), payloadCaptor.capture());
         Object code = payloadCaptor.getValue().get("code");
         assertThat(code).isNotNull();
-        clearInvocations(nexxbotifyClient);
-        when(nexxbotifyClient.isConfigured()).thenReturn(true);
+        clearInvocations(nexxnotifyClient);
+        when(nexxnotifyClient.isConfigured()).thenReturn(true);
         return String.valueOf(code);
     }
 
@@ -365,12 +365,10 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult res = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult res = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "email", email, "password", "password1",
                                 "firstName", "F", "lastName", "L",
-                                "platformName", "Platform " + slug, "platformSlug", slug))))
+                                "platformName", "Platform " + slug, "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(res.getResponse().getContentAsString()).get("accessToken").asText();

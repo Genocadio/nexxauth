@@ -1,6 +1,6 @@
 package com.nexxserve.nexxauth.exception;
 
-import com.nexxserve.nexxauth.security.RequestIdFilter;
+import com.nexxserve.nexxauth.security.web.RequestIdFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;

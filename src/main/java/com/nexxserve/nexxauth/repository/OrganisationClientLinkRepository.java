@@ -13,7 +13,4 @@ public interface OrganisationClientLinkRepository extends JpaRepository<Organisa
     Optional<OrganisationClientLink> findByIdAndClientId(Long id, Long clientId);
 
     boolean existsByClientIdAndOriginIgnoreCase(Long clientId, String origin);
-
-    /** All distinct origins where allowCors is true, for the preflight shortcut. */
-    List<OrganisationClientLink> findByAllowCorsTrue();
 }

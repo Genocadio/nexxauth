@@ -1,7 +1,7 @@
 package com.nexxserve.nexxauth;
 
-import com.nexxserve.nexxauth.security.RedisRateLimitStore;
-import com.nexxserve.nexxauth.security.RateLimitStore;
+import com.nexxserve.nexxauth.security.ratelimit.RedisRateLimitStore;
+import com.nexxserve.nexxauth.security.ratelimit.RateLimitStore;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

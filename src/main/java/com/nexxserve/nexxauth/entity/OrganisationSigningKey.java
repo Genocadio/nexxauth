@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.entity;
 
+import com.nexxserve.nexxauth.security.jwt.SigningKeyCipher;
+import java.time.Instant;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -31,8 +33,16 @@ public class OrganisationSigningKey extends BaseEntity {
     @Column(name = "public_key", nullable = false, columnDefinition = "TEXT")
     private String publicKey;
 
+    /** PKCS#8 private key, base64; encrypted at rest as
+     * {@code enc:v1:<base64(iv || AES-GCM ciphertext)>} (see
+     * {@link SigningKeyCipher}). Rows written
+     * before encryption hold plain base64 and are encrypted at startup. */
     @Column(name = "private_key", nullable = false, columnDefinition = "TEXT")
     private String privateKey;
+
+    /** Set when the key was revoked: tokens signed with it no longer verify. */
+    @Column(name = "revoked_at")
+    private Instant revokedAt;
 
     @Column(name = "active", nullable = false)
     private boolean active = true;

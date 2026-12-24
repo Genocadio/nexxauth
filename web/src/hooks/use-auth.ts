@@ -1,20 +1,40 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { authApi } from "@/api/auth";
-import { clearPlatformSession, setPlatformSession, type PlatformSession } from "@/store/authSlice";
+import { invitationApi, platformApi } from "@/api/platform";
+import {
+  clearPlatformSession,
+  setActivePlatform,
+  setPlatformSession,
+  setPlatformUser,
+  type PlatformSession,
+} from "@/store/authSlice";
 import { useAppDispatch, useAppSelector, selectPlatformSession } from "@/store/store";
 import { getErrorMessage } from "@/types/errors";
-import type { LoginRequest, RegisterRequest } from "@/types/requests";
+import type { AuthResponse } from "@/types/api";
+import type { CreatePlatformRequest, LoginRequest, RegisterRequest } from "@/types/requests";
 
 // ---------------------------------------------------------------------------
 // Platform auth (console). The org portal authenticates server-side instead —
 // see app/org/.../actions.ts.
 // ---------------------------------------------------------------------------
 
-export function usePlatformLogin() {
+/** A same-site path to continue to after signing in (e.g. an invitation
+ * link); anything else — absolute or protocol-relative URLs — is ignored. */
+export function safeNextPath(next: string | null | undefined): string | undefined {
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : undefined;
+}
+
+/** Where a fresh session goes: the requested page, else the console, or the
+ * "create your first platform" step for an account without one. */
+function landingFor(data: AuthResponse, next?: string): string {
+  return next ?? (data.user.platforms.length > 0 ? "/console" : "/start");
+}
+
+export function usePlatformLogin(next?: string) {
   const dispatch = useAppDispatch();
   const router = useRouter();
   return useMutation({
@@ -23,13 +43,13 @@ export function usePlatformLogin() {
       const session: PlatformSession = { ...data, loginAt: Date.now() };
       dispatch(setPlatformSession(session));
       toast.success(`Welcome back, ${data.user.firstName}`);
-      router.replace("/console");
+      router.replace(landingFor(data, next));
     },
     // Errors are shown inline by the login form — no duplicate toast.
   });
 }
 
-export function usePlatformRegister() {
+export function usePlatformRegister(next?: string) {
   const dispatch = useAppDispatch();
   const router = useRouter();
   return useMutation({
@@ -37,16 +57,111 @@ export function usePlatformRegister() {
     onSuccess: (data) => {
       const session: PlatformSession = { ...data, loginAt: Date.now() };
       dispatch(setPlatformSession(session));
-      toast.success(`Platform "${data.user.platform.name}" created`);
-      // A fresh platform starts with the onboarding wizard, which sets up the
-      // first organisation (identifiers, fields, auth, sessions, client).
-      router.replace(`/console/onboarding/${data.user.platform.slug}`);
+      toast.success("Account created");
+      router.replace(landingFor(data, next));
     },
     // Errors are shown inline by the register form — no duplicate toast.
   });
 }
 
-export function usePlatformLogout() {
+/**
+ * Re-reads the account (its platform list changed), optionally switches the
+ * console to {@code activeSlug}, and drops cached platform data so every page
+ * refetches for the platform now in use.
+ */
+function useReloadAccount() {
+  const dispatch = useAppDispatch();
+  const qc = useQueryClient();
+  return async (activeSlug?: string) => {
+    const me = await authApi.me();
+    dispatch(setPlatformUser(me));
+    if (activeSlug) dispatch(setActivePlatform(activeSlug));
+    qc.clear();
+    return me;
+  };
+}
+
+/** Creates a platform; the account becomes its super user and starts its onboarding. */
+export function useCreatePlatform() {
+  const reload = useReloadAccount();
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async (body: CreatePlatformRequest) => {
+      const platform = await platformApi.create(body);
+      await reload(platform.slug);
+      return platform;
+    },
+    onSuccess: (platform) => {
+      toast.success(`Platform "${platform.name}" created`);
+      // A fresh platform starts with the onboarding wizard, which sets up the
+      // first organisation (identifiers, fields, auth, sessions, client).
+      router.replace(`/console/onboarding/${platform.slug}`);
+    },
+    // Errors are shown inline by the form — no duplicate toast.
+  });
+}
+
+/** Moves the console to another of the account's platforms. */
+export function useSwitchPlatform() {
+  const dispatch = useAppDispatch();
+  const qc = useQueryClient();
+  const router = useRouter();
+  return (slug: string) => {
+    dispatch(setActivePlatform(slug));
+    qc.clear();
+    router.push("/console/organisations");
+  };
+}
+
+export function useAcceptInvitation(token: string) {
+  const reload = useReloadAccount();
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async () => {
+      const membership = await invitationApi.accept(token);
+      await reload(membership.slug);
+      return membership;
+    },
+    onSuccess: (membership) => {
+      toast.success(`You joined ${membership.name}`);
+      router.replace("/console");
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+}
+
+export function useDeclineInvitation(token: string) {
+  const session = useAppSelector(selectPlatformSession);
+  const router = useRouter();
+  return useMutation({
+    mutationFn: () => invitationApi.decline(token),
+    onSuccess: () => {
+      toast.success("Invitation declined");
+      router.replace(session?.user.platforms.length ? "/console" : "/start");
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+}
+
+/** Leaves the platform the console is working in. */
+export function useLeavePlatform(slug: string) {
+  const reload = useReloadAccount();
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async () => {
+      await platformApi.leave(slug);
+      return reload();
+    },
+    onSuccess: (me) => {
+      toast.success("You left the platform");
+      router.replace(me.platforms.length > 0 ? "/console" : "/start");
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+}
+
+/** Signs out, then goes to {@code redirectTo} (the login page by default). */
+export function usePlatformLogout(redirectTo = "/login") {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const session = useAppSelector(selectPlatformSession);
@@ -62,7 +177,7 @@ export function usePlatformLogout() {
       toast.success("Signed out");
       // The console auth guard also sends signed-out users to /login, so go
       // there directly instead of racing it to the landing page.
-      router.replace("/login");
+      router.replace(redirectTo);
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });

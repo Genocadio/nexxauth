@@ -15,7 +15,7 @@ import java.time.Instant;
 
 /**
  * A single-use verification value (numeric OTP or magic-link token) delivered
- * to an email address or phone number through {@code nexxbotify}. Only the
+ * to an email address or phone number through {@code nexxnotify}. Only the
  * SHA-256 hash of the value is stored, never the raw code/link. The raw value
  * is one of: a numeric OTP (returned nowhere - sent to the user) or an opaque
  * token embedded in a magic link (the client learns it only by reading the
@@ -67,7 +67,7 @@ public class OrganisationVerificationToken extends BaseEntity {
     @Column(name = "attempts", nullable = false)
     private int attempts = 0;
 
-    /** When the raw value was successfully handed to nexxbotify; used for the
+    /** When the raw value was successfully handed to nexxnotify; used for the
      * per-identifier resend throttle. */
     @Column(name = "sent_at", nullable = false)
     private Instant sentAt;

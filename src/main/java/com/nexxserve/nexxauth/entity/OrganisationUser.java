@@ -66,7 +66,7 @@ public class OrganisationUser extends BaseEntity {
 
     /** When the current password was set; used for expiry policies. */
     @Column(name = "password_changed_at")
-    private java.time.Instant passwordChangedAt;
+    private Instant passwordChangedAt;
 
     /** Which credentials this user may sign in with. Chosen per user by an
      * administrator; independent of {@link #authType}, which only records the
@@ -117,6 +117,16 @@ public class OrganisationUser extends BaseEntity {
      * phone number is verified (same challenge flow; cleared when verified). */
     @Column(name = "require_phone_verification_at_next_login", nullable = false)
     private boolean requirePhoneVerificationAtNextLogin = false;
+
+    /** True while the password was set by someone who has not proven control
+     * of the account's email/phone in the same flow (self-registration with an
+     * unverified address). Cleared when an address is proven together with the
+     * password (2FA, login challenge, verification with the user's own sign-in
+     * token) or by a password reset. A sign-in by code while it is set revokes
+     * all sessions and removes the password: the address owner, not whoever
+     * picked the password, keeps the account. */
+    @Column(name = "password_unconfirmed", nullable = false)
+    private boolean passwordUnconfirmed = false;
 
     @jakarta.persistence.PrePersist
     void prePersist() {

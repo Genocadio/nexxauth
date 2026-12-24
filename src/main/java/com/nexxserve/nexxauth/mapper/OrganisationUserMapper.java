@@ -1,5 +1,8 @@
 package com.nexxserve.nexxauth.mapper;
 
+import com.nexxserve.nexxauth.entity.AuthType;
+import com.nexxserve.nexxauth.entity.OrganisationRole;
+import java.util.ArrayList;
 import com.nexxserve.nexxauth.dto.request.CreateOrganisationUserRequest;
 import com.nexxserve.nexxauth.dto.response.OrganisationUserEmailResponse;
 import com.nexxserve.nexxauth.dto.response.OrganisationUserPhoneResponse;
@@ -35,15 +38,15 @@ public interface OrganisationUserMapper {
      * A placeholder created without a password (method PASSWORD, no hash)
      * therefore reports nothing, which is what locks it out.
      */
-    default List<com.nexxserve.nexxauth.entity.AuthType> mapAuthTypes(OrganisationUser user) {
+    default List<AuthType> mapAuthTypes(OrganisationUser user) {
         var method = user.getLoginMethod();
         if (method == null) return List.of();
-        var types = new java.util.ArrayList<com.nexxserve.nexxauth.entity.AuthType>(2);
+        var types = new ArrayList<AuthType>(2);
         if (method.allowsPassword() && user.getPasswordHash() != null) {
-            types.add(com.nexxserve.nexxauth.entity.AuthType.PASSWORD);
+            types.add(AuthType.PASSWORD);
         }
         if (method.allowsOtp() && (user.getPrimaryEmail() != null || user.getPrimaryPhone() != null)) {
-            types.add(com.nexxserve.nexxauth.entity.AuthType.OTP);
+            types.add(AuthType.OTP);
         }
         return types;
     }

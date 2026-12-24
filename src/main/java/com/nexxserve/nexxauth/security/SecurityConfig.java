@@ -1,9 +1,13 @@
 package com.nexxserve.nexxauth.security;
 
+import com.nexxserve.nexxauth.security.client.ClientTokenFilter;
+import com.nexxserve.nexxauth.security.jwt.JwtAuthenticationFilter;
+import com.nexxserve.nexxauth.security.jwt.OrgJwtAuthenticationFilter;
+import com.nexxserve.nexxauth.security.web.OrganisationIdFilter;
 import com.nexxserve.nexxauth.entity.LogCategory;
 import com.nexxserve.nexxauth.entity.LogLevel;
 import com.nexxserve.nexxauth.exception.ErrorResponseWriter;
-import com.nexxserve.nexxauth.service.LogService;
+import com.nexxserve.nexxauth.service.audit.LogService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -61,7 +65,7 @@ public class SecurityConfig {
                         // completed on a public endpoint.
                         .requestMatchers("/*/auth/challenges/verify").permitAll()
                         // Public verification endpoints (OTP / magic link via
-                        // nexxbotify): an unauthenticated user must be able to
+                        // nexxnotify): an unauthenticated user must be able to
                         // request, verify and consume a code or link.
                         .requestMatchers("/*/auth/verifications/request",
                                 "/*/auth/verifications/verify").permitAll()
@@ -84,14 +88,22 @@ public class SecurityConfig {
                         .requestMatchers("/*/organisations/**").authenticated()
                         // Log endpoints (read-only access for platform members).
                         .requestMatchers("/*/logs/**").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/users/**").hasAnyRole("SUPER_USER", "READ_ONLY")
-                        .requestMatchers("/users/**").hasRole("SUPER_USER")
-                        // Own-profile endpoints are open to any authenticated
-                        // platform user (both roles), so they must be matched
+                        // Opening an invitation link shows what it is for; answering
+                        // it needs the invited account signed in.
+                        .requestMatchers(HttpMethod.POST, "/invitations/preview").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/invitations/accept", "/invitations/decline").authenticated()
+                        // Any signed-in account may create a platform; it becomes
+                        // that platform's first super user.
+                        .requestMatchers(HttpMethod.POST, "/platforms").authenticated()
+                        // Own-account endpoints are open to any signed-in account,
+                        // with or without platforms, so they must be matched
                         // before the platform management rules below.
                         .requestMatchers("/auth/me", "/auth/me/password").authenticated()
+                        // Leaving a platform is open to every member, whatever their role.
+                        .requestMatchers(HttpMethod.DELETE, "/*/members/me").hasAnyRole("SUPER_USER", "READ_ONLY")
                         // Platform management endpoints at the platform's root origin
-                        // /{slug} (platform details, platform users, ...).
+                        // /{slug} (platform details, members, invitations, ...): the
+                        // role is the caller's membership in that platform.
                         .requestMatchers(HttpMethod.GET, "/*").hasAnyRole("SUPER_USER", "READ_ONLY")
                         .requestMatchers(HttpMethod.GET, "/*/**").hasAnyRole("SUPER_USER", "READ_ONLY")
                         .requestMatchers("/*/**").hasRole("SUPER_USER")

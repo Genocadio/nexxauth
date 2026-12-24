@@ -12,7 +12,7 @@ public interface OrganisationRepository extends JpaRepository<Organisation, Long
 
     List<Organisation> findByPlatformId(Long platformId);
 
-    Optional<Organisation> findByPlatformIdAndSlug(Long platformId, String slug);
+    Optional<Organisation> findByIdAndPlatformId(Long id, Long platformId);
 
     boolean existsByPlatformIdAndSlug(Long platformId, String slug);
 }

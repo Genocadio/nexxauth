@@ -596,14 +596,12 @@ long adminRole = createRole(boss, org, "admin", true, "ORGANISATION_USER_READ");
     // --- helpers ---
 
     private String register(String email, String platformName) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F",
                                 "lastName", "L",
                                 "email", email,
                                 "password", "password1",
-                                "platformName", platformName))))
+                                "platformName", platformName))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
@@ -628,7 +626,7 @@ long adminRole = createRole(boss, org, "admin", true, "ORGANISATION_USER_READ");
                                 .andExpect(status().isOk())
                                 .andReturn()
                                 .getResponse().getContentAsString())
-                .get("platform").get("slug").asText();
+                .get("platforms").get(0).get("slug").asText();
     }
 
     private String createClient(String boss, String clients, String name, String type,
@@ -674,7 +672,7 @@ long adminRole = createRole(boss, org, "admin", true, "ORGANISATION_USER_READ");
     }
 
     private String createClientWithRoles(String boss, String clients, String name, String type,
-                                         java.util.Set<String> roles, String mode) throws Exception {
+                                         Set<String> roles, String mode) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
         body.put("type", type);

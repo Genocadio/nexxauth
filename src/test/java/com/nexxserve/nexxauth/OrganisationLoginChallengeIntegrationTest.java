@@ -2,8 +2,7 @@ package com.nexxserve.nexxauth;
 
 import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
-import com.nexxserve.nexxauth.entity.VerificationPurpose;
-import com.nexxserve.nexxauth.service.NexxbotifyClient;
+import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -32,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Server-sent login challenges: 2FA after password, verify-at-next-login
  * flags set by an admin, register-required verification gating, and the
  * organisation-wide verification-mode default. The OTP/link values are
- * captured from the mocked {@link NexxbotifyClient} and replayed as the code
+ * captured from the mocked {@link NexxnotifyClient} and replayed as the code
  * or link the "user" receives.
  */
 @SpringBootTest
@@ -48,15 +47,15 @@ class OrganisationLoginChallengeIntegrationTest {
     private ObjectMapper objectMapper;
 
     @MockitoBean
-    private NexxbotifyClient nexxbotifyClient;
+    private NexxnotifyClient nexxnotifyClient;
 
     @BeforeEach
     void resetMock() {
-        clearInvocations(nexxbotifyClient);
+        clearInvocations(nexxnotifyClient);
         // The login-challenge flows deliver OTPs through the notification
         // service; the tests exercise the happy path, so the mock is treated
         // as configured.
-        when(nexxbotifyClient.isConfigured()).thenReturn(true);
+        when(nexxnotifyClient.isConfigured()).thenReturn(true);
     }
 
     @Test
@@ -67,7 +66,8 @@ class OrganisationLoginChallengeIntegrationTest {
         String org = platform + "/organisations/" + orgId;
         String orgAuth = platform + "/auth";
         String clientKey = createClient(boss, org, "Test Client");
-        enable(platform, orgId, boss, Map.of("twoFactorEnabled", true));
+        enable(platform, orgId, boss, Map.of("twoFactorEnabled", true,
+                "emailVerificationEnabled", false));
 
         registerUser(orgAuth, clientKey, orgId, "ch2fa", "ch2fa@example.com", "passw0rd1");
 
@@ -116,7 +116,8 @@ class OrganisationLoginChallengeIntegrationTest {
         String org = platform + "/organisations/" + orgId;
         String orgAuth = platform + "/auth";
         String clientKey = createClient(boss, org, "Test Client");
-        enable(platform, orgId, boss, Map.of("twoFactorEnabled", true));
+        enable(platform, orgId, boss, Map.of("twoFactorEnabled", true,
+                "emailVerificationEnabled", false));
 
         registerUser(orgAuth, clientKey, orgId, "ch2fa2", "ch2fa2@example.com", "passw0rd1");
 
@@ -133,7 +134,7 @@ class OrganisationLoginChallengeIntegrationTest {
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
                 .get("accessToken").asText();
         String code = capturedCode();
-        clearInvocations(nexxbotifyClient);
+        clearInvocations(nexxnotifyClient);
 
         // a wrong code is rejected...
         mockMvc.perform(post(orgAuth + "/login")
@@ -280,7 +281,7 @@ class OrganisationLoginChallengeIntegrationTest {
     void twoFactorLoginIsLockedWhenNotifierNotConfigured() throws Exception {
         // Without a notification service the 2FA code cannot be sent, so the
         // login is rejected with a clear error instead of a send failure.
-        when(nexxbotifyClient.isConfigured()).thenReturn(false);
+        when(nexxnotifyClient.isConfigured()).thenReturn(false);
         String platform = "/" + SLUGS[5];
         String boss = registerPlatform("ch-lock-boss@nexx.io", SLUGS[5]);
         long orgId = createOrganisation(boss, platform, "Locked 2fa Org", "locked2fa-org");
@@ -328,7 +329,7 @@ class OrganisationLoginChallengeIntegrationTest {
                 .andExpect(jsonPath("$.verified").value(true));
 
         // an explicit delivery on the request still overrides the org default
-        clearInvocations(nexxbotifyClient);
+        clearInvocations(nexxnotifyClient);
         mockMvc.perform(post(orgAuth + "/verifications/request")
                         .header("X-Client-Id", clientKey)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -518,7 +519,7 @@ class OrganisationLoginChallengeIntegrationTest {
     @SuppressWarnings("unchecked")
     private String capturedCode() {
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.OTP),
+        verify(nexxnotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.OTP),
                 org.mockito.ArgumentMatchers.any(VerificationChannel.class),
                 org.mockito.ArgumentMatchers.anyString(), variables.capture());
         return (String) variables.getValue().get("code");
@@ -527,7 +528,7 @@ class OrganisationLoginChallengeIntegrationTest {
     @SuppressWarnings("unchecked")
     private String capturedLink() {
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.LINK),
+        verify(nexxnotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.LINK),
                 org.mockito.ArgumentMatchers.any(VerificationChannel.class),
                 org.mockito.ArgumentMatchers.anyString(), variables.capture());
         return (String) variables.getValue().get("link");
@@ -548,12 +549,10 @@ class OrganisationLoginChallengeIntegrationTest {
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "Challenge Platform", "platformSlug", slug))))
+                                "platformName", "Challenge Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();

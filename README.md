@@ -1,7 +1,8 @@
 # Nexxauth
 
 Multi-tenant authentication backend for the Nexxserve platform. A **platform** is a
-tenant with its own **platform users** (email + password, `SUPER_USER` / `READ_ONLY`);
+tenant run by **console accounts** (email + password) that are its members, each
+with a role (`SUPER_USER` / `READ_ONLY`); one account can belong to several platforms;
 under each platform live **organisations**, which have their own RBAC, their own users,
 their own password policy, and their own JWT signing keys. The two auth systems
 (platform and organisation) are fully independent and never mix.
@@ -31,20 +32,23 @@ error shape.
 ## Domain model
 
 ```
+PlatformUser (console account: email + password, may belong to several platforms)
 Platform (name, slug — slug immutable after creation)
- └─ PlatformUser (email + password auth, SUPER_USER | READ_ONLY)
-     └─ Organisation (name, slug, description, useEmailAsUsername)
-         ├─ OrganisationAuthConfig    (authType + password rules, one row per org)
-         ├─ OrganisationSessionSettings (access/refresh TTLs + max sessions, one row per org)
-         ├─ OrganisationRole          (name + Permission[]; permissions fixed in app)
-         ├─ OrganisationUser          (identifier + optional password auth, roles)
-         │    ├─ OrganisationPasswordHistory (last N password hashes)
-         │    └─ OrganisationRefreshToken (rotating sessions; evicted when over the limit)
-         └─ OrganisationSigningKey    (org's own RSA keypair; rotated on demand)
+ ├─ PlatformMembership (account + role: SUPER_USER | READ_ONLY)
+ ├─ PlatformInvitation (email + role, hashed one-time token, 7-day expiry)
+ └─ Organisation (name, slug, description, useEmailAsUsername)
+     ├─ OrganisationAuthConfig    (authType + password rules, one row per org)
+     ├─ OrganisationSessionSettings (access/refresh TTLs + max sessions, one row per org)
+     ├─ OrganisationRole          (name + Permission[]; permissions fixed in app)
+     ├─ OrganisationUser          (identifier + optional password auth, roles)
+     │    ├─ OrganisationPasswordHistory (last N password hashes)
+     │    └─ OrganisationRefreshToken (rotating sessions; evicted when over the limit)
+     └─ OrganisationSigningKey    (org's own RSA keypair; rotated on demand)
 ```
 
-**Platform users** authenticate with email + password and hold platform power
-(super user writes, everyone reads). **Organisation users** are managed data with
+**Console accounts** authenticate with email + password; their power on a platform
+comes from their membership there (super user writes, read-only members read), looked
+up on every request, so a role change or removal applies at once. **Organisation users** are managed data with
 org-level authentication: they log in with the org's identifier (username, or email
 when the org enables `useEmailAsUsername`) and receive access tokens signed by the
 **organisation's own RSA key**. An org user can belong to several organisations (one
@@ -58,7 +62,7 @@ row per org) but never to none; org users are never platform users.
 | Identifier | email (unique globally) | username or email (unique per org) |
 | Access token | HS256 (shared secret) | RS256 (per-org keypair, `kid` in header) |
 | Refresh token | rotating + reuse detection | rotating + reuse detection |
-| Roles | `SUPER_USER` / `READ_ONLY` (platform-wide) | any number of org roles → permissions |
+| Roles | `SUPER_USER` / `READ_ONLY` (per platform membership) | any number of org roles → permissions |
 | Password policy | app-fixed (8–72) | per-org `auth-config` (length, expiry, history) |
 | Session settings | app-fixed (15m / 7d) | per-org `session-settings` (TTLs, max sessions) |
 | Rate limiting | own buckets | separate `org-*` buckets |
@@ -73,8 +77,30 @@ inside their own organisation.
 - **PostgreSQL 16** via Docker Compose (H2 in PostgreSQL mode for tests)
 - **JWT** — `jjwt` 0.12 (platform HS256; per-org RS256 with key rotation)
 - **MapStruct 1.6** + Lombok — no hand-written DTO mapping
-- **Bucket4j + Caffeine** — in-memory token-bucket rate limiting
-- **Flyway** — versioned schema migrations (`src/main/resources/db/migration`, 7 migrations, 14 tables)
+- **Bucket4j** — token-bucket rate limiting, in memory (Caffeine) or shared in Redis
+- **Flyway** — versioned schema migrations (`src/main/resources/db/migration`)
+
+## Project layout
+
+`src/main/java/com/nexxserve/nexxauth/`:
+
+| Package | Contents |
+|---|---|
+| `controller/platform` | platform console API: `/auth`, platforms, members, invitations, logs, Nexxnotify admin |
+| `controller/organisation` | organisation management: orgs, users, roles, clients, keys, sessions, settings, templates |
+| `controller/orgauth` | the public org sign-in API used by client apps (`/{slug}/auth/...`) |
+| `service/platform` | platform accounts and their sign-in |
+| `service/organisation` | organisations and their configuration, clients, roles, signing keys |
+| `service/orgauth` | org sign-in: `OrganisationAuthService` (login, refresh, logout), `OrgRegistrationService`, `OrgAccountDeletionService`, `OrgAuthGate` (client, captcha and network policy), `OrgSessionIssuer` (tokens) |
+| `service/verification` | codes and links: address verification, login challenges (2FA), password reset |
+| `service/orguser` | org user management: profile, addresses, deletion and the 30-day purge |
+| `service/notify` | Nexxnotify client, its message templates, signed lifecycle webhooks |
+| `service/audit`, `service/token`, `service/maintenance` | audit log, refresh-token rotation, scheduled jobs and startup backfills |
+| `security` | `SecurityConfig`, principals, security alerts |
+| `security/jwt`, `security/client`, `security/ratelimit`, `security/lockout`, `security/web` | token signing and parsing, client tokens and CORS, rate limits, account lockout, HTTP filters |
+| `entity`, `repository`, `dto`, `mapper`, `exception`, `validation`, `util` | JPA model, Spring Data repositories, API bodies, MapStruct mappers, error types, validators, helpers |
+
+`web/` holds the Next.js portal and `docs/` the API and flow documentation.
 
 ## Quick start
 
@@ -87,17 +113,23 @@ Spring Boot's docker-compose integration starts the container and wires the
 datasource automatically. Disable it with `SPRING_DOCKER_COMPOSE_ENABLED=false`
 if you manage Postgres yourself.
 
-**First request — create a platform (becomes its super user):**
+**First requests — sign up, then create a platform (you become its super user):**
 
 ```bash
 curl -X POST http://localhost:8080/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"firstName":"Ada","lastName":"Lovelace","email":"ada@nexx.io",
-       "password":"sup3r-secret","platformName":"Analytical Engines"}'
+       "password":"sup3r-secret"}'
+
+curl -X POST http://localhost:8080/platforms \
+  -H "Authorization: Bearer $ACCESS_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"name":"Analytical Engines"}'
 ```
 
-The `platformSlug` is optional: omitted, it is derived from the platform name and
-made unique if needed. It can never be changed afterwards.
+The `slug` is optional: omitted, it is derived from the name and made unique if
+needed (root API paths such as `auth` or `platforms` are never used). It can never
+be changed afterwards. An account that has joined no platform 60 minutes after
+sign-up — and has no open invitation — is deleted.
 
 **Then log in and use the access token:**
 
@@ -126,9 +158,13 @@ Overridable via environment variables.
 | `app.rate-limit.login.capacity` / `refill-per-minute` | `5` / `1` | platform + org login bucket |
 | `app.rate-limit.register.capacity` / `refill-per-minute` | `3` / `1` | platform + org register bucket |
 | `app.rate-limit.refresh.capacity` / `refill-per-minute` | `10` / `2` | platform + org refresh bucket |
-| `app.rate-limit.use-forwarded-for` | `false` | set `true` only behind a trusted proxy that sets `X-Forwarded-For` |
+| `server.forward-headers-strategy` | `native` | client IP/scheme from `X-Forwarded-*`, trusting only proxies in `server.tomcat.remoteip.internal-proxies` (private ranges by default) |
 | `app.rate-limit.store` | `in-memory` | bucket store: `in-memory` (single instance, Caffeine) or `redis` (shared store for horizontal scaling — see below) |
-| `CAVGO_AUTH_WEBHOOK_URL` (or `CAVGO_WEBHOOK_URL`) | — | optional signed lifecycle webhook receiver (e.g. `https://api.gocavgo.com/main/webhooks/nexxauth/events`); tokens are RS256-signed with the org key |
+| `CAVGO_AUTH_WEBHOOK_URL` (or `CAVGO_WEBHOOK_URL`) | — | optional signed lifecycle webhook receiver (e.g. `https://api.gocavgo.com/main/webhooks/nexxauth/events`); tokens are RS256-signed with the org key and carry `aud: org:<id>`. Default receiver: an organisation's own `webhookUrl` (`PATCH .../organisations/{id}`, public https only) takes precedence |
+| `SIGNING_KEY_ENCRYPTION_KEY` | derived from `JWT_SECRET` | base64 of 32 bytes; encrypts organisation private signing keys in the database |
+| `RATE_LIMIT_STORE` / `REDIS_URL` / `REDIS_VERIFY_PEER` | `in-memory` / — / `true` | use `redis` with more than one instance; Heroku Redis needs `REDIS_VERIFY_PEER=false` |
+| `SECURITY_ALERT_WEBHOOK_URL` | — | Slack/Discord incoming webhook for security alerts (also always logged as `SECURITY_ALERT`) |
+| `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | private + loopback ranges | proxies whose `X-Forwarded-For` is trusted; set it only if your proxy has a public IP |
 | `app.http.max-body-bytes` | `65536` | max request body size (larger → 413, DoS guard) |
 | — | — | actuator health served on main port (8080) as /actuator/health |
 | `spring.jpa.hibernate.ddl-auto` | `validate` | schema is owned by Flyway; Hibernate only validates |
@@ -153,7 +189,7 @@ down noisy frameworks. Every log line carries the `requestId` MDC value.
 ## API reference
 
 All endpoints are at the clean root origin, with no `/api/v1` prefix.
-Platform-wide endpoints (`/auth/*`, `/users/{id}`, `/slug-suggestions`) live at
+Platform-wide endpoints (`/auth/*`, `/platforms`, `/invitations/*`, `/slug-suggestions`) live at
 the origin root; everything else is under your **project base URL** — the origin
 plus the platform segment, shown copyable on the dashboards. Paths below are
 relative to that base. Errors always use the unified shape:
@@ -167,26 +203,37 @@ relative to that base. Errors always use the unified shape:
 
 | Method & path | Auth | Description |
 |---|---|---|
-| `POST /auth/register` | public | creates a platform + its first `SUPER_USER`, returns tokens |
+| `POST /auth/register` | public | creates a console account (no platform yet), returns tokens |
 | `POST /auth/login` | public | email + password → tokens |
 | `POST /auth/refresh` | public | rotates the refresh token, returns fresh tokens |
 | `POST /auth/logout` | public | revokes the refresh token (idempotent, 204) |
-| `GET /auth/me` | any platform user | own profile |
+| `GET /auth/me` | any platform user | own profile, with `platforms` (slug, name, role of each membership) |
 | `PATCH /auth/me` | any platform user | update own first/last name, phone |
 | `POST /auth/me/password` | any platform user | change own password; revokes all sessions |
 
-### Platform & users — under the project base URL
-
-Paths are relative to your project base; the `/users/{id}` pair is
-platform-wide and lives at the origin root.
+### Platforms, members and invitations
 
 | Method & path | Auth | Description |
 |---|---|---|
-| `GET /` | member | platform details + user count (the project base itself) |
-| `GET /users` | member | platform user directory |
-| `POST /users` | super user | add a platform user (default role `READ_ONLY`) |
-| `GET /users/{id}` | member | platform user by id *(origin root)* |
-| `PATCH /users/{id}` | super user | change role / enable / disable / profile *(origin root)* |
+| `POST /platforms` | signed in | create a platform; the creator becomes its `SUPER_USER` *(origin root)* |
+| `GET /` | member | platform details + member count (the project base itself) |
+| `GET /members` | member | members and their roles |
+| `PATCH /members/{accountId}` | super user | change a member's role |
+| `DELETE /members/{accountId}` | super user | remove a member (their account is kept) |
+| `DELETE /members/me` | member | leave the platform |
+| `POST /invitations` | super user | invite `{email, role}`; returns the invitation and its one-time `token` |
+| `GET /invitations` | super user | pending invitations |
+| `POST /invitations/{id}/resend` | super user | new token and expiry (the old link stops working) |
+| `DELETE /invitations/{id}` | super user | revoke |
+| `POST /invitations/preview` | public | `{token}` → platform, email, role *(origin root)* |
+| `POST /invitations/accept` / `decline` | signed in with the invited email | `{token}` *(origin root)* |
+
+A platform must keep at least one super user: demoting, removing or leaving as the
+last one returns 409. Invitation tokens are stored only as SHA-256 hashes, work once,
+expire after 7 days and only for the invited email; an invalid, used or expired token
+always gets the same 404. Nexxauth does not email invitations yet: the console shows
+the link (`/invite/{token}`) once, for the admin to send. A platform you are not a
+member of answers 403, whether or not it exists.
 
 ### Organisations — under the project base URL
 
@@ -261,8 +308,9 @@ no token, for monitoring probes (served on the main port as subpaths).
 service-level checks (`PlatformAccess`, `OrganisationAccess`) all enforce the same
 policy. A request is authorized only if it passes every layer.
 
-**Platform level** — platform tokens carry a role claim (`SUPER_USER` / `READ_ONLY`);
-URL rules require the role for writes, membership is checked against the DB.
+**Platform level** — platform tokens name the account only; the role comes from the
+account's membership of the platform in the path, read from the DB on every request.
+URL rules require `SUPER_USER` for writes.
 
 **Organisation level** — permissions are fixed in the app
 (`ORGANISATION_USER_READ/CREATE/UPDATE/DELETE`); roles group them; users get roles,

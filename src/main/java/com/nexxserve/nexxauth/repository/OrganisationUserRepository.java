@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.repository;
 
+import java.time.Instant;
 import com.nexxserve.nexxauth.entity.OrganisationUser;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -47,17 +48,11 @@ public interface OrganisationUserRepository extends JpaRepository<OrganisationUs
 
     Optional<OrganisationUser> findByOrganisationIdAndUsername(Long organisationId, String username);
 
-    boolean existsByOrganisationIdAndUsername(Long organisationId, String username);
-
-    @Query("SELECT COUNT(e) > 0 FROM OrganisationUserEmail e WHERE e.organisation.id = :organisationId AND LOWER(e.email) = LOWER(:email)")
-    boolean existsByOrganisationIdAndEmail(@Param("organisationId") Long organisationId,
-                                           @Param("email") String email);
-
     @Query("SELECT COUNT(p) > 0 FROM OrganisationUserPhone p WHERE p.organisation.id = :organisationId AND p.phone = :phone")
     boolean existsByOrganisationIdAndPhone(@Param("organisationId") Long organisationId,
                                            @Param("phone") String phone);
 
     long countByOrganisationId(Long organisationId);
 
-    List<OrganisationUser> findAllByDeletedAtBefore(java.time.Instant cutoff);
+    List<OrganisationUser> findAllByDeletedAtBefore(Instant cutoff);
 }

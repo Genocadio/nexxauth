@@ -229,16 +229,3 @@ export function serverOrgDeleteAccount(
     body,
   );
 }
-
-/** DELETE /{slug}/organisations/{orgId}/sessions/{sessionId} */
-export async function serverOrgRevokeSession(
-  platformSlug: string,
-  organisationId: number,
-  sessionId: string,
-  accessToken: string,
-): Promise<ApiResult<void>> {
-  return deleteJson<void>(
-    `/${platformSlug}/organisations/${organisationId}/sessions/${sessionId}`,
-    accessToken,
-  );
-}

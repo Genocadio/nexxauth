@@ -38,7 +38,9 @@ export default defineConfig({
       // unauthenticated and answers 401.
       command: `cd .. && ./gradlew bootRun -q -Dorg.gradle.jvmargs=-Xmx1g`,
       url: `http://localhost:${BACKEND_PORT}/actuator/health`,
-      env: { PORT: BACKEND_PORT },
+      // Sign-up and platform creation share the per-IP register bucket (3/min),
+      // which the suite's own sign-ups would exhaust in its first minute.
+      env: { PORT: BACKEND_PORT, APP_RATE_LIMIT_REGISTER_CAPACITY: "20" },
       reuseExistingServer: true,
       timeout: 180_000,
     },

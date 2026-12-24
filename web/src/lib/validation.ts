@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PLATFORM_PASSWORD, SLUG_PATTERN } from "@/lib/constants";
-import type { ClientType, Permission, UserFieldType } from "@/types/enums";
+import type { ClientType, UserFieldType } from "@/types/enums";
 
 /**
  * Shared zod schemas. The rules mirror the backend's bean validation so the
@@ -42,8 +42,11 @@ export const registerSchema = z.object({
     .min(PLATFORM_PASSWORD.min, `At least ${PLATFORM_PASSWORD.min} characters`)
     .max(PLATFORM_PASSWORD.max, `At most ${PLATFORM_PASSWORD.max} characters`),
   phone: optionalPhone,
-  platformName: requiredName(120, "Platform name"),
-  platformSlug: optionalSlug,
+});
+
+export const createPlatformSchema = z.object({
+  name: requiredName(120, "Platform name"),
+  slug: optionalSlug,
 });
 
 export const changePasswordSchema = z.object({
@@ -61,25 +64,12 @@ export const updateProfileSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
-// Platform users
+// Platform members
 // ---------------------------------------------------------------------------
 
-/**
- * Form shape shared by the add/edit platform user dialog. Email and password
- * are only required when creating; `enabled` only applies when editing — the
- * dialog enforces those rules at submit time.
- */
-export const platformUserFormSchema = z.object({
-  firstName: requiredName(100, "First name"),
-  lastName: requiredName(100, "Last name"),
-  email: z.union([z.email("Enter a valid email"), z.literal("")]),
-  password: z.union([
-    z.string().min(PLATFORM_PASSWORD.min, `At least ${PLATFORM_PASSWORD.min} characters`).max(PLATFORM_PASSWORD.max, `At most ${PLATFORM_PASSWORD.max} characters`),
-    z.literal(""),
-  ]),
-  phone: optionalPhone,
+export const inviteMemberSchema = z.object({
+  email: z.email("Enter a valid email").max(255, "At most 255 characters"),
   role: z.enum(["SUPER_USER", "READ_ONLY"]),
-  enabled: z.boolean(),
 });
 
 // ---------------------------------------------------------------------------
@@ -206,13 +196,6 @@ export const authConfigSchema = z
     path: ["passwordMinLength"],
   });
 
-export const notificationTemplatesSchema = z.object({
-  emailSubject: z.string().trim().max(255, "Subject must be at most 255 characters").optional(),
-  emailBody: z.string().trim().max(4000, "Email body must be at most 4000 characters").optional(),
-  emailHtml: z.string().trim().max(20000, "Email HTML must be at most 20000 characters").optional(),
-  smsBody: z.string().trim().max(1600, "SMS body must be at most 1600 characters").optional(),
-});
-
 export const sessionSettingsSchema = z
   .object({
     accessTokenTtlSeconds: z.number().int().min(60).max(86400),
@@ -239,12 +222,6 @@ export const userFieldSchema = z.object({
   required: z.boolean().optional(),
 });
 
-export const updateUserFieldSchema = z.object({
-  fieldType: z.enum(["STRING", "NUMBER", "BOOLEAN", "DATE", "EMAIL", "LINK"] as const),
-  loginEnabled: z.boolean().optional(),
-  required: z.boolean().optional(),
-});
-
 // ---------------------------------------------------------------------------
 // Organisation clients
 // ---------------------------------------------------------------------------
@@ -259,4 +236,3 @@ export const orgClientFormSchema = z.object({
   enabled: z.boolean(),
 });
 
-export type PermissionsInput = Permission[];

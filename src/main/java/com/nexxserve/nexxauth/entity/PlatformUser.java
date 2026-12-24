@@ -2,27 +2,21 @@ package com.nexxserve.nexxauth.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.Instant;
+
 /**
- * A member (admin) of a {@link Platform}. Authenticates with email + password.
+ * A console account. Authenticates with email + password and belongs to any
+ * number of platforms through {@link PlatformMembership}s, one role each.
  */
 @Getter
 @Setter
 @Entity
 @Table(name = "platform_users")
 public class PlatformUser extends BaseEntity {
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "platform_id", nullable = false)
-    private Platform platform;
 
     @Column(name = "first_name", nullable = false, length = 100)
     private String firstName;
@@ -39,10 +33,11 @@ public class PlatformUser extends BaseEntity {
     @Column(name = "phone", length = 30)
     private String phone;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, length = 20)
-    private Role role;
-
     @Column(name = "enabled", nullable = false)
     private boolean enabled = true;
+
+    /** When the account first created or joined a platform; {@code null}
+     * until then (such accounts are removed an hour after sign-up). */
+    @Column(name = "first_joined_at")
+    private Instant firstJoinedAt;
 }

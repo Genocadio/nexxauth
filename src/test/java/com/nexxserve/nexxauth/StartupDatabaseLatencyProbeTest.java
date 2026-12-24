@@ -1,6 +1,6 @@
 package com.nexxserve.nexxauth;
 
-import com.nexxserve.nexxauth.service.StartupDatabaseLatencyProbe;
+import com.nexxserve.nexxauth.service.maintenance.StartupDatabaseLatencyProbe;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
