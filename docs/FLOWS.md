@@ -7,7 +7,7 @@ cross-cutting concerns (rate limiting, errors, audit). All flows are verified li
 including a hardening suite proving malformed input never reaches a 500).
 
 - [1. Request pipeline (every request)](#1-request-pipeline-every-request)
-- [2. Platform register](#2-platform-register)
+- [2. Platform sign-up, create and join](#2-platform-sign-up-create-and-join)
 - [3. Platform login](#3-platform-login)
 - [4. Platform refresh (rotation + theft detection)](#4-platform-refresh-rotation--theft-detection)
 - [5. Platform logout & password change](#5-platform-logout--password-change)
@@ -25,6 +25,7 @@ including a hardening suite proving malformed input never reaches a 500).
 - [17. Error handling](#17-error-handling)
 - [18. Rate limiting](#18-rate-limiting)
 - [19. Audit trail](#19-audit-trail)
+- [20. NexxPay (payments core)](#20-nexxpay-payments-core)
 
 ---
 
@@ -50,8 +51,9 @@ OrgJwtAuthenticationFilter   ③ only on /*/organisations/... :
                         org user against the DB, load roles + permissions
   │
   ▼
-JwtAuthenticationFilter      ④ parse platform token (HS256), re-validate platform
-                        user against the DB, load ROLE_*
+JwtAuthenticationFilter      ④ parse platform token (HS256), re-validate the
+                        account against the DB, load ROLE_* from its membership
+                        of the platform named by the first path segment
   │
   ▼
 SecurityConfig rules   ⑤ URL-level authorization (public auth paths, role rules)
@@ -80,27 +82,45 @@ Notes:
 - 401 vs 403: missing/invalid token → 401 (entry point); valid token but missing
   permission → 403 (access denied handler or service `ForbiddenException`).
 
-## 2. Platform register
+## 2. Platform sign-up, create and join
+
+Signing up and running a platform are separate steps: an account first, then a
+platform it creates or an invitation it accepts.
 
 ```
-POST /auth/register
-{ firstName, lastName, email, password, phone?, platformName, platformSlug? }
+POST /auth/register            { firstName, lastName, email, password, phone? }
+POST /platforms                { name, slug? }            (signed in)
+POST /{slug}/invitations       { email, role }            (super user)
+POST /invitations/preview      { token }                  (public)
+POST /invitations/accept       { token }                  (signed in as the invitee)
 ```
 
-1. **Rate limit** — `register` bucket (per IP) is consumed; empty → 429.
-2. **Bean validation** — names/email/password required, email format, password
-   8–72 chars (app-fixed rule), slug pattern `^[a-z0-9]+(-[a-z0-9]+)*$`.
-3. **AuthService.register** (single transaction):
-   - email is normalized (trim + lowercase); duplicate email → 409.
-   - password is **BCrypt-encoded** — never stored in plain text.
-   - `PlatformService.createPlatformWithOwner`:
-     - slug provided → must be globally unique, else 409 (never renamed silently);
-     - slug omitted → derived from the name (`Slugs.slugify`) and suffixed
-       (`-2`, `-3`, …) until unique. The slug is **immutable** afterwards.
-     - platform row is saved, the caller becomes its first `SUPER_USER`.
-   - audit event `PLATFORM_REGISTER`.
-4. **Tokens issued** (see §9) — 201 with
-   `{ accessToken, refreshToken, tokenType, expiresInSeconds, user }`.
+1. **Register** — `register` rate-limit bucket; bean validation (password 8–72,
+   app-fixed); email normalized, duplicate → 409; password BCrypt-encoded; audit
+   `PLATFORM_REGISTER`; 201 with tokens and `user.platforms: []`.
+2. **Create a platform** — same rate-limit bucket. A given slug must be free and not
+   a root API path (`auth`, `platforms`, `invitations`, …) else 409; an omitted slug
+   is derived from the name and suffixed (`-2`, …) until free. The creator joins as
+   `SUPER_USER`; audit `PLATFORM_CREATED`. The slug is **immutable** afterwards.
+3. **Invite** — a super user invites an email with a role. A member already → 409;
+   an earlier pending invitation for that email is revoked; at most 50 open per
+   platform. A random token is returned **once**; only its SHA-256 hash is stored.
+   The invitation expires after 7 days; *resend* issues a new token (old link dead),
+   *revoke* ends it.
+4. **Open the link** — `/invite/{token}` previews the invitation (platform, email,
+   role, inviter). Unknown, used, revoked and expired tokens all answer the same
+   404, so a link reveals nothing once dead. The page sends no referrer.
+5. **Accept / decline** — signed in with the invited email only (else 403); the
+   invitation row is locked so one token joins once. Accepting creates the
+   membership; audit `PLATFORM_INVITATION_ACCEPTED` / `_DECLINED`. Someone without
+   an account signs up with the invited email from the link first.
+6. **Clean-up** — every 10 minutes accounts that joined no platform within 60 minutes
+   of sign-up and hold no open invitation are deleted (`PLATFORM_ACCOUNTS_PURGED`).
+   An account that once joined is kept, even after leaving every platform.
+
+Membership is read per request: changing a role, removing a member or leaving
+(`PATCH|DELETE /{slug}/members/...`) applies to the next request. A platform keeps
+at least one `SUPER_USER` (409 otherwise).
 
 ## 3. Platform login
 
@@ -183,7 +203,7 @@ X-Client-Id: cli_...            # when present, its organisation is authoritativ
 3. **Organisation identified** — from the `X-Client-Id` client when present
    (the client's organisation is authoritative; no `organisationId` is needed
    or documented for external use).
-4. **OrganisationAuthService.register**:
+4. **OrgRegistrationService.register**:
    - org must exist **under this platform** → else 404.
    - **sign-in identifier configuration** — email, username and phone each have
      a `required` and a `canLogin` flag on the org (§6a). Required ones must be
@@ -278,10 +298,12 @@ Mirror of the platform flow, on the org endpoints and the org's refresh-token ta
 // header
 { "alg": "HS256" }
 // payload
-{ "sub": "12", "iss".*"nexxauth", "email": "ada@nexx.io",
-  "role": "SUPER_USER", "platformId": 1, "platformSlug": "analytical-engines",
+{ "sub": "12", "iss": "nexxauth", "email": "ada@nexx.io",
   "type": "access", "iat": ..., "exp": ... }     // exp = iat + 15m
 ```
+
+The token carries no role or platform: one account may belong to several platforms,
+and its role on each is read from the database per request.
 
 Issued together with a refresh token (opaque, stored hashed, 7d) — the client keeps
 the refresh token to get new access tokens after expiry.
@@ -295,11 +317,11 @@ keypair):
 // header — unsigned JOSE, carries the key id
 { "kid": "2f1aa22c5e8f4f10", "alg": "RS256" }
 // payload
-{ "sub": "6", "iss".*"nexxauth", "orgId": 3, "orgSlug": "rbac-corp",
+{ "sub": "6", "iss": "nexxauth", "orgId": 3, "orgSlug": "rbac-corp",
   "roles": ["manager"], "type": "org-access", "iat": ..., "exp": ... }   // exp = iat + org access TTL (default 15m)
 ```
 
-- The token carries **roles only** — permiss.*nexxauth concept
+- The token carries **roles only** — permissions are an internal nexxauth concept
   (a user never holds a permission directly, only via roles) and are resolved
   server-side from the DB on every request, never placed in the token.
 - The **15m lifetime comes from the org's `session-settings`** (default 900s, same
@@ -436,8 +458,8 @@ auth-config: the GET persists the row). Defaults match the platform's `app.jwt.*
 
 Where each setting is enforced:
 
-- **TTLs** — `OrganisationAuthService` reads the org's settings at issue time
-  (`issueTokens` / `refresh`): the access token is signed with the org TTL and the
+- **TTLs** — `OrgSessionIssuer` reads the org's settings at issue time
+  (sign-in / refresh): the access token is signed with the org TTL and the
   refresh token is created/rotated with the org TTL. Changing the settings only
   affects tokens issued afterwards; existing tokens keep their original `exp`.
 - **Session limit** — before issuing a new session (register/login, and on refresh
@@ -517,13 +539,13 @@ action is either **gating** (restricts the session) or **advisory**:
 `PATCH .../users/{id}` `temporaryPassword: true`, which also **revokes the user's
 sessions**):
 
-1. First login returns `actions: ["CHANGE_PASSWORD"]`, `refreshToken: null`,
-   `expiresInSeconds: 300` — the 5 minutes are a **fixed constant**, independent
-   of the org's session settings.
+1. First login returns `status: "ACTION_REQUIRED"`, `actions: ["CHANGE_PASSWORD"]`,
+   an `actionToken` and `expiresInSeconds: 300` (no refresh token) — the 5 minutes
+   are a **fixed constant**, independent of the org's session settings.
 2. `OrgJwtAuthenticationFilter` refuses to authenticate the user on anything but
    `POST .../users/me/change-password`, so all other org endpoints answer 401.
 3. `POST .../users/me/change-password { currentPassword, newPassword }` (the user
-   must be authenticated, i.e. hold the short-lived access token):
+   must be authenticated, i.e. hold the short-lived action token):
    - verifies `currentPassword` (401 on mismatch),
    - applies the org's password rules via `authConfigService.setPassword`,
    - clears `temporary_password`,
@@ -565,10 +587,16 @@ error body includes the same id, so a failing request is traceable end to end.
 - Endpoints: `login`, `register`, `refresh` — for platform **and** org (`org-login`,
   `org-register`, `org-refresh` are separate buckets, so one auth system can never
   exhaust the other).
+- `POST /platforms` draws from the `register` bucket; `/invitations/preview|accept|decline`
+  from the verification-check bucket and sending or re-sending an invitation from the
+  verification-request bucket, so tokens cannot be guessed and invitations cannot be spammed.
 - Exhausted → **429** with a `Retry-After` header and the unified error body.
-- Client IP: request remote address; enable `X-Forwarded-For` only behind a trusted
-  proxy (`app.rate-limit.use-forwarded-for=true`).
+- Client IP: the request's remote address, which Tomcat resolves from
+  `X-Forwarded-For` read from the right, skipping only trusted proxy hops
+  (`server.forward-headers-strategy=native`), so a client cannot pick its IP.
 - Defaults: login 5/min, register 3/min, refresh 10/2-per-min.
+- Payments are limited **per organisation** in `PaymentService` (not per IP, since a
+  tenant's backend calls from few addresses): `app.rate-limit.payments`, 60 then 60/min.
 
 ## 19. Audit trail
 
@@ -584,3 +612,109 @@ REFRESH, LOGOUT, PASSWORD_CHANGED, TOKEN_REUSE (theft — names the attacker's a
 plus `ORG_KEY_ROTATED` and `PLATFORM_DISABLED`. In production (ECS structured
 logging) each line is one JSON document ready for any log aggregator. The audit log
 is intentionally side-effect-free — it can never fail or slow down the request path.
+
+## 20. NexxPay (payments core)
+
+Configuration flows down three layers; each can only narrow the one above.
+
+```
+operator env (NEXXPAY_METHODS)     → offers MOMO, AIRTEL_MONEY, CARD
+platform (platform_payment_methods) → enabled? allowByok?
+tenant (organisation_payment_methods) → enabled? mode MANAGED | BYOK (+ sealed credentials)
+```
+
+A tenant method is **ready** when the operator offers it, the platform enabled it,
+the tenant enabled it, and — for BYOK — the platform still allows BYOK and the
+tenant's credentials are set. Withdrawing BYOK at the platform stops the tenant's
+BYOK payments (409); it never silently falls back to NexxPay's account.
+
+**Creating a payment** (`POST /{slug}/organisations/payments`, SERVER client given `PAYMENTS`):
+
+1. `Idempotency-Key` seen before → the first payment (200), or 409 if the body differs.
+2. Per-organisation rate limit, then the method must be ready (409 with the reason).
+3. `PaymentTracker.open` saves it `PENDING` with a first event (`API`) and a first
+   status check 30 s out, in case the process dies before the provider answers.
+4. `PaymentGateway` charges it outside any transaction: the sandbox answers by the
+   payer's last digits; live mode routes to the `PaymentProvider` bean for the
+   method, or fails it `METHOD_UNAVAILABLE` when none is registered yet.
+5. The answer is applied: final → status, failure code, `completedAt`, event
+   (`PROVIDER`), webhook; pending → the next status check is scheduled. If the
+   provider threw (timeout, outage), the outcome is unknown, so the payment stays
+   pending rather than being failed for money that may have moved.
+6. `PAYMENT_CREATED` is audited (category `PAYMENTS`). The response is 201 for a
+   final status, 202 while pending.
+
+**Settling pending payments.** Providers may call back, or may not. Either way
+`PaymentStatusChecker` runs every `app.nexxpay.status-check-interval-ms` (on one
+instance at a time, under `JobLock`), takes
+pending payments whose `next_check_at` is due, and asks `PaymentProvider.check`
+with the credentials the payment was made with. Pending answers back off
+(5 s, 10 s, 20 s, 40 s, then every minute); after `app.nexxpay.pending-timeout`
+the payment is `EXPIRED`. Only `PaymentTracker` writes a status: a final status
+never changes, and the `version` column means two answers for one payment (a
+callback and a check, or two instances) cannot both apply. A success that
+arrives after the payment ended keeps its final status but sets `needs_review`,
+writes a `SUCCEEDED` event saying to refund or reconcile, and queues
+`PAYMENT_NEEDS_REVIEW`. Each status change and its webhook are written in one
+transaction (`webhook_deliveries`), and `WebhookDispatcher` sends them.
+
+**Provider-neutral answers.** Providers return a `ProviderResult` with NexxPay's
+`PaymentFailureCode`; their raw messages stay in logs. The provider reference is
+stored for support but never returned to the tenant.
+
+**BYOK credentials** are a small map of field names to values, AES-GCM sealed with
+`SIGNING_KEY_ENCRYPTION_KEY` and bound to `nexxpay:{organisationId}:{method}`, so a
+sealed value copied to another tenant or method does not open. Responses only say
+whether they are set. Provider integrations decide later which fields they need,
+receive them as `ProviderCredentials`, and report back as `ProviderResult`.
+
+**Notification deliveries.** `OrgVerificationCodes.deliver` records every send in
+`notification_deliveries` in its own transaction (a failed send rolls the caller
+back, and a sent one must stay on record): `SENT`/`DELIVERED` from Nexxnotify's
+send results, or `FAILED` with `SERVICE_UNAVAILABLE`, `REJECTED` or
+`NOT_DELIVERED`. Nexxnotify's send id is stored so later delivery reports can be
+matched; it is never returned. No row is written when no account holds the
+address, so the list cannot be used to probe for accounts any more than the
+public endpoint can.
+
+**Scheduled jobs** (`MaintenanceSchedule`, `PaymentStatusChecker`,
+`WebhookDispatcher`) each take their row in `scheduler_locks` first: one
+instance runs a job at a time, and a lock left by a crashed instance expires
+after the job's maximum hold time. The nightly job also removes finished webhook
+deliveries after 30 days and notification records after 90.
+
+### Webhook deliveries for tenants
+
+A tenant reads its own webhook deliveries (`GET /{slug}/organisations/{id}/webhooks/deliveries`,
+`.../deliveries/{deliveryId}` with the exact body), redelivers a finished one
+(`POST .../redeliver`: back to `PENDING`, attempts reset, same event id) and
+queues a `WEBHOOK_TEST` to its own receiver (`POST .../webhooks/test`, 409 when it
+has no webhook URL). Another tenant's delivery id answers 404. The dispatcher
+takes up to 200 due deliveries a round, groups them by organisation and sends up
+to 8 organisations at once, each in order; after a failure the rest of that
+organisation's deliveries wait for the next round.
+
+### Closing a payment review
+
+A payment flagged `needsReview` (collected after it had ended) stays flagged
+until the tenant settles it: `POST .../payments/{id}/review` with a `note` clears
+the flag, adds the note to the payment's history and queues `PAYMENT_REVIEWED`.
+The status stays what it was. A payment that is not flagged answers 409.
+
+### Notification delivery reports
+
+After a send is recorded `SENT`, nexxauth waits for nexxnotify's report:
+
+1. nexxnotify pushes `POST /integrations/nexxnotify/delivery-status`, signed
+   (`X-Nexxnotify-Timestamp`, `X-Nexxnotify-Signature: v1=HMAC-SHA256(secret,
+   timestamp.body)`, 5-minute tolerance). The report applies only if its
+   `tenant_id` and `channel` match the recorded send; otherwise, and for unknown
+   sends, it is acknowledged (204) and dropped.
+2. As a fallback, the status checker asks `GET /sends/{id}` after 1, 2, 5, 15 and
+   30 minutes, then hourly and every 3 hours, until the report is final or 24 hours
+   have passed. A 404 stops the tracking; an outage just tries later.
+3. `DELIVERED` or `FAILED` is final: later reports are ignored. The change and the
+   tenant's `NOTIFICATION_DELIVERED` / `NOTIFICATION_FAILED` webhook are written
+   in one transaction.
+
+The contract nexxnotify implements is in `docs/NEXXNOTIFY_DELIVERY_STATUS.md`.

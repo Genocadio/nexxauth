@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import { ClientServicesField } from "@/components/organisations/client-services-field";
 import { FormField } from "@/components/shared/form-field";
 import { ToneBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -22,10 +23,11 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useCreateOrgClient, useUpdateOrgClient } from "@/hooks/mutations";
+import { useClientTypes } from "@/hooks/queries";
 import { useForm } from "@/hooks/use-form";
 import { orgClientFormSchema } from "@/lib/validation";
 import type { OrganisationClientResponse } from "@/types/api";
-import { CLIENT_TYPE_AUTH_MODE, CLIENT_TYPE_META, CLIENT_TYPE_TONE, type ClientType } from "@/types/enums";
+import { CLIENT_TYPE_AUTH_MODE, CLIENT_TYPE_META, CLIENT_TYPE_TONE, type ClientService, type ClientType } from "@/types/enums";
 
 interface OrgClientDialogProps {
   platformSlug: string;
@@ -57,13 +59,17 @@ export function OrgClientDialog({
   const create = useCreateOrgClient(platformSlug, organisationId);
   const update = useUpdateOrgClient(platformSlug, organisationId);
   const pending = create.isPending || update.isPending;
+  const types = useClientTypes();
+  const typeInfo = (type: ClientType) => types.data?.find((t) => t.type === type);
 
   const form = useForm(orgClientFormSchema, {
     name: client?.name ?? "",
     type: client?.type ?? "WEB",
     requireAuthentication: client?.requireAuthentication ?? false,
     enabled: client?.enabled ?? true,
+    services: client?.services ?? [],
   });
+  const allowedServices: ClientService[] = typeInfo(form.values.type)?.allowedServices ?? [];
 
   const authMode = CLIENT_TYPE_AUTH_MODE[form.values.type];
   const authLocked = authMode !== "optional";
@@ -71,6 +77,7 @@ export function OrgClientDialog({
   const selectType = (type: ClientType) => {
     form.setValue("type", type);
     form.setValue("requireAuthentication", CLIENT_TYPE_AUTH_MODE[type] === "auth");
+    form.setValue("services", typeInfo(type)?.defaultServices ?? []);
   };
 
   const submit = async () => {
@@ -83,6 +90,7 @@ export function OrgClientDialog({
         body: {
           name: data.name,
           enabled: client.enabled,
+          ...(allowedServices.length > 0 ? { services: data.services } : {}),
           ...(authOptional ? { requireAuthentication: data.requireAuthentication } : {}),
         },
       });
@@ -92,6 +100,7 @@ export function OrgClientDialog({
         name: data.name,
         type: data.type,
         enabled: true,
+        ...(allowedServices.length > 0 ? { services: data.services } : {}),
         ...(authOptional ? { requireAuthentication: data.requireAuthentication } : {}),
       });
       onCreated?.(created);
@@ -106,7 +115,7 @@ export function OrgClientDialog({
           <DialogTitle>{isEdit ? "Edit client" : "New client"}</DialogTitle>
           <DialogDescription>
             {isEdit
-              ? "Update the name or authentication for this client."
+              ? "Update the name, authentication or services of this client."
               : "A client is an external app that talks to this organisation's API. Configure access restrictions after creation."}
           </DialogDescription>
         </DialogHeader>
@@ -160,6 +169,13 @@ export function OrgClientDialog({
               />
             </div>
           </FormField>
+
+          <ClientServicesField
+            allowed={allowedServices}
+            value={form.values.services}
+            onChange={(services) => form.setValue("services", services)}
+            error={form.errors.services}
+          />
 
           {form.submitError ? (
             <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">

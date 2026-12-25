@@ -1,5 +1,9 @@
 package com.nexxserve.nexxauth.mapper;
 
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
 import com.nexxserve.nexxauth.dto.request.CreateOrganisationRoleRequest;
 import com.nexxserve.nexxauth.dto.response.OrganisationRoleResponse;
 import com.nexxserve.nexxauth.entity.OrganisationRole;
@@ -20,14 +24,14 @@ public interface OrganisationRoleMapper {
     @Mapping(target = "requireMfa", expression = "java(Boolean.TRUE.equals(request.requireMfa()))")
     OrganisationRole toEntity(CreateOrganisationRoleRequest request);
 
-    default java.util.Set<String> splitMethods(String methods) {
-        if (methods == null || methods.isBlank()) return java.util.Set.of();
-        return java.util.Arrays.stream(methods.split(","))
+    default Set<String> splitMethods(String methods) {
+        if (methods == null || methods.isBlank()) return Set.of();
+        return Arrays.stream(methods.split(","))
                 .map(String::trim).filter(s -> !s.isEmpty())
-                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
-    default String joinMethods(java.util.Set<String> methods) {
+    default String joinMethods(Set<String> methods) {
         if (methods == null || methods.isEmpty()) return null;
         return String.join(",", methods);
     }

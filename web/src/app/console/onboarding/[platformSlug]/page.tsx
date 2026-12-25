@@ -465,7 +465,7 @@ function StepFields({
             {systemFields.map((f) => (
               <li key={f.label} className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-2">
-                  <Check className="size-4 text-emerald-600 dark:text-emerald-400" />
+                  <Check className="size-4 text-success" />
                   {f.label}
                 </span>
                 <span className="text-xs text-muted-foreground">{f.required ? "Required" : "Optional"}</span>
@@ -874,7 +874,7 @@ function StepClient({
         name: name.trim(),
         type,
       });
-      setCreatedToken(created.token);
+      setCreatedToken(created.token ?? undefined);
       setCreatedKey(created.clientKey);
       await advance(7);
     } catch (err) {

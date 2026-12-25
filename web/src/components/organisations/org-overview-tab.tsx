@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Bell,
   Building2,
@@ -31,9 +31,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StatCard } from "@/components/shared/stat-card";
-import { sessionsApi } from "@/api/sessions";
 import { useUpdateOrganisation } from "@/hooks/mutations";
-import { useNexxnotifyStatus, useOrganisation, useOrgUsers, useOrgKeys, useOrgClients } from "@/hooks/queries";
+import {
+  useNexxnotifyStatus,
+  useOrganisation,
+  useOrgClients,
+  useOrgKeys,
+  useOrgSessionSummary,
+  useOrgUserSummary,
+} from "@/hooks/queries";
 import { useForm } from "@/hooks/use-form";
 import { formatDate } from "@/lib/constants";
 import { updateOrganisationSchema } from "@/lib/validation";
@@ -45,7 +51,9 @@ interface OrgOverviewTabProps {
 
 export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabProps) {
   const org = useOrganisation(organisationId);
-  const users = useOrgUsers(organisationId);
+  const userSummary = useOrgUserSummary(organisationId);
+  // Live accounts: deleted ones are waiting to be purged.
+  const userCount = userSummary.data ? userSummary.data.active + userSummary.data.deactivated : 0;
   const keys = useOrgKeys(organisationId);
   const clients = useOrgClients(organisationId);
   const nexxnotify = useNexxnotifyStatus();
@@ -60,33 +68,12 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
     description: org.data?.description ?? "",
   });
 
-  const [sessionStats, setSessionStats] = useState<{ active: number; total: number }>({ active: 0, total: 0 });
-  const [sessionsLoaded, setSessionsLoaded] = useState(false);
-  const loadingSessions = !sessionsLoaded;
-
-  useEffect(() => {
-    let cancelled = false;
-    sessionsApi
-      .list(platformSlug, organisationId)
-      .then((data) => {
-        if (!cancelled) {
-          setSessionStats({
-            active: data.filter((s) => s.active).length,
-            total: data.length,
-          });
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setSessionsLoaded(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [platformSlug, organisationId]);
+  const sessionSummary = useOrgSessionSummary(organisationId);
+  const loadingSessions = sessionSummary.isLoading;
+  const sessionStats = sessionSummary.data ?? { active: 0, total: 0 };
 
   if (org.isLoading) return <TableSkeleton rows={4} columns={2} />;
-  if (org.isError || !org.data) return <ErrorState error={org.error ?? new Error("Tenant not found")} onRetry={() => org.refetch()} />;
+  if (org.isError || !org.data) return <ErrorState error={org.error ?? new Error("Organisation not found")} onRetry={() => org.refetch()} />;
 
   const data = org.data;
   const orgBase = `/console/organisations/${data.slug}`;
@@ -100,7 +87,7 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
       status: "Active" as const,
       href: `${orgBase}?tab=users`,
       meta: [
-        { label: "Users", value: String(users.data?.length ?? 0) },
+        { label: "Users", value: String(userCount) },
         { label: "Active sessions", value: loadingSessions ? "…" : String(sessionStats.active) },
         { label: "Clients", value: String(clients.data?.length ?? 0) },
       ],
@@ -133,28 +120,24 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
           label="Services"
           value={notifyAvailable ? 2 : 1}
           sub={notifyAvailable ? "2 active · 1 coming soon" : "1 active · 1 unavailable · 1 coming soon"}
-          gradient="bg-gradient-to-br from-primary/10 to-primary/5 text-primary"
         />
         <StatCard
           icon={Users}
           label="Nexxauth users"
-          value={users.data?.length ?? 0}
-          sub="in this tenant"
-          gradient="bg-gradient-to-br from-blue-500/10 to-indigo-500/10 text-blue-600 dark:text-blue-400"
+          value={userCount}
+          sub="in this organisation"
         />
         <StatCard
           icon={Wifi}
           label="Active sessions"
           value={loadingSessions ? "…" : sessionStats.active}
           sub={`${sessionStats.total} total`}
-          gradient="bg-gradient-to-br from-emerald-500/10 to-teal-500/10 text-emerald-600 dark:text-emerald-400"
         />
         <StatCard
           icon={KeyRound}
           label="Signing keys"
           value={keys.data?.length ?? 0}
           sub={(keys.data?.length ?? 0) > 0 ? "configured" : "none yet"}
-          gradient="bg-gradient-to-br from-violet-500/10 to-purple-500/10 text-violet-600 dark:text-violet-400"
         />
       </div>
 
@@ -163,7 +146,7 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Services</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Manage the Nexxserve products enabled for this tenant.
+              Manage the Nexxserve products enabled for this organisation.
             </p>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -217,10 +200,10 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
           <CardHeader>
             <CardTitle className="flex items-center justify-between text-base">
               <span className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 text-primary">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted text-primary">
                   <Building2 className="h-3.5 w-3.5" />
                 </div>
-                Tenant details
+                Organisation details
               </span>
               <Button variant="outline" size="sm" className="gap-2" onClick={() => setEditOpen(true)}>
                 <Pencil className="h-3.5 w-3.5" /> Edit
@@ -235,7 +218,7 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
             <DetailRow label="Created" value={formatDate(data.createdAt)} />
             <div className="pt-3">
               <Button asChild variant="ghost" size="sm" className="px-0 text-muted-foreground">
-                <Link href={`${orgBase}?tab=settings`}>Open tenant settings <ArrowRight className="ml-1 h-3.5 w-3.5" /></Link>
+                <Link href={`${orgBase}?tab=settings`}>Open organisation settings <ArrowRight className="ml-1 h-3.5 w-3.5" /></Link>
               </Button>
             </div>
           </CardContent>
@@ -245,8 +228,8 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
       <Dialog open={editOpen} onOpenChange={(next) => !update.isPending && setEditOpen(next)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Edit tenant</DialogTitle>
-            <DialogDescription>Update tenant name or description. The slug cannot be changed.</DialogDescription>
+            <DialogTitle>Edit organisation</DialogTitle>
+            <DialogDescription>Update organisation name or description. The slug cannot be changed.</DialogDescription>
           </DialogHeader>
           <form
             id="org-edit-form"

@@ -20,7 +20,7 @@ client and signing keys.
 
 | Trigger | Where | Behaviour |
 |---|---|---|
-| Fresh platform register | `hooks/use-auth.ts` `usePlatformRegister` | redirects to `/console/onboarding/{platformSlug}` (no org yet → step 1 creates one) |
+| New platform created | `hooks/use-auth.ts` `useCreatePlatform` (from `/start`, after sign-up) | redirects to `/console/onboarding/{platformSlug}` (no org yet → step 1 creates one) |
 | Creating an organisation | `components/organisations/organisation-dialog.tsx` | `router.push('/console/onboarding/{platformSlug}?org={slug}')` — resumes at step 2 |
 | Active org is incomplete | `components/layout/onboarding-gate.tsx` | forced redirect to `.../onboarding/{platformSlug}?org={slug}` before the page renders |
 | Any org incomplete | `app/console/organisations/page.tsx` | "Finish setting up your organisation" banner → wizard (no `?org=` → first incomplete org wins) |
@@ -67,9 +67,6 @@ Step 8 = complete → redirect to `/console/organisations/{org.slug}`.
 - **Progress persistence** (`advance(next)`): the step advances locally first,
   then the org's `onboardingStep` is PATCHed best-effort and organisation
   queries invalidated — a failed save must never block the wizard.
-- **Org switcher** (`components/layout/org-switcher.tsx`): on the wizard route
-  the "current" org comes from the `?org=` search param; everywhere else from
-  the URL segments.
 - **SSR guard** (Step 7): the page is server-rendered, so the API-base fallback
   checks `typeof window !== "undefined"` before using `window.location.origin`.
 
@@ -79,3 +76,27 @@ Step 8 = complete → redirect to `/console/organisations/{org.slug}`.
 step 2 (`?org=` in the URL), onboarding is dedicated to the working org (platform
 views and fully-onboarded orgs are never gated), plus the existing
 organisation CRUD flows.
+
+# Console layout
+
+- **Shell** (`components/layout/console-shell.tsx`): top bar (logo toggles the
+  sidebar, platform switcher, ⌘K search, theme, account), a collapsible sidebar
+  of platform sections (`nav-items.tsx`, ⌘B) and a bottom bar on mobile.
+- **Organisation page**: `?tab=` names one section (`users`, `sessions`,
+  `payments`…); `lib/org-sections.ts` groups sections by service — Overview,
+  NexxAuth, NexxNotify, NexxPay, Clients & settings — shown as service tabs
+  with sub-tabs. Keep `?tab=` values flat so existing links keep working.
+- **Theme**: monochrome tokens in `app/globals.css` (black/white primary, with
+  `success`, `warning` and `destructive` for state only); Inter and Spline Sans
+  Mono. Use the tokens, not Tailwind palette colours.
+
+# API types
+
+- `openapi.json` is a committed copy of the backend's spec. The backend's
+  `OpenApiSnapshotTest` fails when it is out of date; refresh it with
+  `UPDATE_OPENAPI=true ./gradlew test --tests OpenApiSnapshotTest` (repo root).
+- `bun run generate:api` turns it into `src/types/generated/openapi.ts`;
+  `bun run typecheck` regenerates first. Derive types from `Schemas[...]`
+  (`src/types/schema.ts`), never hand-write a backend shape.
+- Response fields are always present; mark a record component `@Nullable`
+  (jspecify) when it can be null, and the spec and types follow.

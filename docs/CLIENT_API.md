@@ -116,8 +116,13 @@ Client types and their access rules:
 | Type | Token required? | What it can reach |
 |---|---|---|
 | `WEB` | never | anonymous: only the org auth endpoints (`login`, `register`, `refresh`, `logout`). With a valid user JWT on the same request, the user proceeds under their own roles |
-| `SERVER` | always | the **full** organisation API, scoped to the client's organisation |
-| `ANDROID` / `IOS` | configurable | auth on → full org API; auth off → same as `WEB` |
+| `SERVER` | always | the organisation's users (read, create, update, delete) and the user-field list, scoped to the client's organisation |
+| `ANDROID` / `IOS` | configurable | auth on → same as `SERVER`; auth off → same as `WEB` |
+
+A static token can never change the organisation's set-up: user-field
+definitions, clients, signing keys, roles and auth settings need a platform
+super user (`403` for a client token). A leaked token can therefore not hand
+itself more access.
 
 A present `X-Client-Id` always wins over a bearer JWT for auth-required clients
 (the request is the client's). Requests with an unknown or disabled client key
@@ -166,6 +171,13 @@ Content-Type: application/json
 }
 ```
 
+`phone` must include the country code (`+250788123456`; spaces and dashes
+are fine). Numbers without one are rejected with `400`, and numbers are stored
+in E.164 form, so every spelling of a number is the same identifier.
+Usernames are stored lowercase and may contain only letters, digits, `-` and
+`_` (no spaces, `@`, `+` or dots), so a username can never be mistaken for
+an email address or phone number.
+
 `username`, `email` and `phone` are optional identifiers, unique per
 organisation. Which ones are **required** on users and which can be used for
 **login** is the organisation's sign-in identifier configuration (see the
@@ -198,8 +210,21 @@ Content-Type: application/json
 - `identifier` is the username, email or phone — whichever the organisation has
   enabled for login (plus any login-enabled user-field value).
 - `identifierType` (`USERNAME` | `EMAIL` | `PHONE`) says what kind of
-  identifier is being sent; when omitted the backend tries each enabled
-  identifier in order.
+  identifier is being sent; when omitted the backend goes by its shape
+  (`@` → email, leading `+` → phone, otherwise username) and then tries
+  the other enabled identifiers.
+- Signing in with a one-time code (`authType: "OTP"`) needs OTP sign-in on
+  for the organisation **and** email (or phone) enabled as a sign-in
+  identifier; otherwise no code is sent and sign-in is refused.
+- After a password check that needs a second step (2FA, or "verify your
+  email/phone at next login"), the response has `status: "ACTION_REQUIRED"`, a
+  short-lived `actionToken` and `OTP_NEEDED`. Send the code to `/auth/login` with that token as
+  `Authorization: Bearer ...`. That token only completes this step: it does
+  not give access to any other endpoint.
+- The token returned by `/auth/verifications/request` is only a hint naming
+  the address the code was sent to. It never authenticates the user, and
+  `/auth/verifications/verify` with it verifies the address without signing
+  anyone in (`204`).
 - `authType` selects the authentication method and **defaults to `PASSWORD`**
   when omitted; today only `PASSWORD` exists, so `password` is always sent.
   Future methods (passkey, OTP, ...) will extend this field.
@@ -208,8 +233,14 @@ Content-Type: application/json
 
 `200 OK` (register: `201 Created`) with an `OrgAuthResponse`:
 
+`status` tells you which of two shapes you got; fields that do not apply are
+left out (never sent as `null`).
+
+**`"AUTHENTICATED"`**: the user is signed in.
+
 ```json
 {
+  "status": "AUTHENTICATED",
   "accessToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6IjNmMmE5YzFiN2UwZDRhNmYifQ.eyJzdWIiOiI0MiIsIm9yZ0lkIjo3LCJvcmdTbHVnIjoiYWNtZSIsInJvbGVzIjpbImFkbWluIiwic3VwcG9ydCJdLCJ0eXBlIjoib3JnLWFjY2VzcyIsImlzcyI6Im5leHhhdXRoIiwiaWF0IjoxNzMwMDAwMDAwLCJleHAiOjE3MzAwMDA5MDB9.c2lnbmF0dXJl",
   "refreshToken": "L3V9mqPZQ8uE4fD2hB7xG1kJwN5cR0aT6yM4pS8vX2wA",
   "tokenType": "Bearer",
@@ -232,19 +263,34 @@ Content-Type: application/json
 }
 ```
 
+**`"ACTION_REQUIRED"`**: not signed in yet. A step is open (a code to enter,
+an address to verify, a temporary password to change); `actions` names it.
+
+```json
+{
+  "status": "ACTION_REQUIRED",
+  "actionToken": "eyJhbGciOiJSUzI1NiIs...",
+  "expiresInSeconds": 300,
+  "user": { "...": "..." },
+  "actions": ["OTP_NEEDED"]
+}
+```
+
 | Field | Meaning |
 |---|---|
-| `accessToken` | the **RS256 JWT** to send as `Authorization: Bearer …` (validated in [§6](#6-verifying-organisation-tokens-public-key)) |
-| `refreshToken` | **opaque** (not a JWT); single-use. `null` while a gating action is pending |
-| `expiresInSeconds` | access token lifetime in seconds |
+| `status` | `AUTHENTICATED` or `ACTION_REQUIRED` |
+| `accessToken` | the **RS256 JWT** to send as `Authorization: Bearer …` (validated in [§6](#6-verifying-organisation-tokens-public-key)); only when `AUTHENTICATED` |
+| `refreshToken` | **opaque** (not a JWT); single-use; only when `AUTHENTICATED` |
+| `actionToken` | only when `ACTION_REQUIRED`: send it as `Authorization: Bearer …` to the endpoint that finishes the step; it opens nothing else |
+| `expiresInSeconds` | lifetime of the access token, or of the action token |
 | `user.authTypes` | the user's enabled auth methods, e.g. `["PASSWORD"]` — empty when the user has no auth configured |
 | `user.deletedAt` | ISO timestamp while the account is soft-deleted; `null` once restored |
-| `user.roles` | the role **names** the user holds — never ids, never permissions (permissions are resolved server-side on every request) |
+| `user.roles` | the role **names** the user holds — never ids, never permissions (permissions are resolved server-side on every request); `user` is left out while a sign-in code was sent before the account is identified |
 | `actions` | pending org-user actions: `CHANGE_PASSWORD` (gating) and `UPDATE_PROFILE` (advisory) |
 
 > **Gating actions.** When `CHANGE_PASSWORD` is pending (the account has a
-> temporary password), `refreshToken` is `null`, the access token is capped at
-> 5 minutes, and the only reachable org endpoint is
+> temporary password), the response is `ACTION_REQUIRED` with a 5-minute
+> `actionToken`, and the only endpoint it reaches is
 > `POST /users/me/change-password` until the user changes the password.
 
 ### 4.4 Logout
@@ -369,7 +415,8 @@ endpoints below.
 | `DELETE /clients/{clientKey}` | delete a client | `SUPER_USER` |
 | `POST /clients/{clientKey}/rotate-token` | issue a new `nx_` token (shown once) | `SUPER_USER` |
 | `GET /keys` | **public** — verification keys (`kid` + DER SPKI public key) | no auth |
-| `POST /keys/rotate` | retire the active key, provision a new one | `SUPER_USER` |
+| `POST /keys/rotate` | retire the active key, provision a new one (tokens it signed keep verifying until they expire) | `SUPER_USER` |
+| `POST /keys/{kid}/revoke` | **compromise response**: tokens signed with the key stop verifying at once (within a minute on every instance) and it leaves `GET /keys`; revoking the active key provisions a new one. Signed-in users get new access tokens on their next refresh | `SUPER_USER` |
 
 ### 5.2 Default-deny without a client
 
@@ -466,9 +513,15 @@ Payload claims:
 | `roles` | string[] | **role names** the user holds, e.g. `["admin","support"]` |
 | `dataHash` | string | opaque UUID that changes on every non-password user mutation — external APIs compare this to detect stale data without hitting the database |
 | `type` | string | always `org-access` |
-| `iss.*nexxauth` |
+| `aud` | string[] | `["org:<orgId>"]`: the organisation the token was issued for |
+| `iss` | string | always `nexxauth` |
 | `iat` | number | issued-at (Unix seconds) |
 | `exp` | number | expires-at (Unix seconds) |
+
+> **Check the audience.** Every organisation's tokens share the issuer, so a
+> service that trusts keys of more than one organisation must also require
+> `aud` to be `org:<its organisation id>` (as in the examples below). Without
+> that check, a token of one organisation would be accepted by another's app.
 
 > **Permissions are not in the token.** Roles are; permissions are resolved
 > server-side from the database on every request and never shipped in the JWT.
@@ -509,7 +562,7 @@ openssl dgst -sha256 -verify /tmp/pub.pem -signature /tmp/token-sig /tmp/token-d
 decode_b64url "$P" | jq .
 ```
 
-Always additionally check `exp` (and `iss.*nexxauth"`, `type == "org-access"`).
+Always additionally check `exp`, `iss == "nexxauth"`, `aud` contains `org:<your organisation id>` and `type == "org-access"`.
 
 ### 6.4 Verify (Node.js)
 
@@ -535,7 +588,8 @@ async function verifyOrgToken(token) {
 
   return jwt.verify(token, spkiDerToPem(key.publicKey), {
     algorithms: ["RS256"],
-    iss.*nexxauth",
+    issuer: "nexxauth",
+    audience: `org:${YOUR_ORGANISATION_ID}`,
   });
 }
 
@@ -563,7 +617,8 @@ def verify_org_token(token: str) -> dict:
         keys = json.load(r)
     key = next(k for k in keys if k["kid"] == header["kid"])
     return jwt.decode(token, spki_der_to_pem(key["publicKey"]),
-                      algorithms=["RS256"], iss.*nexxauth")
+                      algorithms=["RS256"], issuer="nexxauth",
+                      audience=f"org:{YOUR_ORGANISATION_ID}")
 ```
 
 ### 6.6 Extracting roles
@@ -578,7 +633,8 @@ The decoded payload already carries the role names:
   "roles": ["admin", "support"],
   "dataHash": "a1b2c3d4-...",
   "type": "org-access",
-  "iss.*nexxauth",
+  "aud": ["org:7"],
+  "iss": "nexxauth",
   "iat": 1730000000,
   "exp": 1730000900
 }
@@ -611,6 +667,7 @@ organisation's session settings (defaults: access 900 s, refresh 604800 s).
 
 ```json
 {
+  "status": "AUTHENTICATED",
   "accessToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6Ii4uLiJ9.eyJzdWIiOiI0MiIsInJvbGVzIjpbImFkbWluIl0sInR5cGUiOiJvcmctYWNjZXNzIiwiaXNzIjoibmV4eGF1dGgiLCJpYXQiOjE3MzAwMDA5MDAsImV4cCI6MTczMDAwMTgwMH0..",
   "refreshToken": "X2kLpQ9cV4mB7nZ1sD8wR3tY6uA0eF5gH2jK9lM4pS8xW",
   "tokenType": "Bearer",
@@ -629,8 +686,8 @@ token of that user (all their sessions) and rejects the request. So:
 - Never reuse a refresh token.
 - If you get an error after a refresh, stop the refresh loop and force a new
   login — the session family was revoked.
-- On login after a gating action, remember `refreshToken` can be `null` (see
-  [§4.3](#43-response-shape-register-login-refresh)).
+- Check `status` on every login: an `ACTION_REQUIRED` response has no
+  `refreshToken` (see [§4.3](#43-response-shape-register-login-refresh)).
 
 ### 7.3 Logout
 
@@ -704,3 +761,17 @@ Per-client-IP token-bucket limits on the public auth endpoints:
 | login | 5 | 1 / min |
 | register | 3 | 1 / min |
 | refresh | 10 | 2 / min |
+| send a code or link (`/auth/verifications/request`) | 5 | 2 / min |
+| check a code (`/auth/verifications/verify`, `/auth/password-reset/confirm`, `/auth/challenges/verify`, `/auth/delete-account`) — one shared budget | 10 | 5 / min |
+
+Independently of the IP limits, an account is locked for **password**
+sign-in for 15 minutes after 10 wrong passwords within 15 minutes. The count
+is per account (whichever of its username, email or phone was used) and per
+identifier however it is spelled, and it is shared by every Nexxauth
+instance. Sign-in with a one-time code and password reset stay open during a
+lock, so a stranger guessing passwords cannot lock the owner out; a password
+reset also lifts the lock. Console (platform) accounts lock the same way.
+
+Code requests never reveal whether an address has an account: an unknown
+address gets the same `200` (nothing is sent to it), and checking a code for
+one answers `Invalid or expired code`, like a wrong code.

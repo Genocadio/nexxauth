@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth;
 
+import com.nexxserve.nexxauth.service.verification.VerificationProperties;
+import com.nexxserve.nexxauth.util.Hashes;
 import com.nexxserve.nexxauth.entity.OrganisationVerificationToken;
 import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
@@ -7,8 +9,8 @@ import com.nexxserve.nexxauth.entity.VerificationPurpose;
 import com.nexxserve.nexxauth.repository.LogEntryRepository;
 import com.nexxserve.nexxauth.repository.OrganisationUserRepository;
 import com.nexxserve.nexxauth.repository.OrganisationVerificationTokenRepository;
-import com.nexxserve.nexxauth.service.NexxbotifyClient;
-import com.nexxserve.nexxauth.service.OrganisationUserService;
+import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
+import com.nexxserve.nexxauth.service.orguser.OrganisationUserDeletionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -63,15 +65,18 @@ class AccountDeletionIntegrationTest {
     private LogEntryRepository logEntryRepository;
 
     @Autowired
-    private OrganisationUserService userService;
+    private OrganisationUserDeletionService userService;
+
+    @Autowired
+    private VerificationProperties verificationProperties;
 
     @MockitoBean
-    private NexxbotifyClient nexxbotifyClient;
+    private NexxnotifyClient nexxnotifyClient;
 
     @BeforeEach
     void resetNotifierMock() {
-        clearInvocations(nexxbotifyClient);
-        when(nexxbotifyClient.isConfigured()).thenReturn(true);
+        clearInvocations(nexxnotifyClient);
+        when(nexxnotifyClient.isConfigured()).thenReturn(true);
     }
 
     @Test
@@ -201,7 +206,8 @@ class AccountDeletionIntegrationTest {
                         .param("status", "deleted")
                         .param("search", "restore"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value((int) userId));
+                .andExpect(jsonPath("$.content[0].id").value((int) userId))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
 
         mockMvc.perform(post(org + "/users/" + userId + "/restore")
                         .header("Authorization", bearer(boss)))
@@ -371,16 +377,67 @@ class AccountDeletionIntegrationTest {
         assertTrue(userRepository.findByOrganisationIdAndEmail(orgId, email).isEmpty());
     }
 
-    private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult res = mockMvc.perform(post("/auth/register")
+    @Test
+    void testDirectDeleteWithWrongCodesUsesUpTheCode() throws Exception {
+        String platform = "/" + PLATFORM_SLUG + "-guess";
+        String boss = registerPlatform("del-boss-guess@nexx.io", PLATFORM_SLUG + "-guess");
+        long orgId = createOrganisation(boss, platform);
+        String org = platform + "/organisations/" + orgId;
+        String clientKey = createClient(boss, org, "Delete Guess Client");
+        String orgAuth = platform + "/auth";
+        // Codes are sent to sign-in addresses, so email must be one.
+        mockMvc.perform(patch(org)
+                        .header("Authorization", bearer(boss))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+                        .content(json(Map.of("emailCanLogin", true))))
+                .andExpect(status().isOk());
+
+        String email = "del-guess@nexx.io";
+        mockMvc.perform(post(orgAuth + "/register")
+                        .header("X-Client-Id", clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("username", "delguess", "firstName", "Guess",
+                                "email", email, "password", "GuessPassword123!"))))
+                .andExpect(status().isCreated());
+
+        // A sign-in code for the address, as if one had been requested.
+        var user = userRepository.findByOrganisationIdAndEmail(orgId, email).orElseThrow();
+        var code = new OrganisationVerificationToken();
+        code.setOrganisation(user.getOrganisation());
+        code.setOrganisationUser(user);
+        code.setPurpose(VerificationPurpose.LOGIN_OTP);
+        code.setChannel(VerificationChannel.EMAIL);
+        code.setDelivery(VerificationDelivery.OTP);
+        code.setIdentifier(email);
+        code.setTokenHash(Hashes.sha256Base64("246810"));
+        code.setExpiresAt(Instant.now().plus(10, ChronoUnit.MINUTES));
+        code.setSentAt(Instant.now());
+        verificationTokenRepository.save(code);
+
+        for (int i = 0; i < verificationProperties.getMaxAttempts(); i++) {
+            mockMvc.perform(post(orgAuth + "/delete-account")
+                            .header("X-Client-Id", clientKey)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(Map.of("identifier", email, "verificationCode", "000000"))))
+                    .andExpect(status().isUnauthorized());
+        }
+        // The right code no longer works: wrong guesses used it up.
+        mockMvc.perform(post(orgAuth + "/delete-account")
+                        .header("X-Client-Id", clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("identifier", email, "verificationCode", "246810"))))
+                .andExpect(status().isUnauthorized());
+        assertFalse(userRepository.findByOrganisationIdAndEmail(orgId, email).orElseThrow().isDeleted());
+    }
+
+    private String registerPlatform(String email, String slug) throws Exception {
+        MvcResult res = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "Boss", "lastName", "User",
                                 "email", email, "password", "master-password",
-                                "platformName", "Platform " + slug, "platformSlug", slug))))
+                                "platformName", "Platform " + slug, "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(res.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String bossToken, String platform) throws Exception {
@@ -400,7 +457,7 @@ class AccountDeletionIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(res.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String login(String orgAuth, String clientKey, String identifier, String password) throws Exception {
@@ -410,13 +467,13 @@ class AccountDeletionIntegrationTest {
                         .content(json(Map.of("identifier", identifier, "password", password))))
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     @SuppressWarnings("unchecked")
     private String capturedCode() {
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(),
+        verify(nexxnotifyClient).sendForOrganisation(any(),
                 org.mockito.ArgumentMatchers.eq(VerificationDelivery.OTP),
                 any(VerificationChannel.class), anyString(), variables.capture());
         return (String) variables.getValue().get("code");

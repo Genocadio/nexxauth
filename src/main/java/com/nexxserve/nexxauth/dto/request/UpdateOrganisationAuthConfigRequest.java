@@ -36,15 +36,15 @@ public record UpdateOrganisationAuthConfigRequest(
         Integer passwordHistoryCount,
 
         /** When true, users' email addresses must be verified via an OTP or
-         * magic link sent through nexxbotify. */
+         * magic link sent through nexxnotify. */
         Boolean emailVerificationEnabled,
 
         /** When true, users' phone numbers must be verified via an OTP or
-         * magic link sent through nexxbotify. */
+         * magic link sent through nexxnotify. */
         Boolean phoneVerificationEnabled,
 
         /** When true, users may reset a forgotten password through a code or
-         * link sent through nexxbotify. */
+         * link sent through nexxnotify. */
         Boolean passwordResetEnabled,
 
         /** When true, users may sign in with a one-time code sent to their

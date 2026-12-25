@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/table";
 import { useDeleteOrgUser, useRestoreOrgUser, useUpdateOrgUser } from "@/hooks/mutations";
 import { useOrgRoles, useOrgUserFields, useOrgUsers } from "@/hooks/queries";
+import { PageControls } from "@/components/shared/page-controls";
 import { formatDate } from "@/lib/constants";
 import { fullName, type OrganisationUserResponse } from "@/types/api";
 
@@ -33,10 +34,15 @@ interface OrgUsersTabProps {
   useEmailAsUsername: boolean;
 }
 
+const PAGE_SIZE = 20;
+
 export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }: OrgUsersTabProps) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | "active" | "deactivated" | "deleted">("all");
-  const users = useOrgUsers(organisationId, { search, status });
+  const [page, setPage] = useState(0);
+  const users = useOrgUsers(organisationId, { search, status, page, size: PAGE_SIZE });
+  const rows = users.data?.content;
+  const total = users.data?.page.totalElements;
   const roles = useOrgRoles(organisationId);
   const fields = useOrgUserFields(organisationId);
 
@@ -55,7 +61,7 @@ export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          {users.data ? `${users.data.length} user${users.data.length === 1 ? "" : "s"}` : "Users"} of this organisation
+          {total !== undefined ? `${total} user${total === 1 ? "" : "s"}` : "Users"} of this organisation
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
@@ -65,10 +71,19 @@ export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }
               placeholder="Search name, email, username…"
               className="h-9 w-56 pl-8"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(0);
+              }}
             />
           </div>
-          <Select value={status} onValueChange={(value) => setStatus(value as typeof status)}>
+          <Select
+            value={status}
+            onValueChange={(value) => {
+              setStatus(value as typeof status);
+              setPage(0);
+            }}
+          >
             <SelectTrigger className="h-9 w-40" aria-label="Filter users by status">
               <SelectValue placeholder="All statuses" />
             </SelectTrigger>
@@ -95,7 +110,7 @@ export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }
             <div className="p-4">
               <ErrorState error={error} onRetry={() => users.refetch()} />
             </div>
-          ) : users.data && users.data.length > 0 ? (
+          ) : rows && rows.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -108,7 +123,7 @@ export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {users.data.map((user) => (
+                {rows.map((user) => (
                   <TableRow key={user.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -128,7 +143,7 @@ export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }
                                     )}
                                     {e.verified ? (
                                       <span
-                                        className="rounded-full bg-emerald-500/10 px-1.5 py-0.2 text-[10px] font-medium text-emerald-600 dark:text-emerald-400"
+                                        className="rounded-full bg-success/10 px-1.5 py-0.2 text-[10px] font-medium text-success"
                                         title={`Verified${e.verifiedAt ? ` on ${formatDate(e.verifiedAt)}` : ""}`}
                                       >
                                         ✓ verified
@@ -145,7 +160,7 @@ export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }
                               <span className="inline-flex items-center gap-1">
                                 {user.email}
                                 {user.emailVerified ? (
-                                  <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-1.5 py-0.2 text-[10px] font-medium text-emerald-600 dark:text-emerald-400" title="Email Verified">
+                                  <span className="inline-flex items-center rounded-full bg-success/10 px-1.5 py-0.2 text-[10px] font-medium text-success" title="Email Verified">
                                     ✓ verified
                                   </span>
                                 ) : (
@@ -168,7 +183,7 @@ export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }
                                     )}
                                     {p.verified ? (
                                       <span
-                                        className="rounded-full bg-emerald-500/10 px-1.5 py-0.2 text-[10px] font-medium text-emerald-600 dark:text-emerald-400"
+                                        className="rounded-full bg-success/10 px-1.5 py-0.2 text-[10px] font-medium text-success"
                                         title={`Verified${p.verifiedAt ? ` on ${formatDate(p.verifiedAt)}` : ""}`}
                                       >
                                         ✓ verified
@@ -185,7 +200,7 @@ export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }
                               <span className="inline-flex items-center gap-1">
                                 {user.phone}
                                 {user.phoneVerified ? (
-                                  <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-1.5 py-0.2 text-[10px] font-medium text-emerald-600 dark:text-emerald-400" title="Phone Verified">
+                                  <span className="inline-flex items-center rounded-full bg-success/10 px-1.5 py-0.2 text-[10px] font-medium text-success" title="Phone Verified">
                                     ✓ verified
                                   </span>
                                 ) : (
@@ -296,6 +311,7 @@ export function OrgUsersTab({ platformSlug, organisationId, useEmailAsUsername }
           )}
         </CardContent>
       </Card>
+      <PageControls page={users.data?.page} onPageChange={setPage} />
 
       <OrgUserDialog
         platformSlug={platformSlug}

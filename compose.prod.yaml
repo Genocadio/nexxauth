@@ -68,8 +68,6 @@ services:
       APP_RATE_LIMIT_STORE: redis
       APP_RATE_LIMIT_REDIS_HOST: redis
       APP_RATE_LIMIT_REDIS_PORT: "6379"
-      # Only read X-Forwarded-For if you run a trusted reverse proxy in front.
-      APP_RATE_LIMIT_USE_FORWARDED_FOR: "false"
       ENVIRONMENT: ${ENVIRONMENT:-production}
       # Browser origins allowed to call the API directly: the console
       # (frontend) and backend public origins always qualify; CORS_EXTRA_ORIGINS

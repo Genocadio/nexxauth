@@ -80,15 +80,13 @@ class DocumentationContextIntegrationTest {
     // --- helpers ---
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "Docs Platform", "platformSlug", slug))))
+                                "platformName", "Docs Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {

@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.request;
 
+import com.nexxserve.nexxauth.entity.ClientService;
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.nexxserve.nexxauth.entity.ClientType;
 import com.nexxserve.nexxauth.entity.RoleRestrictionMode;
 import jakarta.validation.constraints.Max;
@@ -67,16 +69,23 @@ public record CreateOrganisationClientRequest(
         Boolean requireMfa,
 
         // --- adaptive / risk controls ---
+        @Schema(description = "Addresses and ranges allowed to sign in; empty allows all", example = "10.0.0.0/8,203.0.113.7")
         @Size(max = 5000, message = "ipAllowlist too large")
         String ipAllowlist,
         @Size(max = 5000, message = "ipDenylist too large")
         String ipDenylist,
+        @Schema(description = "Two-letter country codes allowed to sign in; empty allows all", example = "RW,KE")
         @Size(max = 500, message = "allowedCountries too large")
         String allowedCountries,
         @Size(max = 500, message = "deniedCountries too large")
         String deniedCountries,
         Boolean captchaRequired,
         Boolean notifyNewDevice,
-        Boolean notifySuspiciousLogin
+        Boolean notifySuspiciousLogin,
+
+        /** Organisation APIs the client may call with its token. Only SERVER clients may have
+         * any; null gives the type's defaults (everything but PAYMENTS). */
+        @Schema(example = "[\"USERS\", \"PAYMENTS\"]")
+        Set<ClientService> services
 ) {
 }

@@ -3,12 +3,11 @@ package com.nexxserve.nexxauth.dto.request;
 import com.nexxserve.nexxauth.validation.ValidPassword;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Signup payload. Creates a new {@code Platform} and its first user
- * (a {@code SUPER_USER}).
+ * Signup payload. Creates a console account with no platform yet: the
+ * account then creates one ({@code POST /platforms}) or accepts an invitation.
  */
 public record RegisterRequest(
 
@@ -30,15 +29,6 @@ public record RegisterRequest(
         String password,
 
         @Size(max = 30, message = "Phone must be at most 30 characters")
-        String phone,
-
-        @NotBlank(message = "Platform name is required")
-        @Size(max = 120, message = "Platform name must be at most 120 characters")
-        String platformName,
-
-        @Pattern(regexp = "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-                message = "Slug may only contain lowercase letters, digits and single hyphens")
-        @Size(max = 100, message = "Slug must be at most 100 characters")
-        String platformSlug
+        String phone
 ) {
 }

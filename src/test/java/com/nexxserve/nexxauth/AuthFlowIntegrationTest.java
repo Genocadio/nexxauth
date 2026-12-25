@@ -31,34 +31,32 @@ class AuthFlowIntegrationTest {
 
     @Test
     void fullAuthLifecycle() throws Exception {
-        // --- register creates a platform + super user, returns tokens ---
-        MvcResult register = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        // --- sign-up creates the account, then the account creates its platform ---
+        MvcResult register = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "Ada",
                                 "lastName", "Lovelace",
                                 "email", "ada@example.com",
                                 "password", "sup3r-secret",
                                 "phone", "+123456789",
-                                "platformName", "Analytical Engines"))))
+                                "platformName", "Analytical Engines"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.user.email").value("ada@example.com"))
-                .andExpect(jsonPath("$.user.role").value("SUPER_USER"))
-                .andExpect(jsonPath("$.user.platform.slug").value("analytical-engines"))
+                .andExpect(jsonPath("$.user.platforms.length()").value(0))
                 .andReturn();
 
         JsonNode registerBody = objectMapper.readTree(register.getResponse().getContentAsString());
-        String accessToken = registerBody.get("accessToken").asText();
-        String refreshToken = registerBody.get("refreshToken").asText();
+        String accessToken = registerBody.get("accessToken").asString();
+        String refreshToken = registerBody.get("refreshToken").asString();
 
         // --- me with access token ---
         mockMvc.perform(get("/auth/me").header("Authorization", bearer(accessToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Ada"))
-                .andExpect(jsonPath("$.role").value("SUPER_USER"));
+                .andExpect(jsonPath("$.platforms[0].slug").value("analytical-engines"))
+                .andExpect(jsonPath("$.platforms[0].role").value("SUPER_USER"));
 
         // --- login with credentials ---
         MvcResult login = mockMvc.perform(post("/auth/login")
@@ -68,7 +66,7 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andReturn();
         JsonNode loginBody = objectMapper.readTree(login.getResponse().getContentAsString());
-        String loginAccess = loginBody.get("accessToken").asText();
+        String loginAccess = loginBody.get("accessToken").asString();
 
         // --- platform view ---
         mockMvc.perform(get("/analytical-engines")
@@ -86,52 +84,41 @@ class AuthFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.phone").value("+000000000"));
 
-        // --- super user adds a read-only member ---
-        MvcResult addUser = mockMvc.perform(post("/analytical-engines/users")
-                        .header("Authorization", bearer(loginAccess))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "firstName", "Grace",
-                                "lastName", "Hopper",
-                                "email", "grace@example.com",
-                                "password", "readonly-pw"))))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.role").value("READ_ONLY"))
-                .andReturn();
-        long graceId = objectMapper.readTree(addUser.getResponse().getContentAsString()).get("id").asLong();
+        // --- super user invites a read-only member, who signs up and accepts ---
+        MvcResult grace = PlatformSignup.addMember(mockMvc, objectMapper, loginAccess, "analytical-engines",
+                Map.of("firstName", "Grace", "lastName", "Hopper",
+                        "email", "grace@example.com", "password", "readonly-pw"), null);
+        long graceId = PlatformSignup.accountId(objectMapper, grace);
 
-        // --- read-only user logs in and can read but not write ---
+        // --- read-only member logs in and can read but not write ---
         MvcResult graceLogin = mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("email", "grace@example.com", "password", "readonly-pw"))))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.platforms[0].role").value("READ_ONLY"))
                 .andReturn();
         JsonNode graceBody = objectMapper.readTree(graceLogin.getResponse().getContentAsString());
-        String graceAccess = graceBody.get("accessToken").asText();
+        String graceAccess = graceBody.get("accessToken").asString();
 
-        mockMvc.perform(get("/analytical-engines/users")
+        mockMvc.perform(get("/analytical-engines/members")
                         .header("Authorization", bearer(graceAccess)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
 
-        mockMvc.perform(post("/analytical-engines/users")
+        mockMvc.perform(post("/analytical-engines/invitations")
                         .header("Authorization", bearer(graceAccess))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "firstName", "X",
-                                "lastName", "Y",
-                                "email", "x@example.com",
-                                "password", "password1"))))
+                        .content(json(Map.of("email", "x@example.com"))))
                 .andExpect(status().isForbidden());
 
-        // --- super user updates the member's role ---
-        mockMvc.perform(patch("/users/" + graceId)
+        // --- super user changes the member's role ---
+        mockMvc.perform(patch("/analytical-engines/members/" + graceId)
                         .header("Authorization", bearer(loginAccess))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("role", "SUPER_USER", "firstName", "Gracey"))))
+                        .content(json(Map.of("role", "SUPER_USER"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("SUPER_USER"))
-                .andExpect(jsonPath("$.firstName").value("Gracey"));
+                .andExpect(jsonPath("$.firstName").value("Grace"));
 
         // --- refresh rotates the token (old one becomes unusable) ---
         MvcResult refresh = mockMvc.perform(post("/auth/refresh")
@@ -141,7 +128,7 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andReturn();
         JsonNode refreshBody = objectMapper.readTree(refresh.getResponse().getContentAsString());
-        String newRefreshToken = refreshBody.get("refreshToken").asText();
+        String newRefreshToken = refreshBody.get("refreshToken").asString();
         assertThat(newRefreshToken).isNotEqualTo(refreshToken);
 
         mockMvc.perform(post("/auth/refresh")
@@ -167,8 +154,7 @@ class AuthFlowIntegrationTest {
                 "firstName", "A",
                 "lastName", "B",
                 "email", "dup@example.com",
-                "password", "password1",
-                "platformName", "Dup Corp"));
+                "password", "password1"));
 
         mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());

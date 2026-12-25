@@ -24,12 +24,12 @@ import type {
   OrganisationUserFieldResponse,
   OrganisationUserResponse,
   VerificationRequestResponse,
-  PlatformUserResponse,
+  PlatformMemberResponse,
+  SentInvitationResponse,
 } from "@/types/api";
 import type {
   AddUserEmailRequest,
   AddUserPhoneRequest,
-  AddPlatformUserRequest,
   CreateOrganisationClientLinkRequest,
   CreateOrganisationClientRequest,
   CreateOrganisationRequest,
@@ -47,8 +47,9 @@ import type {
   UpdateOrganisationTemplatesRequest,
   UpdateOrganisationUserFieldRequest,
   UpdateOrganisationUserRequest,
-  UpdateUserRequest,
+  InviteMemberRequest,
 } from "@/types/requests";
+import type { Role } from "@/types/enums";
 
 interface ApiMutationOptions<TData, TVars> {
   mutationFn: (vars: TVars) => Promise<TData>;
@@ -79,29 +80,53 @@ function useApiMutation<TData, TVars>(options: ApiMutationOptions<TData, TVars>)
 }
 
 // ---------------------------------------------------------------------------
-// Platform users
+// Platform members and invitations
 // ---------------------------------------------------------------------------
 
-export function useCreatePlatformUser(platformSlug: string) {
-  return useApiMutation<PlatformUserResponse, AddPlatformUserRequest>({
-    mutationFn: (body) => platformApi.addUser(platformSlug, body),
-    invalidate: [
-      (qc) => qc.invalidateQueries({ queryKey: queryKeys.platformUsers }),
-      (qc) => qc.invalidateQueries({ queryKey: queryKeys.platform }),
-    ],
-    successMessage: "Platform user added",
+const invalidateMembers = (qc: QueryClient) => {
+  qc.invalidateQueries({ queryKey: queryKeys.platformMembers });
+  qc.invalidateQueries({ queryKey: queryKeys.platform });
+};
+const invalidateInvitations = (qc: QueryClient) =>
+  qc.invalidateQueries({ queryKey: queryKeys.platformInvitations });
+
+/** Invites an email; the response carries the link's token, shown once. */
+export function useInviteMember(platformSlug: string) {
+  return useApiMutation<SentInvitationResponse, InviteMemberRequest>({
+    mutationFn: (body) => platformApi.invite(platformSlug, body),
+    invalidate: [invalidateInvitations],
   });
 }
 
-export function useUpdatePlatformUser() {
-  return useApiMutation<PlatformUserResponse, { userId: number; body: UpdateUserRequest }>({
-    mutationFn: ({ userId, body }) => platformApi.updateUser(userId, body),
-    invalidate: [
-      (qc) => qc.invalidateQueries({ queryKey: queryKeys.platformUsers }),
-      (qc) => qc.invalidateQueries({ queryKey: queryKeys.platform }),
-      (qc) => qc.invalidateQueries({ queryKey: queryKeys.me }),
-    ],
-    successMessage: "User updated",
+/** A new link for a pending invitation; the old one stops working. */
+export function useResendInvitation(platformSlug: string) {
+  return useApiMutation<SentInvitationResponse, number>({
+    mutationFn: (invitationId) => platformApi.resendInvitation(platformSlug, invitationId),
+    invalidate: [invalidateInvitations],
+  });
+}
+
+export function useRevokeInvitation(platformSlug: string) {
+  return useApiMutation<void, number>({
+    mutationFn: (invitationId) => platformApi.revokeInvitation(platformSlug, invitationId),
+    invalidate: [invalidateInvitations],
+    successMessage: "Invitation revoked",
+  });
+}
+
+export function useChangeMemberRole(platformSlug: string) {
+  return useApiMutation<PlatformMemberResponse, { accountId: number; role: Role }>({
+    mutationFn: ({ accountId, role }) => platformApi.changeRole(platformSlug, accountId, { role }),
+    invalidate: [invalidateMembers],
+    successMessage: "Role updated",
+  });
+}
+
+export function useRemoveMember(platformSlug: string) {
+  return useApiMutation<void, number>({
+    mutationFn: (accountId) => platformApi.removeMember(platformSlug, accountId),
+    invalidate: [invalidateMembers],
+    successMessage: "Member removed",
   });
 }
 
@@ -380,6 +405,14 @@ export function useRotateOrgKey(platformSlug: string, organisationId: number) {
     mutationFn: () => organisationsApi.rotateKey(platformSlug, organisationId),
     invalidate: [(qc) => qc.invalidateQueries({ queryKey: queryKeys.orgKeys(organisationId) })],
     successMessage: "Signing key rotated",
+  });
+}
+
+export function useRevokeOrgKey(platformSlug: string, organisationId: number) {
+  return useApiMutation<OrganisationKeyResponse, string>({
+    mutationFn: (kid) => organisationsApi.revokeKey(platformSlug, organisationId, kid),
+    invalidate: [(qc) => qc.invalidateQueries({ queryKey: queryKeys.orgKeys(organisationId) })],
+    successMessage: "Signing key revoked",
   });
 }
 

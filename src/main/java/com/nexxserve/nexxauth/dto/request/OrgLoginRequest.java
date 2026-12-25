@@ -2,7 +2,6 @@ package com.nexxserve.nexxauth.dto.request;
 
 import com.nexxserve.nexxauth.entity.AuthType;
 import com.nexxserve.nexxauth.entity.OrgIdentifierType;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**

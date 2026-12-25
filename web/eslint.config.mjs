@@ -12,9 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Throwaway visual-check/probe scripts (CommonJS node + playwright), not
-    // part of the app source.
-    "artifacts/**",
+    // Generated from openapi.json by `bun run generate:api`.
+    "src/types/generated/**",
   ]),
 ]);
 

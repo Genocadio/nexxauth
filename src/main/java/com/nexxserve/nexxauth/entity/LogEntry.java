@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.entity;
 
+import com.nexxserve.nexxauth.service.audit.LogService;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -12,7 +13,7 @@ import lombok.Setter;
 /**
  * A persisted, queryable log entry. Security-relevant events (auth success/
  * failure, key rotation, etc.) are written here by {@link
- * com.nexxserve.nexxauth.service.LogService} and broadcast to connected SSE
+ * LogService} and broadcast to connected SSE
  * clients in real time.
  */
 @Getter

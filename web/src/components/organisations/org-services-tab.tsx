@@ -6,17 +6,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useNexxnotifyStatus } from "@/hooks/queries";
+import { useNexxpayStatus } from "@/hooks/use-nexxpay";
 
 export function OrgServicesTab({ organisationSlug }: { organisationSlug: string }) {
   const nexxnotify = useNexxnotifyStatus();
   const notifyAvailable = nexxnotify.data?.available === true;
   const notifyChecking = nexxnotify.isLoading;
+  const nexxpayStatus = useNexxpayStatus();
 
   const services = [
     {
       id: "nexxauth",
       name: "Nexxauth",
-      description: "Authentication, users, roles, fields, clients, sessions, and signing keys for this tenant.",
+      description: "Authentication, users, roles, fields, clients, sessions, and signing keys for this organisation.",
       icon: ShieldCheck,
       status: "Active" as const,
       action: { label: "Open users", href: `/console/organisations/${organisationSlug}?tab=users` },
@@ -26,22 +28,22 @@ export function OrgServicesTab({ organisationSlug }: { organisationSlug: string 
     {
       id: "nexxnotify",
       name: "Nexxnotify",
-      description: "Notifications and message delivery for this tenant. Channel-level config is managed globally; tenant templates live in Nexxauth settings when the service is available.",
+      description: "Notifications and message delivery for this organisation. Channel-level config is managed globally; organisation templates live in Nexxauth settings when the service is available.",
       icon: Bell,
       status: (notifyChecking ? "Checking" : notifyAvailable ? "Active" : "Unavailable") as "Active" | "Unavailable" | "Checking",
       action: notifyAvailable ? { label: "Global channels", href: "/console/services/nexxnotify" } : null,
-      secondary: notifyAvailable ? { label: "Tenant templates", href: `/console/organisations/${organisationSlug}?tab=settings` } : null,
+      secondary: notifyAvailable ? { label: "Organisation templates", href: `/console/organisations/${organisationSlug}?tab=settings` } : null,
       note: notifyChecking ? "Checking service status..." : notifyAvailable ? null : "Service unavailable. Configure NEXXNOTIFY_URL in backend env and ensure Nexxnotify is running.",
     },
     {
       id: "nexxpay",
       name: "Nexxpay",
-      description: "Payments and billing for this tenant. Manage payment flows, transactions, and billing settings.",
+      description: "Mobile money and card payments for this organisation, through Nexxpay or its own provider keys.",
       icon: CreditCard,
-      status: "Coming soon" as const,
-      action: null,
-      secondary: null,
-      note: "Coming soon." as string | null,
+      status: nexxpayStatus,
+      action: { label: "Payments", href: `/console/organisations/${organisationSlug}?tab=payments` },
+      secondary: { label: "Platform methods", href: "/console/services/nexxpay" },
+      note: null as string | null,
     },
   ];
 
@@ -49,12 +51,12 @@ export function OrgServicesTab({ organisationSlug }: { organisationSlug: string 
     <div className="space-y-4">
       <div>
         <h2 className="text-base font-medium">Services</h2>
-        <p className="text-sm text-muted-foreground">Services available to this tenant in Nexxserve.</p>
+        <p className="text-sm text-muted-foreground">Services available to this organisation in Nexxserve.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {services.map((service) => {
           const Icon = service.icon;
-          const active = service.status === "Active";
+          const active = service.status === "Active" || service.status === "Sandbox";
           return (
             <Card key={service.id} className={active ? "" : "opacity-80"}>
               <CardHeader className="space-y-3">

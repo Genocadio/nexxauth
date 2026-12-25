@@ -140,15 +140,13 @@ class AccountLockoutIntegrationTest {
     // --- helpers ---
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "Lockout Platform", "platformSlug", slug))))
+                                "platformName", "Lockout Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String slug) throws Exception {
@@ -168,7 +166,7 @@ class AccountLockoutIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private long registerOrgUser(String orgAuth, String clientKey, String username, String password) throws Exception {

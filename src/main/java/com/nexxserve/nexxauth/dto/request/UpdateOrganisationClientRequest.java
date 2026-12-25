@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.dto.request;
 
+import com.nexxserve.nexxauth.entity.ClientService;
 import com.nexxserve.nexxauth.entity.RoleRestrictionMode;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -61,6 +62,9 @@ public record UpdateOrganisationClientRequest(
         String deniedCountries,
         Boolean captchaRequired,
         Boolean notifyNewDevice,
-        Boolean notifySuspiciousLogin
+        Boolean notifySuspiciousLogin,
+
+        /** Replaces the client's services; null leaves them unchanged. */
+        Set<ClientService> services
 ) {
 }

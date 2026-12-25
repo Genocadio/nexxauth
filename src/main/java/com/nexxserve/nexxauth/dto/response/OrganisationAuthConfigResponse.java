@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import com.nexxserve.nexxauth.entity.AuthType;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
 
@@ -8,7 +10,7 @@ import com.nexxserve.nexxauth.entity.VerificationDelivery;
  * default, the password rules (length, expiration, history) that new
  * passwords must satisfy, and the per-org verification features (email
  * verification, phone verification, password reset, OTP login, 2FA) powered
- * by nexxbotify.
+ * by nexxnotify.
  */
 public record OrganisationAuthConfigResponse(
         AuthType authType,
@@ -26,7 +28,7 @@ public record OrganisationAuthConfigResponse(
         boolean requireEmailVerificationOnRegister,
         boolean requirePhoneVerificationOnRegister,
         /**
-         * False when the notification service (nexxbotify) is not configured
+         * False when the notification service (nexxnotify) is not configured
          * (NEXXNOTIFY_URL unset): the verification features in this response
          * are then locked — email/phone verification, password reset, OTP
          * login and 2FA challenges are rejected with a 400 instead of
@@ -39,7 +41,7 @@ public record OrganisationAuthConfigResponse(
         boolean passwordRequireSymbol,
         boolean passwordDisallowIdentifier,
         boolean passwordBreachedCheckEnabled,
-        String passwordExpiryMessage,
-        String passwordRotationMessage
+        @Nullable String passwordExpiryMessage,
+        @Nullable String passwordRotationMessage
 ) {
 }

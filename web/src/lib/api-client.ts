@@ -63,7 +63,9 @@ async function refreshSession(): Promise<boolean> {
       return false;
     }
     const data = (await res.json()) as AuthResponse;
-    store.dispatch(setPlatformSession({ ...data, loginAt: Date.now() }));
+    // Keep the platform the console is working in across token rotations.
+    const activePlatformSlug = store.getState().auth.platformSession?.activePlatformSlug;
+    store.dispatch(setPlatformSession({ ...data, loginAt: Date.now(), activePlatformSlug }));
     return true;
   } catch {
     return false;

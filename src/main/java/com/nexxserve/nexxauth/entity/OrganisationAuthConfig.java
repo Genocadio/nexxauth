@@ -51,19 +51,19 @@ public class OrganisationAuthConfig extends BaseEntity {
     private int passwordHistoryCount = 0;
 
     /** When true, users' email addresses must be verified (a verification
-     * code/link is sent via nexxbotify on request). Unverified users still
+     * code/link is sent via nexxnotify on request). Unverified users still
      * sign in but get the VERIFY_EMAIL action. */
     @Column(name = "email_verification_enabled", nullable = false)
-    private boolean emailVerificationEnabled = false;
+    private boolean emailVerificationEnabled = true;
 
     /** When true, users' phone numbers must be verified (a verification
-     * code/link is sent via nexxbotify on request). Unverified users still
+     * code/link is sent via nexxnotify on request). Unverified users still
      * sign in but get the VERIFY_PHONE action. */
     @Column(name = "phone_verification_enabled", nullable = false)
     private boolean phoneVerificationEnabled = false;
 
     /** When true, users may reset a forgotten password through an OTP or
-     * magic link sent via nexxbotify. */
+     * magic link sent via nexxnotify. */
     @Column(name = "password_reset_enabled", nullable = false)
     private boolean passwordResetEnabled = false;
 
@@ -115,7 +115,7 @@ public class OrganisationAuthConfig extends BaseEntity {
 
     /** When true, new passwords are checked against breached-password corpus (HIBP k-anonymity). */
     @Column(name = "password_breached_check_enabled", nullable = false)
-    private boolean passwordBreachedCheckEnabled = false;
+    private boolean passwordBreachedCheckEnabled = true;
 
     /** Message shown when a password has expired and must be changed. */
     @Column(name = "password_expiry_message", length = 500)

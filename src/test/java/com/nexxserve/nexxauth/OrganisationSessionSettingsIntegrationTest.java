@@ -1,5 +1,10 @@
 package com.nexxserve.nexxauth;
 
+import com.nexxserve.nexxauth.entity.OrganisationRefreshToken;
+import com.nexxserve.nexxauth.repository.OrganisationRefreshTokenRepository;
+import com.nexxserve.nexxauth.repository.OrganisationSessionSettingsRepository;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,10 +46,10 @@ class OrganisationSessionSettingsIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private com.nexxserve.nexxauth.repository.OrganisationSessionSettingsRepository settingsRepository;
+    private OrganisationSessionSettingsRepository settingsRepository;
 
     @Autowired
-    private com.nexxserve.nexxauth.repository.OrganisationRefreshTokenRepository refreshTokenRepository;
+    private OrganisationRefreshTokenRepository refreshTokenRepository;
 
     @Test
     void defaultsApplyAndSettingsAreReadable() throws Exception {
@@ -107,7 +112,7 @@ class OrganisationSessionSettingsIntegrationTest {
 
         String clientKey = createClient(boss, platform + "/organisations/" + refttlOrgId, "Test Client");
         OrgTokens tokens = registerOrgUser(boss, platform, clientKey, "refttluser", "pass1234");
-        List<com.nexxserve.nexxauth.entity.OrganisationRefreshToken> active =
+        List<OrganisationRefreshToken> active =
                 refreshTokenRepository.findActiveByUserIdOrderByExpiresAtAsc(tokens.userId(), Instant.now());
         org.junit.jupiter.api.Assertions.assertEquals(1, active.size());
         Duration remaining = Duration.between(Instant.now(), active.get(0).getExpiresAt());
@@ -277,7 +282,7 @@ class OrganisationSessionSettingsIntegrationTest {
                 .andReturn();
 
         // verify the override client's refresh token has the client's TTL (7200s)
-        List<com.nexxserve.nexxauth.entity.OrganisationRefreshToken> overrideTokens_ =
+        List<OrganisationRefreshToken> overrideTokens_ =
                 refreshTokenRepository.findActiveByUserIdOrderByExpiresAtAsc(
                         overrideTokens.userId(), Instant.now());
         org.junit.jupiter.api.Assertions.assertEquals(1, overrideTokens_.size());
@@ -289,7 +294,7 @@ class OrganisationSessionSettingsIntegrationTest {
         // verify the default client's refresh token has the org default TTL (604800s)
         long defaultUserId = objectMapper.readTree(defaultReg.getResponse().getContentAsString())
                 .get("user").get("id").asLong();
-        List<com.nexxserve.nexxauth.entity.OrganisationRefreshToken> defaultTokens =
+        List<OrganisationRefreshToken> defaultTokens =
                 refreshTokenRepository.findActiveByUserIdOrderByExpiresAtAsc(defaultUserId, Instant.now());
         org.junit.jupiter.api.Assertions.assertEquals(1, defaultTokens.size());
         Duration defaultRemaining = Duration.between(Instant.now(), defaultTokens.get(0).getExpiresAt());
@@ -364,15 +369,13 @@ class OrganisationSessionSettingsIntegrationTest {
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "Session Settings Platform", "platformSlug", slug))))
+                                "platformName", "Session Settings Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {
@@ -392,7 +395,7 @@ class OrganisationSessionSettingsIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private OrgTokens registerOrgUser(String boss, String platform, String clientKey, String identifier,
@@ -421,37 +424,34 @@ class OrganisationSessionSettingsIntegrationTest {
     private OrgTokens toTokens(String body) throws Exception {
         JsonNode node = objectMapper.readTree(body);
         return new OrgTokens(
-                node.get("accessToken").asText(),
-                node.get("refreshToken").asText(),
+                node.get("accessToken").asString(),
+                node.get("refreshToken").asString(),
                 node.get("expiresInSeconds").asLong(),
                 node.get("user").get("id").asLong());
     }
 
     private String registerReadOnlyMember(String boss, String platform) throws Exception {
-        mockMvc.perform(post(platform + "/users")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        PlatformSignup.addMember(mockMvc, objectMapper, boss, platform.substring(1),
+                Map.of(
                                 "firstName", "R", "lastName", "O",
-                                "email", "ss-readonly@nexx.io", "password", "readonly-pw"))))
-                .andExpect(status().isCreated());
+                                "email", "ss-readonly@nexx.io", "password", "readonly-pw"), null);
         MvcResult login = mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("email", "ss-readonly@nexx.io", "password", "readonly-pw"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private JsonNode decodeClaims(String token) throws Exception {
         String payload = token.split("\\.")[1];
         byte[] decoded = Base64.getUrlDecoder().decode(payload);
-        return objectMapper.readTree(new String(decoded, java.nio.charset.StandardCharsets.UTF_8));
+        return objectMapper.readTree(new String(decoded, StandardCharsets.UTF_8));
     }
 
     private String createClientWithOverrides(String boss, String clientsPath, String name, String type,
                                               Long accessTtl, Long refreshTtl, Integer maxSessions) throws Exception {
-        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
         body.put("type", type);
         if (accessTtl != null) body.put("accessTokenTtlSeconds", accessTtl);
@@ -463,12 +463,12 @@ class OrganisationSessionSettingsIntegrationTest {
                         .content(json(body)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private Client createTokenClientWithOverrides(String boss, String clientsPath, String name, String type,
                                                    Long accessTtl, Long refreshTtl, Integer maxSessions) throws Exception {
-        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
         body.put("type", type);
         body.put("requireAuthentication", true);
@@ -482,7 +482,7 @@ class OrganisationSessionSettingsIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         JsonNode node = objectMapper.readTree(result.getResponse().getContentAsString());
-        return new Client(node.get("clientKey").asText(), node.get("token").asText());
+        return new Client(node.get("clientKey").asString(), node.get("token").asString());
     }
 
     private record Client(String clientKey, String token) {

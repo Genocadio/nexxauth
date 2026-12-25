@@ -41,6 +41,7 @@ export default function RefreshPage() {
         )}
         response={JSON.stringify(
           {
+            status: "AUTHENTICATED",
             accessToken: "eyJhbGciOiJSUzI1NiIs...",
             refreshToken: "bmV3IHJlZnJlc2ggdG9r...",
             tokenType: "Bearer",

@@ -82,16 +82,15 @@ export default function RegisterPage() {
         )}
         response={JSON.stringify(
           {
-            accessToken: "eyJhbGciOiJSUzI1NiIs...",
-            refreshToken:
-              docs.auth.requireEmailVerificationOnRegister || docs.auth.requirePhoneVerificationOnRegister
-                ? null
-                : "dGhpcyBpcyBhIHJlZnJl...",
-            tokenType: "Bearer",
-            expiresInSeconds:
-              docs.auth.requireEmailVerificationOnRegister || docs.auth.requirePhoneVerificationOnRegister
-                ? 300
-                : docs.sessions.accessTokenTtlSeconds,
+            ...(docs.auth.requireEmailVerificationOnRegister || docs.auth.requirePhoneVerificationOnRegister
+              ? { status: "ACTION_REQUIRED", actionToken: "eyJhbGciOiJSUzI1NiIs...", expiresInSeconds: 300 }
+              : {
+                  status: "AUTHENTICATED",
+                  accessToken: "eyJhbGciOiJSUzI1NiIs...",
+                  refreshToken: "dGhpcyBpcyBhIHJlZnJl...",
+                  tokenType: "Bearer",
+                  expiresInSeconds: docs.sessions.accessTokenTtlSeconds,
+                }),
             user: {
               id: 1,
               firstName: "John",

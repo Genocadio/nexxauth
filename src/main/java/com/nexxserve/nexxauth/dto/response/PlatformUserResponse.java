@@ -1,18 +1,19 @@
 package com.nexxserve.nexxauth.dto.response;
 
-import com.nexxserve.nexxauth.entity.Role;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.List;
 
+/** A console account and the platforms it belongs to. */
 public record PlatformUserResponse(
         Long id,
         String firstName,
         String lastName,
         String email,
-        String phone,
-        Role role,
+        @Nullable String phone,
         boolean enabled,
-        PlatformSummary platform,
+        List<PlatformMembershipSummary> platforms,
         Instant createdAt
 ) {
 }

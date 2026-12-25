@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import com.nexxserve.nexxauth.entity.AuthType;
 import com.nexxserve.nexxauth.entity.UserLoginMethod;
 
@@ -10,16 +12,16 @@ import java.util.Map;
 public record OrganisationUserResponse(
         Long id,
         String firstName,
-        String lastName,
-        String username,
+        @Nullable String lastName,
+        @Nullable String username,
         /** Primary email address (for backwards compatibility and quick access). */
-        String email,
+        @Nullable String email,
         /** Primary phone number (for backwards compatibility and quick access). */
-        String phone,
+        @Nullable String phone,
         boolean enabled,
         /** Non-null while the account is soft-deleted and awaiting the 30-day
          * purge. Such accounts cannot sign in but can still be restored. */
-        Instant deletedAt,
+        @Nullable Instant deletedAt,
         boolean temporaryPassword,
         /** Which credentials this user may sign in with. PASSWORD/OTP/
          * PASSWORD_OR_OTP; this is the administrator's per-user choice and is
@@ -52,6 +54,6 @@ public record OrganisationUserResponse(
         /** Values of the organisation's configured user fields, keyed by field
          * key. Whether a field is used for login is config-level and is not
          * reflected here. */
-        Map<String, String> metadata
+        @Nullable Map<String, String> metadata
 ) {
 }

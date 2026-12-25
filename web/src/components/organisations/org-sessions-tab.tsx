@@ -15,6 +15,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { ErrorState } from "@/components/shared/error-state";
+import { PageControls } from "@/components/shared/page-controls";
 import { TableSkeleton } from "@/components/shared/loading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,9 +35,10 @@ import {
 } from "@/components/ui/select";
 import { sessionsApi } from "@/api/sessions";
 import {
+  useOrgClients,
+  useOrgSessionSummary,
   useOrgSessions,
   useOrgUsers,
-  usePlatformSlug,
 } from "@/hooks/queries";
 import { queryKeys } from "@/lib/query-keys";
 import type { SessionTimelineEvent } from "@/types/api";
@@ -47,14 +49,21 @@ interface OrgSessionsTabProps {
   organisationId: number;
 }
 
+const PAGE_SIZE = 20;
+const USER_CHOICES = 100;
+
 export function OrgSessionsTab({ platformSlug, organisationId }: OrgSessionsTabProps) {
   const [filterUserId, setFilterUserId] = useState<string>("all");
   const [filterClient, setFilterClient] = useState<string>("all");
   const userId = filterUserId !== "all" ? Number(filterUserId) : undefined;
   const clientKey = filterClient === "__none__" ? "__none__" : filterClient === "all" ? undefined : filterClient;
 
-  const sessions = useOrgSessions(organisationId, userId, clientKey);
-  const users = useOrgUsers(organisationId);
+  const [page, setPage] = useState(0);
+  const sessions = useOrgSessions(organisationId, { userId, clientKey, page, size: PAGE_SIZE });
+  const summary = useOrgSessionSummary(organisationId, { userId, clientKey });
+  // The user filter offers the first USER_CHOICES accounts; larger organisations narrow from the users tab.
+  const users = useOrgUsers(organisationId, { size: USER_CHOICES });
+  const clients = useOrgClients(organisationId);
   const revokeSession = useRevokeSession(platformSlug, organisationId);
   const revokeAll = useRevokeAllUserSessions(platformSlug, organisationId);
 
@@ -62,11 +71,15 @@ export function OrgSessionsTab({ platformSlug, organisationId }: OrgSessionsTabP
   if (sessions.isError)
     return <ErrorState error={sessions.error} onRetry={() => sessions.refetch()} />;
 
-  const data = sessions.data ?? [];
-
-  // Compute stats
-  const activeSessions = data.filter((s) => s.active).length;
-  const uniqueUsers = new Set(data.map((s) => s.userId)).size;
+  const data = sessions.data?.content ?? [];
+  const pickUser = (value: string) => {
+    setFilterUserId(value);
+    setPage(0);
+  };
+  const pickClient = (value: string) => {
+    setFilterClient(value);
+    setPage(0);
+  };
 
   return (
     <div className="space-y-6">
@@ -75,19 +88,19 @@ export function OrgSessionsTab({ platformSlug, organisationId }: OrgSessionsTabP
         <StatCard
           icon={<Wifi className="h-4 w-4" />}
           label="Active sessions"
-          value={activeSessions}
+          value={summary.data?.active ?? 0}
           color="emerald"
         />
         <StatCard
           icon={<Monitor className="h-4 w-4" />}
           label="Total sessions"
-          value={data.length}
+          value={summary.data?.total ?? 0}
           color="blue"
         />
         <StatCard
           icon={<User className="h-4 w-4" />}
           label="Users with sessions"
-          value={uniqueUsers}
+          value={summary.data?.users ?? 0}
           color="violet"
         />
       </div>
@@ -106,32 +119,27 @@ export function OrgSessionsTab({ platformSlug, organisationId }: OrgSessionsTabP
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Select value={filterUserId} onValueChange={setFilterUserId}>
+              <Select value={filterUserId} onValueChange={pickUser}>
                 <SelectTrigger className="w-[160px]">
                   <SelectValue placeholder="All users" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All users</SelectItem>
-                  {(users.data ?? []).map((u) => (
+                  {(users.data?.content ?? []).map((u) => (
                     <SelectItem key={u.id} value={String(u.id)}>
                       {u.username ?? u.email ?? u.firstName}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={filterClient} onValueChange={setFilterClient}>
+              <Select value={filterClient} onValueChange={pickClient}>
                 <SelectTrigger className="w-[160px]">
                   <SelectValue placeholder="All clients" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All clients</SelectItem>
-                  {/* Build unique client list from sessions, showing clientName */}
-                  {[...new Map(
-                    (sessions.data ?? [])
-                      .filter((s) => s.clientKey)
-                      .map((s) => [s.clientKey, s.clientName ?? s.clientKey])
-                  ).entries()].map(([key, name]) => (
-                    <SelectItem key={key!} value={key!}>{name}</SelectItem>
+                  {(clients.data ?? []).map((client) => (
+                    <SelectItem key={client.clientKey} value={client.clientKey}>{client.name}</SelectItem>
                   ))}
                   <SelectItem value="__none__">Unknown client</SelectItem>
                 </SelectContent>
@@ -143,7 +151,7 @@ export function OrgSessionsTab({ platformSlug, organisationId }: OrgSessionsTabP
                   onClick={() => {
                     const uid = Number(filterUserId);
                     revokeAll.mutate(uid);
-                    setFilterUserId("all");
+                    pickUser("all");
                   }}
                   disabled={revokeAll.isPending}
                 >
@@ -176,6 +184,7 @@ export function OrgSessionsTab({ platformSlug, organisationId }: OrgSessionsTabP
           )}
         </CardContent>
       </Card>
+      <PageControls page={sessions.data?.page} onPageChange={setPage} />
     </div>
   );
 }
@@ -241,7 +250,7 @@ function SessionRow({
         <div
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
             session.active
-              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              ? "bg-success/10 text-success"
               : "bg-muted text-muted-foreground"
           }`}
         >
@@ -262,9 +271,9 @@ function SessionRow({
               variant="outline"
               className={`text-[10px] ${
                 session.active
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  ? "bg-success/10 text-success"
                   : isExpired
-                    ? "bg-red-500/10 text-red-600 dark:text-red-400"
+                    ? "bg-destructive/10 text-destructive"
                     : "bg-muted text-muted-foreground"
               }`}
             >
@@ -276,7 +285,7 @@ function SessionRow({
               </span>
             )}
             {session.clientName || session.clientKey ? (
-              <Badge variant="outline" className="bg-violet-500/10 text-violet-600 dark:text-violet-400 text-[10px]">
+              <Badge variant="outline" className="bg-muted text-foreground text-[10px]">
                 {session.clientName ?? session.clientKey}
                 {session.clientType ? (
                   <span className="ml-1 uppercase opacity-60">{session.clientType}</span>
@@ -414,11 +423,11 @@ function SessionTimeline({
           const width = Math.max(((endMs - startMs) / totalSpan) * 100, 0.5);
 
           const color = event.active
-            ? "bg-emerald-500/70"
+            ? "bg-success/70"
             : event.evictedAt
-              ? "bg-amber-500/50"
+              ? "bg-warning/50"
               : event.revokedAt
-                ? "bg-red-400/60"
+                ? "bg-destructive/60"
                 : "bg-muted-foreground/30";
 
           const statusLabel = event.active
@@ -465,15 +474,15 @@ function SessionTimeline({
       {/* Legend */}
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-muted-foreground/70">
         <span className="flex items-center gap-1">
-          <span className="inline-block h-2 w-2 rounded-sm bg-emerald-500/70" />
+          <span className="inline-block h-2 w-2 rounded-sm bg-success/70" />
           Active token
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block h-2 w-2 rounded-sm bg-red-400/60" />
+          <span className="inline-block h-2 w-2 rounded-sm bg-destructive/60" />
           Revoked
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block h-2 w-2 rounded-sm bg-amber-500/50" />
+          <span className="inline-block h-2 w-2 rounded-sm bg-warning/50" />
           Evicted
         </span>
         <span className="flex items-center gap-1">
@@ -493,9 +502,9 @@ function SessionTimeline({
             <span className="w-4 text-right font-mono text-muted-foreground/50">{i + 1}</span>
             <span className={
               event.active
-                ? "text-emerald-600 dark:text-emerald-400"
+                ? "text-success"
                 : event.revokedAt
-                  ? "text-red-500"
+                  ? "text-destructive"
                   : "text-muted-foreground"
             }>
               {event.active ? "●" : event.revokedAt ? "✕" : "○"}
@@ -536,9 +545,9 @@ function StatCard({
   color: string;
 }) {
   const colors: Record<string, string> = {
-    emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    blue: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-    violet: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+    emerald: "bg-success/10 text-success",
+    blue: "bg-muted text-foreground",
+    violet: "bg-muted text-foreground",
   };
   return (
     <Card>

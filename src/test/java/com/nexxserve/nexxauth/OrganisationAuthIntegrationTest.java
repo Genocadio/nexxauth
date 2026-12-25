@@ -1,5 +1,10 @@
 package com.nexxserve.nexxauth;
 
+import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
+import java.security.PublicKey;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.LinkedHashMap;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -71,13 +76,13 @@ class OrganisationAuthIntegrationTest {
                 .andExpect(jsonPath("$.user.username").value("jane"))
                 .andExpect(jsonPath("$.user.roles.length()").value(0))
                 .andReturn();
-        String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asText();
+        String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asString();
 
         // org token claims carry the org id and empty roles/permissions
         JsonNode claims = decodeClaims(token);
         assertEquals(orgId, claims.get("orgId").asLong());
-        assertEquals("oa-org", claims.get("orgSlug").asText());
-        assertEquals("org-access", claims.get("type").asText());
+        assertEquals("oa-org", claims.get("orgSlug").asString());
+        assertEquals("org-access", claims.get("type").asString());
 
         // identifierType is optional — omitting it falls back to trying each
         // identifier the org has enabled (USERNAME here), so the same
@@ -154,7 +159,7 @@ class OrganisationAuthIntegrationTest {
         // claims carry roles only - permissions are internal, never in the token
         JsonNode janeClaims = decodeClaims(janeToken);
         assertEquals(1, janeClaims.get("roles").size());
-        assertEquals("Admin", janeClaims.get("roles").get(0).asText());
+        assertEquals("Admin", janeClaims.get("roles").get(0).asString());
         assertFalse(janeClaims.has("permissions"));
 
         // Jane (READ+CREATE) can list and create; Mark (no permissions) cannot
@@ -323,13 +328,13 @@ class OrganisationAuthIntegrationTest {
                 .andExpect(jsonPath("$[0].active").value(true))
                 .andReturn();
         JsonNode keyNode = objectMapper.readTree(keys.getResponse().getContentAsString()).get(0);
-        String kid = keyNode.get("kid").asText();
-        assertEquals(kid, decodeHeader(karenToken).get("kid").asText());
+        String kid = keyNode.get("kid").asString();
+        assertEquals(kid, decodeHeader(karenToken).get("kid").asString());
 
         // the public key is a real RSA public key (starts with X.509 base64)
-        byte[] der = Base64.getDecoder().decode(keyNode.get("publicKey").asText());
-        java.security.KeyFactory factory = java.security.KeyFactory.getInstance("RSA");
-        java.security.PublicKey publicKey = factory.generatePublic(new java.security.spec.X509EncodedKeySpec(der));
+        byte[] der = Base64.getDecoder().decode(keyNode.get("publicKey").asString());
+        KeyFactory factory = KeyFactory.getInstance("RSA");
+        PublicKey publicKey = factory.generatePublic(new X509EncodedKeySpec(der));
         assertNotNull(publicKey);
 
         // rotate (platform super user); a new kid becomes active
@@ -338,7 +343,7 @@ class OrganisationAuthIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(true))
                 .andReturn();
-        String newKid = objectMapper.readTree(rotated.getResponse().getContentAsString()).get("kid").asText();
+        String newKid = objectMapper.readTree(rotated.getResponse().getContentAsString()).get("kid").asString();
         assertNotEquals(kid, newKid);
 
         // both keys are listed; the old token still verifies against the retired key
@@ -371,7 +376,7 @@ class OrganisationAuthIntegrationTest {
                         .content(json(Map.of("organisationId", orgId, "identifier", "nora", "identifierType", "USERNAME", "password", "orgpass1"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String refresh1 = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asText();
+        String refresh1 = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asString();
 
         // refresh rotates: the new token works, the old one is dead
         MvcResult rotated = mockMvc.perform(post(orgAuth + "/refresh")
@@ -379,7 +384,7 @@ class OrganisationAuthIntegrationTest {
                         .content(json(Map.of("refreshToken", refresh1))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String refresh2 = objectMapper.readTree(rotated.getResponse().getContentAsString()).get("refreshToken").asText();
+        String refresh2 = objectMapper.readTree(rotated.getResponse().getContentAsString()).get("refreshToken").asString();
 
         // replaying the rotated token revokes the whole family
         mockMvc.perform(post(orgAuth + "/refresh")
@@ -415,7 +420,7 @@ class OrganisationAuthIntegrationTest {
                 .andExpect(jsonPath("$.user.username").value("mixedcase"))
                 .andReturn();
         assertEquals("mixedcase", objectMapper.readTree(reg.getResponse().getContentAsString())
-                .get("user").get("username").asText());
+                .get("user").get("username").asString());
 
         // login matches case-insensitively in both directions
         mockMvc.perform(post(orgAuth + "/login")
@@ -479,15 +484,15 @@ class OrganisationAuthIntegrationTest {
                 .andReturn();
 
         // the access token carries the inherited role name too
-        String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asText();
+        String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asString();
         JsonNode claims = decodeClaims(token);
         assertEquals(1, claims.get("roles").size());
-        assertEquals("Member", claims.get("roles").get(0).asText());
+        assertEquals("Member", claims.get("roles").get(0).asString());
 
         // and the inherited permission is live: the user can list users
         mockMvc.perform(get(org + "/users").header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.content.length()").value(1));
 
         // the user response from the users endpoint is equally permission-free
         mockMvc.perform(get(org + "/users/me").header("Authorization", bearer(token)))
@@ -600,9 +605,9 @@ class OrganisationAuthIntegrationTest {
         // the returned token carries the CLIENT's org, not the body id
         JsonNode claims = decodeClaims(
                 objectMapper.readTree(loginResult.getResponse().getContentAsString())
-                        .get("accessToken").asText());
+                        .get("accessToken").asString());
         assertEquals(orgId, claims.get("orgId").asLong());
-        assertEquals(conflictUserId, Long.parseLong(claims.get("sub").asText()));
+        assertEquals(conflictUserId, Long.parseLong(claims.get("sub").asString()));
     }
 
     @Test
@@ -829,7 +834,7 @@ class OrganisationAuthIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         String refreshToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("refreshToken").asText();
+                .get("refreshToken").asString();
 
         // disable the account: login is rejected and the session is revoked
         mockMvc.perform(patch(org + "/users/" + disabled)
@@ -879,7 +884,7 @@ class OrganisationAuthIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         String oldRefresh = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("refreshToken").asText();
+                .get("refreshToken").asString();
 
         // admin resets pam's password (a live session exists)
         mockMvc.perform(patch(org + "/users/" + pam)
@@ -992,15 +997,13 @@ class OrganisationAuthIntegrationTest {
     // --- helpers ---
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "OrgAuth Platform", "platformSlug", slug))))
+                                "platformName", "OrgAuth Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform) throws Exception {
@@ -1020,7 +1023,7 @@ class OrganisationAuthIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private long createRole(String boss, String org, String name, String... permissions) throws Exception {
@@ -1029,7 +1032,7 @@ class OrganisationAuthIntegrationTest {
 
     private long createRole(String boss, String org, String name, Boolean isDefault,
                             String... permissions) throws Exception {
-        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
         body.put("permissions", List.of(permissions));
         if (isDefault != null) {
@@ -1064,7 +1067,7 @@ class OrganisationAuthIntegrationTest {
                         .content(json(Map.of("identifier", identifier, "identifierType", idType, "password", password))))
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private void patchOrgUser(String boss, String org, long userId, Map<String, Object> body) throws Exception {
@@ -1076,15 +1079,10 @@ class OrganisationAuthIntegrationTest {
     }
 
     private String addReadOnlyMember(String boss, String platform) throws Exception {
-        MvcResult add = mockMvc.perform(post(platform + "/users")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        PlatformSignup.addMember(mockMvc, objectMapper, boss, platform.substring(1),
+                Map.of(
                                 "firstName", "R", "lastName", "O",
-                                "email", "orgauth-ro@nexx.io", "password", "readonly-pw"))))
-                .andExpect(status().isCreated())
-                .andReturn();
-        long memberId = objectMapper.readTree(add.getResponse().getContentAsString()).get("id").asLong();
+                                "email", "orgauth-ro@nexx.io", "password", "readonly-pw"), null);
         mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("email", "orgauth-ro@nexx.io", "password", "readonly-pw"))))
@@ -1094,19 +1092,19 @@ class OrganisationAuthIntegrationTest {
                         .content(json(Map.of("email", "orgauth-ro@nexx.io", "password", "readonly-pw"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private JsonNode decodeClaims(String token) throws Exception {
         String payload = token.split("\\.")[1];
         byte[] decoded = Base64.getUrlDecoder().decode(payload);
-        return objectMapper.readTree(new String(decoded, java.nio.charset.StandardCharsets.UTF_8));
+        return objectMapper.readTree(new String(decoded, StandardCharsets.UTF_8));
     }
 
     private JsonNode decodeHeader(String token) throws Exception {
         String header = token.split("\\.")[0];
         byte[] decoded = Base64.getUrlDecoder().decode(header);
-        return objectMapper.readTree(new String(decoded, java.nio.charset.StandardCharsets.UTF_8));
+        return objectMapper.readTree(new String(decoded, StandardCharsets.UTF_8));
     }
 
     private String bearer(String token) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, CalendarDays, FileText, Globe, Plus, Server, Users } from "lucide-react";
+import { Building2, CalendarDays, FileText, Plus, Server, Users } from "lucide-react";
 import Link from "next/link";
 import { FadeIn } from "@/components/shared/fade-in";
 import { AnimatedCounter } from "@/components/shared/animated-counter";
@@ -10,17 +10,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CopyButton } from "@/components/shared/copy-button";
-import { useOrganisations, usePlatform, usePlatformSlug, usePlatformUsers } from "@/hooks/queries";
+import { useOrganisations, usePlatform, usePlatformMembers } from "@/hooks/queries";
 import { resolvePlatformApiUrl } from "@/lib/api-url";
 import { useBackendOrigin } from "@/lib/backend-url";
 import { formatDate } from "@/lib/constants";
 
 export default function OverviewPage() {
   const platform = usePlatform();
-  const users = usePlatformUsers();
+  const users = usePlatformMembers();
   const organisations = useOrganisations();
   const backendOrigin = useBackendOrigin();
-  const platformSlug = usePlatformSlug() ?? "";
 
   const loading = platform.isLoading || users.isLoading || organisations.isLoading;
 
@@ -35,14 +34,11 @@ export default function OverviewPage() {
     <div className="space-y-6">
       {/* Hero Section */}
       <FadeIn>
-        <div className="relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-br from-background via-background to-muted/30 p-6 sm:p-8 dark:from-background dark:via-background dark:to-zinc-900/50">
-          <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
-          <div className="absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-blue-500/5 blur-3xl" />
-
-          <div className="relative">
+        <div className="rounded-xl border bg-card p-6 sm:p-8">
+          <div>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                <h1 className="text-[24px] font-semibold leading-8 tracking-[-0.4px]">
                   {platformData?.name ?? "Platform"}
                 </h1>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -54,7 +50,7 @@ export default function OverviewPage() {
               <Button asChild className="w-fit">
                 <Link href="/console/organisations">
                   <Plus className="mr-1.5 h-4 w-4" />
-                  New tenant
+                  New organisation
                 </Link>
               </Button>
             </div>
@@ -62,25 +58,25 @@ export default function OverviewPage() {
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
               <HeroStat
                 icon={<Building2 className="h-5 w-5" />}
-                label="Tenants"
+                label="Organisations"
                 value={orgCount}
-                color="text-blue-600 dark:text-blue-400"
-                bg="bg-blue-500/10"
+                color="text-foreground"
+                bg="bg-muted"
               />
               <HeroStat
                 icon={<Users className="h-5 w-5" />}
-                label="Platform users"
+                label="Members"
                 value={userCount}
-                color="text-emerald-600 dark:text-emerald-400"
-                bg="bg-emerald-500/10"
+                color="text-success"
+                bg="bg-success/10"
               />
               <Link href="/console/logs" className="group">
                 <HeroStat
                   icon={<FileText className="h-5 w-5" />}
                   label="Audit logs"
                   value="View"
-                  color="text-amber-600 dark:text-amber-400"
-                  bg="bg-amber-500/10"
+                  color="text-warning"
+                  bg="bg-warning/10"
                   clickable
                 />
               </Link>
@@ -94,7 +90,7 @@ export default function OverviewPage() {
         {/* Quick Connect — 2 cols */}
         <div className="lg:col-span-2">
           <FadeIn delay={0.1}>
-            <QuickConnectCard platformSlug={platformSlug} projectUrl={projectUrl} />
+            <QuickConnectCard projectUrl={projectUrl} />
           </FadeIn>
         </div>
 
@@ -104,7 +100,7 @@ export default function OverviewPage() {
             <Card className="h-full">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">Tenants</CardTitle>
+                  <CardTitle className="text-base">Organisations</CardTitle>
                   {orgCount > 0 && (
                     <Button variant="ghost" size="sm" asChild>
                       <Link href="/console/organisations">
@@ -145,9 +141,9 @@ export default function OverviewPage() {
                 ) : (
                   <div className="flex flex-col items-center gap-3 py-8 text-center">
                     <Building2 className="h-8 w-8 text-muted-foreground/40" />
-                    <p className="text-sm text-muted-foreground">No tenants yet</p>
+                    <p className="text-sm text-muted-foreground">No organisations yet</p>
                     <Button asChild size="sm">
-                      <Link href="/console/organisations">Create your first tenant</Link>
+                      <Link href="/console/organisations">Create your first organisation</Link>
                     </Button>
                   </div>
                 )}
@@ -165,10 +161,8 @@ export default function OverviewPage() {
 // ---------------------------------------------------------------------------
 
 function QuickConnectCard({
-  platformSlug,
   projectUrl,
 }: {
-  platformSlug: string;
   projectUrl: string | null;
 }) {
   const [snippet, setSnippet] = useState<"curl" | "fetch">("curl");

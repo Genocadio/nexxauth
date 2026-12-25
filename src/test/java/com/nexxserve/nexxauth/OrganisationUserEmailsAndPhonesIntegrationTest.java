@@ -1,6 +1,6 @@
 package com.nexxserve.nexxauth;
 
-import com.nexxserve.nexxauth.service.NexxbotifyClient;
+import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -44,12 +44,12 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
     private ObjectMapper objectMapper;
 
     @MockitoBean
-    private NexxbotifyClient nexxbotifyClient;
+    private NexxnotifyClient nexxnotifyClient;
 
     @BeforeEach
     void resetMock() {
-        clearInvocations(nexxbotifyClient);
-        when(nexxbotifyClient.isConfigured()).thenReturn(true);
+        clearInvocations(nexxnotifyClient);
+        when(nexxnotifyClient.isConfigured()).thenReturn(true);
     }
 
     @Test
@@ -95,7 +95,7 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
         long userId = regBody.get("user").get("id").asLong();
         long email1Id = regBody.get("user").get("emails").get(0).get("id").asLong();
         long phone1Id = regBody.get("user").get("phones").get(0).get("id").asLong();
-        String userToken = regBody.get("accessToken").asText();
+        String userToken = regBody.get("accessToken").asString();
 
         // 2. Admin adds a secondary email
         MvcResult addEmailRes = mockMvc.perform(post(org + "/users/" + userId + "/emails")
@@ -348,11 +348,11 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
 
     private String capturedCode() {
         ArgumentCaptor<Map<String, Object>> payloadCaptor = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(), any(), any(), anyString(), payloadCaptor.capture());
+        verify(nexxnotifyClient).sendForOrganisation(any(), any(), any(), anyString(), payloadCaptor.capture());
         Object code = payloadCaptor.getValue().get("code");
         assertThat(code).isNotNull();
-        clearInvocations(nexxbotifyClient);
-        when(nexxbotifyClient.isConfigured()).thenReturn(true);
+        clearInvocations(nexxnotifyClient);
+        when(nexxnotifyClient.isConfigured()).thenReturn(true);
         return String.valueOf(code);
     }
 
@@ -365,15 +365,13 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult res = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult res = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "email", email, "password", "password1",
                                 "firstName", "F", "lastName", "L",
-                                "platformName", "Platform " + slug, "platformSlug", slug))))
+                                "platformName", "Platform " + slug, "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(res.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String token, String platform, String name, String slug) throws Exception {
@@ -393,7 +391,7 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(res.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String bearer(String token) {

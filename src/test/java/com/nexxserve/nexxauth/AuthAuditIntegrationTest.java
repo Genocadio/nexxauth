@@ -3,7 +3,7 @@ package com.nexxserve.nexxauth;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.nexxserve.nexxauth.service.AuthAuditService;
+import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,7 +14,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
@@ -62,12 +61,10 @@ class AuthAuditIntegrationTest {
 
     @Test
     void platformAuthEmitsAuditEvents() throws Exception {
-        mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "A", "lastName", "B",
                                 "email", "audit-boss@nexx.io", "password", "password1",
-                                "platformName", "Audit Platform", "platformSlug", SLUGS[0]))))
+                                "platformName", "Audit Platform", "platformSlug", SLUGS[0]))
                 .andExpect(status().isCreated());
 
         // failed then successful login
@@ -80,7 +77,7 @@ class AuthAuditIntegrationTest {
                         .content(json(Map.of("email", "audit-boss@nexx.io", "password", "password1"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String refresh = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asText();
+        String refresh = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asString();
 
         // rotate (the original token is revoked by the rotation), then log out
         // with the fresh token so the actor resolves for the audit event
@@ -89,7 +86,7 @@ class AuthAuditIntegrationTest {
                         .content(json(Map.of("refreshToken", refresh))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String refresh2 = objectMapper.readTree(rotated.getResponse().getContentAsString()).get("refreshToken").asText();
+        String refresh2 = objectMapper.readTree(rotated.getResponse().getContentAsString()).get("refreshToken").asString();
         mockMvc.perform(post("/auth/logout")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("refreshToken", refresh2))))
@@ -144,7 +141,7 @@ class AuthAuditIntegrationTest {
                         .content(json(Map.of("organisationId", orgId, "identifier", "gary", "identifierType", "USERNAME", "password", "orgpass1"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String refresh = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asText();
+        String refresh = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asString();
 
         mockMvc.perform(post(platform + "/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -196,7 +193,7 @@ class AuthAuditIntegrationTest {
                         .content(json(Map.of("organisationId", orgId, "identifier", "heidi", "identifierType", "USERNAME", "password", "orgpass1"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String refresh1 = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asText();
+        String refresh1 = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asString();
 
         // rotate, then present the rotated (now revoked) token again
         mockMvc.perform(post(platform + "/auth/refresh")
@@ -225,19 +222,17 @@ class AuthAuditIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "Audit Platform", "platformSlug", slug))))
+                                "platformName", "Audit Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private String bearer(String token) {

@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth;
 
+import com.nexxserve.nexxauth.entity.VerificationDelivery;
+import com.nexxserve.nexxauth.repository.OrganisationRepository;
 import com.nexxserve.nexxauth.entity.LogEntry;
 import com.nexxserve.nexxauth.entity.OrganisationRefreshToken;
 import com.nexxserve.nexxauth.entity.OrganisationVerificationToken;
@@ -68,7 +70,7 @@ class TokenSecurityRegressionIntegrationTest {
     private OrganisationVerificationTokenRepository verificationTokenRepository;
 
     @Autowired
-    private com.nexxserve.nexxauth.repository.OrganisationRepository organisationRepository;
+    private OrganisationRepository organisationRepository;
 
     @Autowired
     private LogEntryRepository logEntryRepository;
@@ -98,7 +100,7 @@ class TokenSecurityRegressionIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         String rotatedRaw = objectMapper.readTree(refreshed.getResponse().getContentAsString())
-                .get("refreshToken").asText();
+                .get("refreshToken").asString();
 
         OrganisationRefreshToken rotated = tokenByHash(rotatedRaw);
         assertEquals(original.getSessionId(), rotated.getSessionId(),
@@ -197,7 +199,7 @@ class TokenSecurityRegressionIntegrationTest {
         expired.setOrganisation(organisationRepository.findById(orgId).orElseThrow());
         expired.setPurpose(VerificationPurpose.EMAIL_VERIFICATION);
         expired.setChannel(VerificationChannel.EMAIL);
-        expired.setDelivery(com.nexxserve.nexxauth.entity.VerificationDelivery.OTP);
+        expired.setDelivery(VerificationDelivery.OTP);
         expired.setIdentifier("m2user@nexx.io");
         expired.setTokenHash(RefreshTokens.hash("raw"));
         expired.setExpiresAt(Instant.now().minus(1, ChronoUnit.DAYS));
@@ -266,15 +268,13 @@ class TokenSecurityRegressionIntegrationTest {
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "Security Regression Platform", "platformSlug", slug))))
+                                "platformName", "Security Regression Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {
@@ -294,7 +294,7 @@ class TokenSecurityRegressionIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private void registerOrgUser(String orgAuth, String clientKey, String identifier, String password)
@@ -317,7 +317,7 @@ class TokenSecurityRegressionIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode node = objectMapper.readTree(result.getResponse().getContentAsString());
-        return new OrgTokens(node.get("accessToken").asText(), node.get("refreshToken").asText());
+        return new OrgTokens(node.get("accessToken").asString(), node.get("refreshToken").asString());
     }
 
     private String bearer(String token) {

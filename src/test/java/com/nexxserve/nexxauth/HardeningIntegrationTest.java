@@ -1,34 +1,52 @@
 package com.nexxserve.nexxauth;
 
+import java.util.Base64;
+import com.nexxserve.nexxauth.entity.VerificationChannel;
+import com.nexxserve.nexxauth.entity.VerificationDelivery;
+import com.nexxserve.nexxauth.repository.OrganisationSigningKeyRepository;
+import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Stability audit: every malformed / wrong-typed / out-of-range input the API
- * can receive must produce a clean 4xx (or 401/403/404/405/409/415) — never a
- * 500. This is the "catch all possibilities" guard: if any request slips
- * through to the 500 fallback, the test fails.
+ * Second hardening round: lockout cannot lock the owner out, pre-registered
+ * passwords are dropped when the address owner signs in, client tokens cannot
+ * reconfigure the organisation, platform lockout, signing-key encryption and
+ * revocation, anti-enumeration of code requests, webhook URL rules and
+ * no-store responses.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 class HardeningIntegrationTest {
 
-    private static final String[] SLUGS = {"hd1", "hd2", "hd3", "hd4", "hd5", "hd6"};
+    private static final int LOCKOUT_THRESHOLD = 10;
 
     @Autowired
     private MockMvc mockMvc;
@@ -36,337 +54,409 @@ class HardeningIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    // ------------------------------------------------------------------
-    // 1. Malformed / unreadable bodies
-    // ------------------------------------------------------------------
+    @Autowired
+    private OrganisationSigningKeyRepository signingKeyRepository;
+
+    @MockitoBean
+    private NexxnotifyClient nexxnotifyClient;
+
+    @BeforeEach
+    void resetMock() {
+        clearInvocations(nexxnotifyClient);
+        when(nexxnotifyClient.isConfigured()).thenReturn(true);
+    }
+
+    // --- lockout can't lock the owner out --------------------------------
 
     @Test
-    void malformedBodiesAre400Never500() throws Exception {
-        for (String path : List.of(
-                "/auth/register", "/auth/login", "/auth/refresh",
-                "/auth/logout", "/" + SLUGS[0] + "/auth/register",
-                "/" + SLUGS[0] + "/auth/login")) {
-            mockMvc.perform(post(path)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{ this is not json"))
-                    .andExpect(status().isBadRequest());
+    void lockedAccountCanStillSignInWithACodeAndResetClearsTheLock() throws Exception {
+        Fixture f = otpOrg("hd-lock");
+        registerOrgUser(f.platform, f.orgId, f.clientKey, "owner", "owner@example.com", "passw0rd1");
+        for (int i = 0; i < LOCKOUT_THRESHOLD; i++) {
+            passwordLogin(f.platform, f.orgId, f.clientKey, "owner@example.com", "EMAIL", "wrong-" + i);
         }
-        // missing body entirely
-        mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isBadRequest());
-        // empty JSON object -> validation errors, not 500
-        mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isBadRequest());
-        // JSON null body -> unreadable, not 500
-        mockMvc.perform(post("/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON).content("null"))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void wrongJsonTypesAre400Never500() throws Exception {
-        // organisationId was removed from the external login DTO — it is an
-        // internal-only field (platform console portal flow). A bogus
-        // organisationId field is silently ignored by Jackson; test a missing
-        // required field instead to confirm validation still catches bad input.
-        mockMvc.perform(post("/" + SLUGS[0] + "/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("username", "u",
-                                "password", "password1", "firstName", "F", "lastName", "L"))))
-                .andExpect(status().isBadRequest());
-        // object where string expected (objects can never coerce to String)
-        mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firstName\":{\"x\":1},\"lastName\":\"L\",\"email\":\"a@b.io\","
-                                + "\"password\":\"password1\",\"platformName\":\"P\"}"))
-                .andExpect(status().isBadRequest());
-        // object where boolean expected
-        mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firstName\":\"F\",\"lastName\":\"L\",\"email\":\"a@b.io\","
-                                + "\"password\":\"password1\",\"platformName\":\"P\",\"phone\":{\"x\":1}}"))
-                .andExpect(status().isBadRequest());
-        // object where list of ids expected
-        String boss = registerPlatform("hd-types@nexx.io", SLUGS[0]);
-        long typesOrgId = createOrganisation(boss, SLUGS[0], "Types Org", "types-org");
-        mockMvc.perform(post("/" + SLUGS[0] + "/organisations/" + typesOrgId + "/users")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("firstName", "F", "lastName", "L", "roleIds", "not-a-list"))))
-                .andExpect(status().isBadRequest());
-        // session-settings with wrong type
-        mockMvc.perform(patch("/" + SLUGS[0] + "/organisations/" + typesOrgId + "/session-settings")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"maxSessionsPerUser\":\"many\"}"))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void invalidEnumValuesAre400Never500() throws Exception {
-        String boss = registerPlatform("hd-enum@nexx.io", SLUGS[1]);
-        long enumOrgId = createOrganisation(boss, SLUGS[1], "Enum Org", "enum-org");
-        // invalid permission enum in role create
-        mockMvc.perform(post("/" + SLUGS[1] + "/organisations/" + enumOrgId + "/roles")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Bad\",\"permissions\":[\"NOT_A_REAL_PERMISSION\"]}"))
-                .andExpect(status().isBadRequest());
-        // null element inside the permission set (would otherwise fail the
-        // NOT NULL join-table constraint with a confusing 409)
-        mockMvc.perform(post("/" + SLUGS[1] + "/organisations/" + enumOrgId + "/roles")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"NullPerm\",\"permissions\":[null]}"))
-                .andExpect(status().isBadRequest());
-        // invalid auth type enum
-        mockMvc.perform(patch("/" + SLUGS[1] + "/organisations/" + enumOrgId + "/auth-config")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"authType\":\"INVALID_METHOD\"}"))
-                .andExpect(status().isBadRequest());
-        // invalid role enum on platform user update
-        mockMvc.perform(patch("/users/1")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"role\":\"GOD\"}"))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void outOfRangeValuesAre400Never500() throws Exception {
-        String boss = registerPlatform("hd-range@nexx.io", SLUGS[2]);
-        long rangeOrgId = createOrganisation(boss, SLUGS[2], "Range Org", "range-org");
-        String orgUsers = "/" + SLUGS[2] + "/organisations/" + rangeOrgId + "/users";
-        String org = "/" + SLUGS[2] + "/organisations/" + rangeOrgId;
-
-        // invalid email format
-        mockMvc.perform(post(orgUsers)
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("firstName", "F", "lastName", "L", "email", "not-an-email"))))
-                .andExpect(status().isBadRequest());
-        // oversize first name (101 chars)
-        mockMvc.perform(post(orgUsers)
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("firstName", "x".repeat(101), "lastName", "L"))))
-                .andExpect(status().isBadRequest());
-        // invalid slug pattern + slug too long on organisation create
-        mockMvc.perform(post("/" + SLUGS[2] + "/organisations")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("name", "Slug Org", "slug", "UPPER CASE!"))))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(post("/" + SLUGS[2] + "/organisations")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("name", "Slug Org", "slug", "s".repeat(101)))))
-                .andExpect(status().isBadRequest());
-        // negative password history count
-        mockMvc.perform(patch(org + "/auth-config")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("passwordHistoryCount", -1))))
-                .andExpect(status().isBadRequest());
-        // password history count above the cap
-        mockMvc.perform(patch(org + "/auth-config")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("passwordHistoryCount", 51))))
-                .andExpect(status().isBadRequest());
-        // password expiration beyond the cap
-        mockMvc.perform(patch(org + "/auth-config")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("passwordExpirationDays", 3651))))
-                .andExpect(status().isBadRequest());
-        // session settings below floors
-        mockMvc.perform(patch(org + "/session-settings")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("accessTokenTtlSeconds", 10))))
-                .andExpect(status().isBadRequest());
-        // session settings above the caps
-        mockMvc.perform(patch(org + "/session-settings")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("accessTokenTtlSeconds", 86401))))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(patch(org + "/session-settings")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("refreshTokenTtlSeconds", 31536001L))))
-                .andExpect(status().isBadRequest());
-        // oversize username on update (101 chars)
-        mockMvc.perform(patch(orgUsers + "/1")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("username", "u".repeat(101)))))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void pathAndMethodErrorsNever500() throws Exception {
-        String boss = registerPlatform("hd-path@nexx.io", SLUGS[3]);
-        long pathOrgId = createOrganisation(boss, SLUGS[3], "Path Org", "path-org");
-        String org = "/" + SLUGS[3] + "/organisations/" + pathOrgId;
-
-        // path variable of wrong type
-        mockMvc.perform(get(org + "/users/abc").header("Authorization", bearer(boss)))
-                .andExpect(status().isBadRequest());
-        // unknown route
-        mockMvc.perform(get("/nope/does-not-exist").header("Authorization", bearer(boss)))
-                .andExpect(status().isNotFound());
-        mockMvc.perform(get(org + "/users/999999").header("Authorization", bearer(boss)))
-                .andExpect(status().isNotFound());
-        // method not allowed
-        mockMvc.perform(get("/auth/login"))
-                .andExpect(status().isMethodNotAllowed());
-        // unsupported media type
-        mockMvc.perform(post("/auth/login").contentType(MediaType.TEXT_PLAIN).content("x"))
-                .andExpect(status().isUnsupportedMediaType());
-        // unknown platform slug -> 404
-        mockMvc.perform(get("/no-such-platform").header("Authorization", bearer(boss)))
-                .andExpect(status().isNotFound());
-        // oversized request body -> 413 before it is ever buffered
-        mockMvc.perform(post("/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}")
-                        .header(HttpHeaders.CONTENT_LENGTH, "200000"))
-                .andExpect(status().isPayloadTooLarge());
-    }
-
-    // ------------------------------------------------------------------
-    // 2. Identifier / role edge cases
-    // ------------------------------------------------------------------
-
-    @Test
-    void roleEdgeCasesNever500() throws Exception {
-        String boss = registerPlatform("hd-role@nexx.io", SLUGS[4]);
-        long roleOrgId = createOrganisation(boss, SLUGS[4], "Role Org", "role-org");
-        long otherOrgId = createOrganisation(boss, SLUGS[4], "Other Org", "other-org");
-        String org = "/" + SLUGS[4] + "/organisations/" + roleOrgId;
-        String other = "/" + SLUGS[4] + "/organisations/" + otherOrgId;
-
-        long otherRoleId = createRole(boss, other, "Foreign Role");
-
-        // a role from ANOTHER org must not be assignable
-        mockMvc.perform(post(org + "/users")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("firstName", "F", "lastName", "L",
-                                "username", "bob", "roleIds", List.of(otherRoleId)))))
-                .andExpect(status().isBadRequest());
-
-        // a non-existent role id
-        mockMvc.perform(post(org + "/users")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("firstName", "F", "lastName", "L",
-                                "username", "bob2", "roleIds", List.of(999999L)))))
-                .andExpect(status().isBadRequest());
-
-        // null element inside the roleIds list must not 500
-        mockMvc.perform(post(org + "/users")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firstName\":\"F\",\"lastName\":\"L\",\"username\":\"bob3\",\"roleIds\":[null]}"))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void identifierEdgeCasesNever500() throws Exception {
-        String boss = registerPlatform("hd-id@nexx.io", SLUGS[5]);
-        createOrganisation(boss, SLUGS[5], "Id Org", "id-org");
-        String orgAuth = "/" + SLUGS[5] + "/auth";
-
-        // without X-Client-Id, the org cannot be resolved -> 400, never 500
-        mockMvc.perform(post(orgAuth + "/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("identifier", "x", "password", "y"))))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(post(orgAuth + "/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("username", "u",
-                                "password", "p".repeat(1000), "firstName", "F", "lastName", "L"))))
-                .andExpect(status().isBadRequest());
-    }
-
-    // ------------------------------------------------------------------
-    // 3. Auth / token edge cases
-    // ------------------------------------------------------------------
-
-    @Test
-    void tokenEdgeCasesNever500() throws Exception {
-        // garbage / truncated / wrong-shaped bearer tokens
-        for (String token : List.of(
-                "garbage.token.here", "abc", "Bearer", "a.b", "a.b.c.d",
-                "eyJ.eyJ.eyJ", "  ")) {
-            mockMvc.perform(get("/auth/me").header("Authorization", "Bearer " + token))
-                    .andExpect(status().isUnauthorized());
-        }
-        // garbage refresh tokens
-        mockMvc.perform(post("/auth/refresh")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("refreshToken", "not-a-token"))))
+        // Locked for passwords, even the right one.
+        passwordLogin(f.platform, f.orgId, f.clientKey, "owner@example.com", "EMAIL", "passw0rd1")
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(post("/" + SLUGS[0] + "/auth/refresh")
+
+        // The owner signs in with a code sent to their inbox.
+        clearInvocations(nexxnotifyClient);
+        requestLoginOtp(f, "owner@example.com");
+        otpLogin(f.platform, f.orgId, f.clientKey, "owner@example.com", capturedOtp())
+                .andExpect(status().isOk());
+
+        // ...and a password reset lifts the lock.
+        clearInvocations(nexxnotifyClient);
+        MvcResult req = mockMvc.perform(post(f.platform + "/auth/verifications/request")
+                        .header("X-Client-Id", f.clientKey)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("refreshToken", "not-a-token"))))
-                .andExpect(status().isUnauthorized());
-        // platform token must not work on org routes, org token must not work
-        // on platform routes (both just 401, never 500)
-        MvcResult reg = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("firstName", "T", "lastName", "K",
-                                "email", "hd-token@nexx.io", "password", "password1",
-                                "platformName", "Token Co", "platformSlug", "token-co"))))
-                .andExpect(status().isCreated())
+                        .content(json(Map.of("organisationId", f.orgId, "identifier", "owner@example.com",
+                                "channel", "EMAIL", "purpose", "PASSWORD_RESET", "delivery", "OTP"))))
+                .andExpect(status().isOk())
                 .andReturn();
-        String platformToken = objectMapper.readTree(reg.getResponse().getContentAsString())
-                .get("accessToken").asText();
-        mockMvc.perform(get("/token-co/organisations")
-                        .header("Authorization", bearer(platformToken)))
+        String resetToken = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asString();
+        mockMvc.perform(post(f.platform + "/auth/password-reset/confirm")
+                        .header("X-Client-Id", f.clientKey)
+                        .header("Authorization", bearer(resetToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("organisationId", f.orgId, "identifier", "owner@example.com",
+                                "channel", "EMAIL", "token", capturedOtp(), "newPassword", "n3wpassword"))))
+                .andExpect(status().is2xxSuccessful());
+        passwordLogin(f.platform, f.orgId, f.clientKey, "owner@example.com", "EMAIL", "n3wpassword")
                 .andExpect(status().isOk());
     }
 
-    // --- helpers ---
+    // --- pre-registration with someone else's address --------------------
+
+    @Test
+    void addressOwnerSigningInByCodeDropsAPasswordSomeoneElseSet() throws Exception {
+        Fixture f = otpOrg("hd-claim");
+        // The attacker registers the victim's address with their own password.
+        registerOrgUser(f.platform, f.orgId, f.clientKey, "squatter", "victim@example.com", "attackerpw1");
+        MvcResult attackerLogin = passwordLogin(f.platform, f.orgId, f.clientKey,
+                "victim@example.com", "EMAIL", "attackerpw1").andExpect(status().isOk()).andReturn();
+        String attackerRefresh = objectMapper.readTree(attackerLogin.getResponse().getContentAsString())
+                .get("refreshToken").asString();
+
+        // The real owner signs in with a code from their inbox.
+        clearInvocations(nexxnotifyClient);
+        requestLoginOtp(f, "victim@example.com");
+        otpLogin(f.platform, f.orgId, f.clientKey, "victim@example.com", capturedOtp())
+                .andExpect(status().isOk());
+
+        // The attacker's password and session are gone.
+        passwordLogin(f.platform, f.orgId, f.clientKey, "victim@example.com", "EMAIL", "attackerpw1")
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post(f.platform + "/auth/refresh")
+                        .header("X-Client-Id", f.clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("refreshToken", attackerRefresh))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void passwordOfAnOwnerWhoAlreadyProvedTheAddressIsKept() throws Exception {
+        Fixture f = otpOrg("hd-keep");
+        registerOrgUser(f.platform, f.orgId, f.clientKey, "keeper", "keeper@example.com", "keeperpw1");
+        // First code sign-in confirms the address and drops the unproven password...
+        clearInvocations(nexxnotifyClient);
+        requestLoginOtp(f, "keeper@example.com");
+        otpLogin(f.platform, f.orgId, f.clientKey, "keeper@example.com", capturedOtp()).andExpect(status().isOk());
+        // ...a password chosen by the proven owner (reset) is then kept across code sign-ins.
+        clearInvocations(nexxnotifyClient);
+        MvcResult req = mockMvc.perform(post(f.platform + "/auth/verifications/request")
+                        .header("X-Client-Id", f.clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("organisationId", f.orgId, "identifier", "keeper@example.com",
+                                "channel", "EMAIL", "purpose", "PASSWORD_RESET", "delivery", "OTP"))))
+                .andExpect(status().isOk()).andReturn();
+        String resetToken = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asString();
+        mockMvc.perform(post(f.platform + "/auth/password-reset/confirm")
+                        .header("X-Client-Id", f.clientKey)
+                        .header("Authorization", bearer(resetToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("organisationId", f.orgId, "identifier", "keeper@example.com",
+                                "channel", "EMAIL", "token", capturedOtp(), "newPassword", "ownerpw123"))))
+                .andExpect(status().is2xxSuccessful());
+        clearInvocations(nexxnotifyClient);
+        requestLoginOtp(f, "keeper@example.com");
+        otpLogin(f.platform, f.orgId, f.clientKey, "keeper@example.com", capturedOtp()).andExpect(status().isOk());
+        passwordLogin(f.platform, f.orgId, f.clientKey, "keeper@example.com", "EMAIL", "ownerpw123")
+                .andExpect(status().isOk());
+    }
+
+    // --- client static tokens --------------------------------------------
+
+    @Test
+    void clientTokenManagesUsersButNotTheSchemaOrOtherClients() throws Exception {
+        Fixture f = otpOrg("hd-client");
+        MvcResult server = mockMvc.perform(post(f.org + "/clients")
+                        .header("Authorization", bearer(f.boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("name", "Backend", "type", "SERVER"))))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andReturn();
+        JsonNode created = objectMapper.readTree(server.getResponse().getContentAsString());
+        String key = created.get("clientKey").asString();
+        String token = created.get("token").asString();
+
+        mockMvc.perform(post(f.org + "/users")
+                        .header("X-Client-Id", key).header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("firstName", "C", "lastName", "U", "username", "made-by-client",
+                                "password", "passw0rd1"))))
+                .andExpect(status().isCreated());
+        mockMvc.perform(get(f.org + "/user-fields")
+                        .header("X-Client-Id", key).header("Authorization", bearer(token)))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(f.org + "/user-fields")
+                        .header("X-Client-Id", key).header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("key", "nickname", "fieldType", "STRING"))))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(f.org + "/clients")
+                        .header("X-Client-Id", key).header("Authorization", bearer(token)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(f.org + "/clients")
+                        .header("X-Client-Id", key).header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("name", "Rogue", "type", "SERVER"))))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(f.org + "/keys/rotate")
+                        .header("X-Client-Id", key).header("Authorization", bearer(token)))
+                .andExpect(status().isForbidden());
+    }
+
+    // --- platform console lockout ----------------------------------------
+
+    @Test
+    void platformAccountLocksAfterRepeatedBadPasswords() throws Exception {
+        registerPlatform("hd-plat@nexx.io", "hd-plat");
+        for (int i = 0; i < LOCKOUT_THRESHOLD; i++) {
+            // A different IP every time: the per-IP rate limit never applies.
+            String ip = "10.9.0." + (i + 1);
+            mockMvc.perform(post("/auth/login")
+                            .with(r -> { r.setRemoteAddr(ip); return r; })
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(Map.of("email", "hd-plat@nexx.io", "password", "wrong-" + i))))
+                    .andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/auth/login")
+                        .with(r -> { r.setRemoteAddr("10.9.1.1"); return r; })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("email", "hd-plat@nexx.io", "password", "password1"))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // --- signing keys ----------------------------------------------------
+
+    @Test
+    void privateSigningKeysAreEncryptedAtRest() throws Exception {
+        Fixture f = otpOrg("hd-enc");
+        registerOrgUser(f.platform, f.orgId, f.clientKey, "enc", "enc@example.com", "passw0rd1");
+        loginPassword(f.platform, f.orgId, f.clientKey, "enc@example.com", "EMAIL", "passw0rd1");
+        assertThat(signingKeyRepository.findByOrganisationIdOrderByCreatedAtAsc(f.orgId))
+                .isNotEmpty()
+                .allSatisfy(k -> assertThat(k.getPrivateKey()).startsWith("enc:v2:"));
+    }
+
+    @Test
+    void revokedKeyStopsVerifyingAtOnceAndLeavesTheKeyList() throws Exception {
+        Fixture f = otpOrg("hd-revoke");
+        registerOrgUser(f.platform, f.orgId, f.clientKey, "rev", "rev@example.com", "passw0rd1");
+        String access = loginPassword(f.platform, f.orgId, f.clientKey, "rev@example.com", "EMAIL", "passw0rd1");
+        mockMvc.perform(get(f.org + "/users/me").header("Authorization", bearer(access)))
+                .andExpect(status().isOk());
+        String kid = objectMapper.readTree(Base64.getUrlDecoder().decode(access.split("\\.")[0]))
+                .get("kid").asString();
+
+        mockMvc.perform(post(f.org + "/keys/" + kid + "/revoke").header("Authorization", bearer(f.boss)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+
+        mockMvc.perform(get(f.org + "/users/me").header("Authorization", bearer(access)))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get(f.org + "/keys").header("Authorization", bearer(f.boss)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.kid == '" + kid + "')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.active == true)]").isNotEmpty());
+        // Signing continues with the new key.
+        String fresh = loginPassword(f.platform, f.orgId, f.clientKey, "rev@example.com", "EMAIL", "passw0rd1");
+        mockMvc.perform(get(f.org + "/users/me").header("Authorization", bearer(fresh)))
+                .andExpect(status().isOk());
+    }
+
+    // --- enumeration -----------------------------------------------------
+
+    @Test
+    void codeRequestsDoNotRevealWhetherAnAddressHasAnAccount() throws Exception {
+        Fixture f = otpOrg("hd-enum");
+        enable(f.platform, f.orgId, f.boss, Map.of("emailVerificationEnabled", true));
+        registerOrgUser(f.platform, f.orgId, f.clientKey, "known", "known@example.com", "passw0rd1");
+
+        for (String purpose : new String[]{"LOGIN_OTP", "EMAIL_VERIFICATION", "PASSWORD_RESET"}) {
+            clearInvocations(nexxnotifyClient);
+            mockMvc.perform(post(f.platform + "/auth/verifications/request")
+                            .header("X-Client-Id", f.clientKey)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(Map.of("organisationId", f.orgId, "identifier", "nobody@example.com",
+                                    "channel", "EMAIL", "purpose", purpose, "delivery", "OTP"))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                    .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
+            // ...but nothing is sent to an address nobody registered.
+            verify(nexxnotifyClient, never()).sendForOrganisation(any(), any(), any(), anyString(), any());
+        }
+        verifyEmail(f.platform, f.orgId, f.clientKey, "nobody@example.com", "123456")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid or expired code"));
+        verifyEmail(f.platform, f.orgId, f.clientKey, "known@example.com", "123456")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid or expired code"));
+    }
+
+    // --- webhook URL -----------------------------------------------------
+
+    @Test
+    void organisationWebhookUrlMustBePublicHttps() throws Exception {
+        Fixture f = otpOrg("hd-hook");
+        for (String bad : new String[]{"http://example.com/hook", "https://localhost/hook",
+                "https://user:pw@example.com/hook", "not a url"}) {
+            mockMvc.perform(patch(f.org).header("Authorization", bearer(f.boss))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(Map.of("webhookUrl", bad))))
+                    .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(patch(f.org).header("Authorization", bearer(f.boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("webhookUrl", "https://hooks.example.com/nexxauth"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.webhookUrl").value("https://hooks.example.com/nexxauth"));
+        mockMvc.perform(patch(f.org).header("Authorization", bearer(f.boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("webhookUrl", ""))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.webhookUrl").doesNotExist());
+    }
+
+    private record Fixture(String platform, long orgId, String org, String clientKey, String boss) {
+    }
+
+    /** A platform + org with OTP sign-in by email enabled and a WEB client. */
+    private Fixture otpOrg(String slug) throws Exception {
+        String boss = registerPlatform(slug + "@nexx.io", slug);
+        String platform = "/" + slug;
+        long orgId = createOrganisation(boss, platform, "Org " + slug, "org");
+        String org = platform + "/organisations/" + orgId;
+        String clientKey = createClient(boss, org);
+        enable(platform, orgId, boss, Map.of("otpLoginEnabled", true, "passwordResetEnabled", true));
+        enableEmailLogin(boss, org);
+        return new Fixture(platform, orgId, org, clientKey, boss);
+    }
+
+    private String requestLoginOtp(Fixture f, String email) throws Exception {
+        MvcResult result = mockMvc.perform(post(f.platform + "/auth/verifications/request")
+                        .header("X-Client-Id", f.clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("organisationId", f.orgId, "identifier", email,
+                                "channel", "EMAIL", "purpose", "LOGIN_OTP", "delivery", "OTP"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
+    }
+
+    private tools.jackson.databind.JsonNode jwtPayload(String jwt) {
+        String payload = jwt.split("\\.")[1];
+        return objectMapper.readTree(Base64.getUrlDecoder().decode(payload));
+    }
+
+    private static String wrong(String code) {
+        // Same length, different value.
+        char last = code.charAt(code.length() - 1);
+        return code.substring(0, code.length() - 1) + (last == '0' ? '1' : '0');
+    }
+
+    private org.springframework.test.web.servlet.ResultActions otpLogin(String platform, long orgId, String clientKey,
+                                                                        String identifier, String code) throws Exception {
+        return mockMvc.perform(post(platform + "/auth/login")
+                .header("X-Client-Id", clientKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("organisationId", orgId, "identifier", identifier,
+                        "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions verifyEmail(String platform, long orgId, String clientKey,
+                                                                           String identifier, String code) throws Exception {
+        return mockMvc.perform(post(platform + "/auth/verifications/verify")
+                .header("X-Client-Id", clientKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("organisationId", orgId, "identifier", identifier,
+                        "purpose", "EMAIL_VERIFICATION", "code", code))));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions passwordLogin(String platform, long orgId, String clientKey,
+                                                                             String identifier, String identifierType,
+                                                                             String password) throws Exception {
+        return mockMvc.perform(post(platform + "/auth/login")
+                .header("X-Client-Id", clientKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("organisationId", orgId, "identifier", identifier,
+                        "identifierType", identifierType, "password", password))));
+    }
+
+    private String loginPassword(String platform, long orgId, String clientKey, String identifier,
+                                 String identifierType, String password) throws Exception {
+        MvcResult result = passwordLogin(platform, orgId, clientKey, identifier, identifierType, password)
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
+    }
+
+    private void registerOrgUser(String platform, long orgId, String clientKey, String username, String email,
+                                 String password) throws Exception {
+        mockMvc.perform(post(platform + "/auth/register")
+                        .header("X-Client-Id", clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("organisationId", orgId, "username", username, "email", email,
+                                "password", password, "firstName", "F", "lastName", "L"))))
+                .andExpect(status().isCreated());
+    }
+
+    private void enableEmailLogin(String boss, String org) throws Exception {
+        mockMvc.perform(patch(org)
+                        .header("Authorization", bearer(boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("emailCanLogin", true))))
+                .andExpect(status().isOk());
+    }
+
+    private void enable(String platform, long orgId, String boss, Map<String, Object> flags) throws Exception {
+        mockMvc.perform(patch(platform + "/organisations/" + orgId + "/auth-config")
+                        .header("Authorization", bearer(boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(flags)))
+                .andExpect(status().isOk());
+    }
+
+    @SuppressWarnings("unchecked")
+    private String capturedOtp() {
+        ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
+        verify(nexxnotifyClient).sendForOrganisation(any(), eq(VerificationDelivery.OTP),
+                any(VerificationChannel.class), anyString(), variables.capture());
+        return (String) variables.getValue().get("code");
+    }
+
+    private String createClient(String boss, String org) throws Exception {
+        MvcResult result = mockMvc.perform(post(org + "/clients")
+                        .header("Authorization", bearer(boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("name", "Test Client", "type", "WEB"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
+    }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "firstName", "F", "lastName", "L",
-                                "email", email, "password", "password1",
-                                "platformName", "Hardening Platform", "platformSlug", slug))))
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of("firstName", "F", "lastName", "L", "email", email,
+                                "password", "password1", "platformName", "Review " + slug,
+                                "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
-    private long createOrganisation(String boss, String slug, String name, String orgSlug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/" + slug + "/organisations")
+    private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {
+        MvcResult result = mockMvc.perform(post(platform + "/organisations")
                         .header("Authorization", bearer(boss))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("name", name, "slug", orgSlug))))
+                        .content(json(Map.of("name", name, "slug", slug))))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
     }
 
-    private long createRole(String boss, String org, String name) throws Exception {
-        MvcResult result = mockMvc.perform(post(org + "/roles")
-                        .header("Authorization", bearer(boss))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("name", name, "permissions", List.of()))))
-                .andExpect(status().isCreated())
-                .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
-    }
-
-    private String bearer(String token) {
+    private static String bearer(String token) {
         return "Bearer " + token;
     }
 

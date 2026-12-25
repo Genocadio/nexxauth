@@ -120,7 +120,7 @@ export function OrgFieldDialog({ platformSlug, organisationId, open, onOpenChang
             </Select>
           </FormField>
           {isEdit && field && form.values.fieldType !== field.fieldType ? (
-            <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-600">
+            <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
               Changing the value type is rejected while users still have values for this field —
               clear the field&apos;s values first, then change the type.
             </p>

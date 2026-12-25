@@ -9,7 +9,13 @@
  */
 
 import { decodeJwtPayload } from "@/lib/jwt";
-import type { OrganisationUserResponse, OrgAuthResponse, VerificationRequestResponse } from "@/types/api";
+import type {
+  OrganisationUserResponse,
+  OrgAuthResponse,
+  OrgSessionResponse,
+  PageResponse,
+  VerificationRequestResponse,
+} from "@/types/api";
 import type {
   DeleteOwnAccountRequest,
   LogoutRequest,
@@ -111,16 +117,16 @@ export function serverOrgLogin(
   return postJson<OrgAuthResponse>(`/${platformSlug}/auth/login`, body, undefined, headers);
 }
 
-/** POST /{slug}/auth/refresh — rotates the refresh token. */
+/** POST /{slug}/auth/refresh — rotates the refresh token; a refresh always yields a session. */
 export function serverOrgRefresh(
   platformSlug: string,
   refreshToken: string,
   userAgent?: string,
-): Promise<ApiResult<OrgAuthResponse>> {
+): Promise<ApiResult<OrgSessionResponse>> {
   const body: RefreshTokenRequest = { refreshToken };
   const headers: Record<string, string> = {};
   if (userAgent) headers["User-Agent"] = userAgent;
-  return postJson<OrgAuthResponse>(`/${platformSlug}/auth/refresh`, body, undefined, headers);
+  return postJson<OrgSessionResponse>(`/${platformSlug}/auth/refresh`, body, undefined, headers);
 }
 
 /** POST /{slug}/auth/logout — best effort (204 on success). */
@@ -175,6 +181,9 @@ async function deleteJson<T>(path: string, token: string, body?: unknown): Promi
   return { ok: true, data: (await res.json()) as T };
 }
 
+/** How many of their own sessions the profile page lists. */
+const OWN_SESSIONS_SHOWN = 50;
+
 /** Session info returned by the backend. */
 export interface OrgSessionInfo {
   sessionId: string;
@@ -189,15 +198,15 @@ export interface OrgSessionInfo {
   tokenCount: number;
 }
 
-/** GET /{slug}/organisations/{orgId}/sessions?userId={userId} */
+/** GET /{slug}/organisations/{orgId}/sessions?userId={userId}: the user's own sessions, newest first, a page at a time. */
 export async function serverOrgSessions(
   platformSlug: string,
   organisationId: number,
   userId: number,
   accessToken: string,
-): Promise<ApiResult<OrgSessionInfo[]>> {
-  return getJson<OrgSessionInfo[]>(
-    `/${platformSlug}/organisations/${organisationId}/sessions?userId=${userId}`,
+): Promise<ApiResult<PageResponse<OrgSessionInfo>>> {
+  return getJson<PageResponse<OrgSessionInfo>>(
+    `/${platformSlug}/organisations/${organisationId}/sessions?userId=${userId}&size=${OWN_SESSIONS_SHOWN}`,
     accessToken,
   );
 }
@@ -227,18 +236,5 @@ export function serverOrgDeleteAccount(
     `/${platformSlug}/organisations/${organisationId}/users/me`,
     accessToken,
     body,
-  );
-}
-
-/** DELETE /{slug}/organisations/{orgId}/sessions/{sessionId} */
-export async function serverOrgRevokeSession(
-  platformSlug: string,
-  organisationId: number,
-  sessionId: string,
-  accessToken: string,
-): Promise<ApiResult<void>> {
-  return deleteJson<void>(
-    `/${platformSlug}/organisations/${organisationId}/sessions/${sessionId}`,
-    accessToken,
   );
 }

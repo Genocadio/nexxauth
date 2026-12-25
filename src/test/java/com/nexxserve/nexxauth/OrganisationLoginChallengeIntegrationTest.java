@@ -2,8 +2,7 @@ package com.nexxserve.nexxauth;
 
 import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
-import com.nexxserve.nexxauth.entity.VerificationPurpose;
-import com.nexxserve.nexxauth.service.NexxbotifyClient;
+import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -32,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Server-sent login challenges: 2FA after password, verify-at-next-login
  * flags set by an admin, register-required verification gating, and the
  * organisation-wide verification-mode default. The OTP/link values are
- * captured from the mocked {@link NexxbotifyClient} and replayed as the code
+ * captured from the mocked {@link NexxnotifyClient} and replayed as the code
  * or link the "user" receives.
  */
 @SpringBootTest
@@ -48,15 +47,15 @@ class OrganisationLoginChallengeIntegrationTest {
     private ObjectMapper objectMapper;
 
     @MockitoBean
-    private NexxbotifyClient nexxbotifyClient;
+    private NexxnotifyClient nexxnotifyClient;
 
     @BeforeEach
     void resetMock() {
-        clearInvocations(nexxbotifyClient);
+        clearInvocations(nexxnotifyClient);
         // The login-challenge flows deliver OTPs through the notification
         // service; the tests exercise the happy path, so the mock is treated
         // as configured.
-        when(nexxbotifyClient.isConfigured()).thenReturn(true);
+        when(nexxnotifyClient.isConfigured()).thenReturn(true);
     }
 
     @Test
@@ -67,7 +66,8 @@ class OrganisationLoginChallengeIntegrationTest {
         String org = platform + "/organisations/" + orgId;
         String orgAuth = platform + "/auth";
         String clientKey = createClient(boss, org, "Test Client");
-        enable(platform, orgId, boss, Map.of("twoFactorEnabled", true));
+        enable(platform, orgId, boss, Map.of("twoFactorEnabled", true,
+                "emailVerificationEnabled", false));
 
         registerUser(orgAuth, clientKey, orgId, "ch2fa", "ch2fa@example.com", "passw0rd1");
 
@@ -80,14 +80,15 @@ class OrganisationLoginChallengeIntegrationTest {
                                 "identifierType", "USERNAME",
                                 "password", "passw0rd1"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.expiresInSeconds").value(300))
                 .andExpect(jsonPath("$.actions[0]").value("OTP_NEEDED"))
                 .andReturn();
 
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("actionToken").asString();
         String code = capturedCode();
 
         // solving via VERIFY mode with action token bearer issues the full session
@@ -103,7 +104,7 @@ class OrganisationLoginChallengeIntegrationTest {
                 .andExpect(jsonPath("$.user.username").value("ch2fa"))
                 .andReturn();
 
-        String token = objectMapper.readTree(solved.getResponse().getContentAsString()).get("accessToken").asText();
+        String token = objectMapper.readTree(solved.getResponse().getContentAsString()).get("accessToken").asString();
         mockMvc.perform(get(org + "/users/me").header("Authorization", bearer(token)))
                 .andExpect(status().isOk());
     }
@@ -116,7 +117,8 @@ class OrganisationLoginChallengeIntegrationTest {
         String org = platform + "/organisations/" + orgId;
         String orgAuth = platform + "/auth";
         String clientKey = createClient(boss, org, "Test Client");
-        enable(platform, orgId, boss, Map.of("twoFactorEnabled", true));
+        enable(platform, orgId, boss, Map.of("twoFactorEnabled", true,
+                "emailVerificationEnabled", false));
 
         registerUser(orgAuth, clientKey, orgId, "ch2fa2", "ch2fa2@example.com", "passw0rd1");
 
@@ -127,13 +129,16 @@ class OrganisationLoginChallengeIntegrationTest {
                                 "identifierType", "USERNAME",
                                 "password", "passw0rd1"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.accessToken").doesNotExist())
+                .andExpect(jsonPath("$.tokenType").doesNotExist())
                 .andExpect(jsonPath("$.actions[0]").value("OTP_NEEDED"))
                 .andReturn();
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("actionToken").asString();
         String code = capturedCode();
-        clearInvocations(nexxbotifyClient);
+        clearInvocations(nexxnotifyClient);
 
         // a wrong code is rejected...
         mockMvc.perform(post(orgAuth + "/login")
@@ -190,13 +195,14 @@ class OrganisationLoginChallengeIntegrationTest {
                                 "identifierType", "USERNAME",
                                 "password", "passw0rd1"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.actions[0]").value("VERIFY_EMAIL"))
                 .andReturn();
 
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("actionToken").asString();
         String code = capturedCode();
 
         MvcResult solved = mockMvc.perform(post(orgAuth + "/login")
@@ -209,7 +215,7 @@ class OrganisationLoginChallengeIntegrationTest {
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
                 .andExpect(jsonPath("$.user.emailVerified").value(true))
                 .andReturn();
-        String token = objectMapper.readTree(solved.getResponse().getContentAsString()).get("accessToken").asText();
+        String token = objectMapper.readTree(solved.getResponse().getContentAsString()).get("accessToken").asString();
 
         // a subsequent login is a plain password login again (flag consumed)
         mockMvc.perform(post(orgAuth + "/login")
@@ -249,7 +255,8 @@ class OrganisationLoginChallengeIntegrationTest {
                                 "email", "chgate@example.com", "password", "passw0rd1",
                                 "firstName", "C", "lastName", "G"))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.user.emailVerified").value(false))
                 .andExpect(jsonPath("$.actions[0]").value("VERIFY_EMAIL"));
@@ -280,7 +287,7 @@ class OrganisationLoginChallengeIntegrationTest {
     void twoFactorLoginIsLockedWhenNotifierNotConfigured() throws Exception {
         // Without a notification service the 2FA code cannot be sent, so the
         // login is rejected with a clear error instead of a send failure.
-        when(nexxbotifyClient.isConfigured()).thenReturn(false);
+        when(nexxnotifyClient.isConfigured()).thenReturn(false);
         String platform = "/" + SLUGS[5];
         String boss = registerPlatform("ch-lock-boss@nexx.io", SLUGS[5]);
         long orgId = createOrganisation(boss, platform, "Locked 2fa Org", "locked2fa-org");
@@ -328,7 +335,7 @@ class OrganisationLoginChallengeIntegrationTest {
                 .andExpect(jsonPath("$.verified").value(true));
 
         // an explicit delivery on the request still overrides the org default
-        clearInvocations(nexxbotifyClient);
+        clearInvocations(nexxnotifyClient);
         mockMvc.perform(post(orgAuth + "/verifications/request")
                         .header("X-Client-Id", clientKey)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -402,14 +409,15 @@ class OrganisationLoginChallengeIntegrationTest {
                         .content(json(Map.of("organisationId", orgId, "identifier", "enfuser",
                                 "identifierType", "USERNAME", "password", "passw0rd1"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.expiresInSeconds").value(300))
                 .andExpect(jsonPath("$.actions[0]").value("VERIFY_EMAIL"))
                 .andReturn();
 
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("actionToken").asString();
         String code = capturedCode();
 
         // Completing verification grants normal tokens
@@ -460,13 +468,14 @@ class OrganisationLoginChallengeIntegrationTest {
                                 "email", "gatednew@example.com", "password", "passw0rd1",
                                 "firstName", "G", "lastName", "N"))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.actions[0]").value("VERIFY_EMAIL"))
                 .andReturn();
 
         String regActionToken = objectMapper.readTree(newReg.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("actionToken").asString();
         String code = capturedCode();
 
         // 4a. While gated by VERIFY_EMAIL, the action token can read /users/me to inspect profile/addresses,
@@ -518,7 +527,7 @@ class OrganisationLoginChallengeIntegrationTest {
     @SuppressWarnings("unchecked")
     private String capturedCode() {
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.OTP),
+        verify(nexxnotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.OTP),
                 org.mockito.ArgumentMatchers.any(VerificationChannel.class),
                 org.mockito.ArgumentMatchers.anyString(), variables.capture());
         return (String) variables.getValue().get("code");
@@ -527,7 +536,7 @@ class OrganisationLoginChallengeIntegrationTest {
     @SuppressWarnings("unchecked")
     private String capturedLink() {
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.LINK),
+        verify(nexxnotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.LINK),
                 org.mockito.ArgumentMatchers.any(VerificationChannel.class),
                 org.mockito.ArgumentMatchers.anyString(), variables.capture());
         return (String) variables.getValue().get("link");
@@ -544,19 +553,17 @@ class OrganisationLoginChallengeIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "Challenge Platform", "platformSlug", slug))))
+                                "platformName", "Challenge Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {

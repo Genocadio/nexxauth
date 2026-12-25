@@ -2,8 +2,8 @@ import { expect, seedOrganisation, test } from "./fixtures";
 
 test.describe("docs (context-aware API documentation)", () => {
   // The docs are public — the pages render from GET /{platformSlug}/organisations/{id}/docs/context.
-  const docsUrl = (platform: { session: { user: { platform: { slug: string } } } }, orgId: number, path = "") =>
-    `/docs/${platform.session.user.platform.slug}/${orgId}${path}`;
+  const docsUrl = (platform: { platformSlug: string }, orgId: number, path = "") =>
+    `/docs/${platform.platformSlug}/${orgId}${path}`;
 
   test("renders the docs overview from /docs/context", async ({ page, platform }) => {
     const org = await seedOrganisation(platform);
@@ -12,7 +12,7 @@ test.describe("docs (context-aware API documentation)", () => {
     await expect(page.getByRole("heading", { name: `${org.name} API Documentation` })).toBeVisible();
     // Base URL snippet uses the platform slug served by the context response.
     await expect(
-      page.getByText(`https://your-api-domain.com/${platform.session.user.platform.slug}`)
+      page.getByText(`https://your-api-domain.com/${platform.platformSlug}`)
     ).toBeVisible();
   });
 
@@ -22,7 +22,7 @@ test.describe("docs (context-aware API documentation)", () => {
     await page.goto(docsUrl(platform, org.id));
     await page.getByRole("link", { name: "Quick Start" }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/docs/${platform.session.user.platform.slug}/${org.id}/quickstart$`));
+    await expect(page).toHaveURL(new RegExp(`/docs/${platform.platformSlug}/${org.id}/quickstart$`));
     await expect(page.getByRole("heading", { name: "Quick Start" })).toBeVisible();
     await expect(page.getByText("1. Get Your Client Credentials")).toBeVisible();
   });

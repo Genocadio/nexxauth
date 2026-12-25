@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Lightweight health snapshot for an organisation: counts that let the UI
  * render a health score bar without loading the full org detail.
@@ -13,8 +15,8 @@ public record OrganisationHealthResponse(
         int apiClients,
         int score,
         /** Previous score from ~7 days ago, or null if no history exists. */
-        Integer previousScore,
+        @Nullable Integer previousScore,
         /** Trend direction: UP, DOWN, SAME, or null if no comparison possible. */
-        String trend
+        @Nullable String trend
 ) {
 }

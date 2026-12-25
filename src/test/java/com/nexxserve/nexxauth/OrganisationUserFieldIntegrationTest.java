@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth;
 
+import java.util.HashMap;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -84,7 +85,7 @@ class OrganisationUserFieldIntegrationTest {
                 .andExpect(jsonPath("$.metadata['employee-id']").value("EMP123"));
 
         // partial update: touched keys only; null removes a key
-        java.util.Map<String, Object> partialMetadata = new java.util.HashMap<>();
+        Map<String, Object> partialMetadata = new HashMap<>();
         partialMetadata.put("employee-id", "EMP456");
         partialMetadata.put("joined", null);
         mockMvc.perform(patch(org + "/users/" + henry)
@@ -411,15 +412,13 @@ class OrganisationUserFieldIntegrationTest {
     // --- helpers ---
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "User Field Platform", "platformSlug", slug))))
+                                "platformName", "User Field Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform) throws Exception {
@@ -439,7 +438,7 @@ class OrganisationUserFieldIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private long createField(String boss, String org, String key, String type, boolean loginEnabled)
@@ -503,7 +502,7 @@ class OrganisationUserFieldIntegrationTest {
                         .content(json(Map.of("identifier", identifier, "identifierType", "USERNAME", "password", password))))
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long getId(MvcResult result, String path) throws Exception {

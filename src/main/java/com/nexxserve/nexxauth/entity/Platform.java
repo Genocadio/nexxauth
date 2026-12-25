@@ -2,16 +2,13 @@ package com.nexxserve.nexxauth.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
- * A tenant / workspace. Created at signup, identified by a unique slug.
+ * A tenant / workspace, identified by a unique slug. Created by an account,
+ * which becomes its first super user; others join through invitations.
  */
 @Getter
 @Setter
@@ -24,7 +21,4 @@ public class Platform extends BaseEntity {
 
     @Column(name = "slug", nullable = false, unique = true, length = 100)
     private String slug;
-
-    @OneToMany(mappedBy = "platform")
-    private List<PlatformUser> users = new ArrayList<>();
 }

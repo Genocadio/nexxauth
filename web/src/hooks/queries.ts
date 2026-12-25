@@ -3,17 +3,25 @@
 import { useQuery } from "@tanstack/react-query";
 import { authApi } from "@/api/auth";
 import { organisationsApi } from "@/api/organisations";
-import { sessionsApi } from "@/api/sessions";
+import { sessionsApi, type SessionListParams } from "@/api/sessions";
 import { platformApi } from "@/api/platform";
 import { servicesApi } from "@/api/services";
 import { queryKeys } from "@/lib/query-keys";
+import { platformSlugOf, platformsOf } from "@/store/authSlice";
 import { selectPlatformSession, useAppSelector } from "@/store/store";
 import type { OrgUserListParams } from "@/types/requests";
 
-/** Platform slug of the current platform session (undefined when logged out). */
+/** Slug of the platform the console is working in (undefined when logged
+ * out or when the account has no platform yet). */
 export function usePlatformSlug(): string | undefined {
+  return platformSlugOf(useAppSelector(selectPlatformSession));
+}
+
+/** The signed-in account's role in the platform the console is working in. */
+export function usePlatformRole() {
   const session = useAppSelector(selectPlatformSession);
-  return session?.user.platform.slug;
+  const slug = platformSlugOf(session);
+  return platformsOf(session).find((p) => p.slug === slug)?.role;
 }
 
 // ---------------------------------------------------------------------------
@@ -29,12 +37,22 @@ export function usePlatform() {
   });
 }
 
-export function usePlatformUsers() {
+export function usePlatformMembers() {
   const slug = usePlatformSlug();
   return useQuery({
-    queryKey: queryKeys.platformUsers,
-    queryFn: () => platformApi.users(slug!),
+    queryKey: queryKeys.platformMembers,
+    queryFn: () => platformApi.members(slug!),
     enabled: !!slug,
+  });
+}
+
+/** Pending invitations; only super users may list them. */
+export function usePlatformInvitations(enabled: boolean) {
+  const slug = usePlatformSlug();
+  return useQuery({
+    queryKey: queryKeys.platformInvitations,
+    queryFn: () => platformApi.invitations(slug!),
+    enabled: !!slug && enabled,
   });
 }
 
@@ -97,6 +115,16 @@ export function useOrganisation(organisationId: number) {
   return useQuery({
     queryKey: queryKeys.organisation(organisationId),
     queryFn: () => organisationsApi.get(platformSlug!, organisationId),
+    enabled: !!platformSlug && !!organisationId,
+  });
+}
+
+/** Account counts for the whole organisation, computed by the server. */
+export function useOrgUserSummary(organisationId: number) {
+  const platformSlug = usePlatformSlug();
+  return useQuery({
+    queryKey: queryKeys.orgUserSummary(organisationId),
+    queryFn: () => organisationsApi.userSummary(platformSlug!, organisationId),
     enabled: !!platformSlug && !!organisationId,
   });
 }
@@ -178,6 +206,26 @@ export function useOrgKeys(organisationId: number) {
   });
 }
 
+/** Client types and their services; the same for every platform, so read once. */
+export function useClientTypes() {
+  const platformSlug = usePlatformSlug();
+  return useQuery({
+    queryKey: queryKeys.clientTypes,
+    queryFn: () => organisationsApi.clientTypes(platformSlug!),
+    enabled: !!platformSlug,
+    staleTime: Infinity,
+  });
+}
+
+export function useOrgClientEffective(organisationId: number, clientKey: string | null) {
+  const platformSlug = usePlatformSlug();
+  return useQuery({
+    queryKey: queryKeys.orgClientEffective(organisationId, clientKey ?? ""),
+    queryFn: () => organisationsApi.clientEffective(platformSlug!, organisationId, clientKey!),
+    enabled: !!platformSlug && clientKey !== null,
+  });
+}
+
 export function useOrgClients(organisationId: number) {
   const platformSlug = usePlatformSlug();
   return useQuery({
@@ -196,11 +244,27 @@ export function useOrgClientLinks(organisationId: number, clientKey: string) {
   });
 }
 
-export function useOrgSessions(organisationId: number, userId?: number, clientKey?: string) {
+/** Session counts for the same filters as the list, across every page. */
+export function useOrgSessionSummary(organisationId: number, filter: Pick<SessionListParams, "userId" | "clientKey"> = {}) {
   const platformSlug = usePlatformSlug();
   return useQuery({
-    queryKey: [...queryKeys.orgSessions(organisationId, userId), clientKey ?? "all"],
-    queryFn: () => sessionsApi.list(platformSlug!, organisationId, userId, clientKey),
+    queryKey: [...queryKeys.orgSessions(organisationId, filter.userId), filter.clientKey ?? "all", "summary"],
+    queryFn: () => sessionsApi.summary(platformSlug!, organisationId, filter),
+    enabled: !!platformSlug && !!organisationId,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useOrgSessions(organisationId: number, filter: SessionListParams = {}) {
+  const platformSlug = usePlatformSlug();
+  return useQuery({
+    queryKey: [
+      ...queryKeys.orgSessions(organisationId, filter.userId),
+      filter.clientKey ?? "all",
+      filter.page ?? 0,
+      filter.size ?? 0,
+    ],
+    queryFn: () => sessionsApi.list(platformSlug!, organisationId, filter),
     enabled: !!platformSlug && !!organisationId,
     refetchInterval: 30_000, // auto-refresh every 30s
   });

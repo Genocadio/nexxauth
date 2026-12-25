@@ -1,11 +1,11 @@
 import { test, expect, seedOrganisation } from "./fixtures";
-import { createOrganisation, updateOrganisation, uniqueSlug } from "./api";
+import { uniqueSlug } from "./api";
 
 test.describe("logs page", () => {
   test("renders the logs page with connection status", async ({ authedPage }) => {
     await authedPage.goto("/console/logs");
 
-    await expect(authedPage.getByRole("heading", { name: "Logs" })).toBeVisible();
+    await expect(authedPage.getByRole("heading", { name: "Audit log" })).toBeVisible();
     await expect(authedPage.getByText("Real-time and historical log entries")).toBeVisible();
 
     // Connection status indicator is present (may be "Live streaming" or "Connecting…")
@@ -34,7 +34,7 @@ test.describe("logs page", () => {
     const name = `Log Org ${slug}`;
 
     // Seed an organisation via the API to generate audit events
-    const org = await seedOrganisation(platform, { name, slug });
+    await seedOrganisation(platform, { name, slug });
 
     // Navigate to logs page
     await authedPage.goto("/console/logs");
@@ -132,7 +132,7 @@ test.describe("logs page", () => {
   test("organisation filter narrows log entries", async ({ authedPage, platform }) => {
     // Create two orgs so we can filter by one
     const org1 = await seedOrganisation(platform, { slug: uniqueSlug("logf1") });
-    const org2 = await seedOrganisation(platform, { slug: uniqueSlug("logf2") });
+    await seedOrganisation(platform, { slug: uniqueSlug("logf2") });
 
     await authedPage.goto("/console/logs");
     await expect(authedPage.getByText(/\d+ total|0 total/)).toBeVisible({ timeout: 10_000 });
@@ -165,7 +165,7 @@ test.describe("logs page", () => {
 
     // With a fresh platform there may be few entries, so pagination
     // might not show. Just verify the page renders without error.
-    await expect(authedPage.getByRole("heading", { name: "Logs" })).toBeVisible();
+    await expect(authedPage.getByRole("heading", { name: "Audit log" })).toBeVisible();
   });
 
   test("SSE live streaming indicator updates when connected", async ({ authedPage }) => {
@@ -185,11 +185,11 @@ test.describe("logs page", () => {
     await authedPage.goto("/console/overview");
     await expect(authedPage.getByRole("heading", { name: platform.platformName })).toBeVisible();
 
-    // Click the Logs nav item in the sidebar (use exact to avoid matching overview links like "Audit logs")
-    await authedPage.getByRole("link", { name: "Logs", exact: true }).click();
+    // Click the Audit log item in the sidebar (exact: overview links such as "Audit logs" would also match)
+    await authedPage.getByRole("link", { name: "Audit log", exact: true }).click();
 
     // Should land on the logs page
     await expect(authedPage).toHaveURL(/\/console\/logs/);
-    await expect(authedPage.getByRole("heading", { name: "Logs" })).toBeVisible();
+    await expect(authedPage.getByRole("heading", { name: "Audit log" })).toBeVisible();
   });
 });

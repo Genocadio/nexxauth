@@ -38,7 +38,18 @@ export default defineConfig({
       // unauthenticated and answers 401.
       command: `cd .. && ./gradlew bootRun -q -Dorg.gradle.jvmargs=-Xmx1g`,
       url: `http://localhost:${BACKEND_PORT}/actuator/health`,
-      env: { PORT: BACKEND_PORT },
+      // Sign-up and platform creation share the per-IP register bucket (3/min),
+      // and every org sign-in the specs make shares the login bucket (5, then
+      // 1/min): the suite's own calls would exhaust both in its first minute.
+      // NexxPay runs in sandbox with mobile money, as the payments spec expects.
+      env: {
+        PORT: BACKEND_PORT,
+        APP_RATE_LIMIT_REGISTER_CAPACITY: "20",
+        APP_RATE_LIMIT_LOGIN_CAPACITY: "100",
+        NEXXPAY_ENABLED: "true",
+        NEXXPAY_SANDBOX: "true",
+        NEXXPAY_METHODS: "MOMO,AIRTEL_MONEY",
+      },
       reuseExistingServer: true,
       timeout: 180_000,
     },

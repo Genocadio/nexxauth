@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 
 /**
@@ -11,12 +13,12 @@ public record OrganisationSessionResponse(
         String sessionId,
         Long userId,
         String userIdentifier,
-        String ipAddress,
-        String userAgent,
-        String clientKey,
-        String clientName,
-        String clientType,
-        String hostname,
+        @Nullable String ipAddress,
+        @Nullable String userAgent,
+        @Nullable String clientKey,
+        @Nullable String clientName,
+        @Nullable String clientType,
+        @Nullable String hostname,
         Instant createdAt,
         Instant lastActivityAt,
         Instant expiresAt,

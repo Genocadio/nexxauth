@@ -45,6 +45,11 @@ public record UpdateOrganisationRequest(
         /** Onboarding wizard progress: 1..7 = step reached, 8 = complete. */
         @Min(value = 1, message = "Onboarding step must be between 1 and 8")
         @Max(value = 8, message = "Onboarding step must be between 1 and 8")
-        Integer onboardingStep
+        Integer onboardingStep,
+
+        /** Receiver of this organisation's signed lifecycle webhooks (https).
+         * Empty string clears it (falls back to the deployment default). */
+        @Size(max = 500, message = "Webhook URL must be at most 500 characters")
+        String webhookUrl
 ) {
 }

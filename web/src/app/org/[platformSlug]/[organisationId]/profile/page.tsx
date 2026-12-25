@@ -1,7 +1,7 @@
 import { Globe, Monitor, ShieldCheck, Smartphone, Wifi } from "lucide-react";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { AuthShell } from "@/components/auth/auth-shell";
+import { AuthShell, ORG_PORTAL_ASIDE } from "@/components/auth/auth-shell";
 import { OrgDeleteAccountForm } from "@/components/org/org-delete-account-form";
 import { OrgLogoutButton } from "@/components/org/org-logout-button";
 import { CopyButton } from "@/components/shared/copy-button";
@@ -48,7 +48,7 @@ export default async function OrgProfilePage({
   let sessions: OrgSessionInfo[] = [];
   const sessionsResult = await serverOrgSessions(platformSlug, organisationId, session.user.id, accessToken);
   if (sessionsResult.ok) {
-    sessions = sessionsResult.data;
+    sessions = sessionsResult.data.content;
   }
 
   return (
@@ -82,6 +82,7 @@ function OrgProfile({
 
   return (
     <AuthShell
+      aside={ORG_PORTAL_ASIDE}
       title="Organisation portal"
       subtitle={`Signed in to ${organisationSlug}`}
       footer={<OrgLogoutButton platformSlug={platformSlug} organisationId={organisationId} />}
@@ -180,7 +181,7 @@ function OrgSessionRow({ session }: { session: OrgSessionInfo }) {
     <div className="flex items-center gap-3 px-4 py-3">
       <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
         session.active
-          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          ? "bg-success/10 text-success"
           : "bg-muted text-muted-foreground"
       }`}>
         {isMobile ? <Smartphone className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}
@@ -190,9 +191,9 @@ function OrgSessionRow({ session }: { session: OrgSessionInfo }) {
           <span className="text-sm font-medium">{browser} on {os}</span>
           <Badge variant="outline" className={`text-[10px] ${
             session.active
-              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              ? "bg-success/10 text-success"
               : isExpired
-                ? "bg-red-500/10 text-red-600 dark:text-red-400"
+                ? "bg-destructive/10 text-destructive"
                 : "bg-muted text-muted-foreground"
           }`}>
             {session.active ? "Active" : isExpired ? "Expired" : "Revoked"}

@@ -35,11 +35,11 @@ export default function OrganisationsPage() {
   return (
     <div>
       <PageHeader
-        title="Tenants"
-        description="Tenants are the organisations under your Nexxserve platform. Select a tenant to manage its services (Nexxauth active; Nexxnotify and Nexxpay coming soon)."
+        title="Organisations"
+        description="The organisations under your Nexxserve platform. Open one to manage its NexxAuth users, notifications and payments."
         actions={
           <Button onClick={() => setOpen(true)}>
-            <Plus /> New tenant
+            <Plus /> New organisation
           </Button>
         }
       />
@@ -47,14 +47,14 @@ export default function OrganisationsPage() {
       {platformSlug && (organisations.data ?? []).some((o) => (o.onboardingStep ?? 0) < 8) ? (
         <Link
           href={`/console/onboarding/${platformSlug}`}
-          className="mb-6 flex items-center justify-between gap-4 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10 p-4 transition-all duration-200 hover:shadow-md hover:shadow-primary/5"
+          className="mb-6 flex items-center justify-between gap-4 rounded-xl border border-primary/20 bg-muted p-4 transition-all duration-200 hover:shadow-md hover:shadow-primary/5"
         >
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Rocket className="h-4.5 w-4.5" />
             </div>
             <div>
-              <p className="text-sm font-medium">Finish setting up your tenant</p>
+              <p className="text-sm font-medium">Finish setting up your organisation</p>
               <p className="text-xs text-muted-foreground">
                 Continue the setup wizard — identifiers, fields, auth, sessions, client and keys.
               </p>
@@ -79,7 +79,7 @@ export default function OrganisationsPage() {
             >
               <Card className="group flex h-full flex-col transition-all duration-200 hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-0.5">
                 <CardContent className="flex-1 p-5">
-                  <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-primary/5 text-primary transition-transform duration-200 group-hover:scale-110">
+                  <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-primary transition-transform duration-200 group-hover:scale-110">
                     <Building2 className="h-5 w-5" />
                   </div>
                   <Link
@@ -103,11 +103,11 @@ export default function OrganisationsPage() {
       ) : (
         <EmptyState
           icon={Building2}
-          title="No tenants yet"
-          description="Create your first tenant to start managing Nexxauth users, roles, and security policies."
+          title="No organisations yet"
+          description="Create your first organisation to start managing Nexxauth users, roles, and security policies."
           action={
             <Button onClick={() => setOpen(true)}>
-              <Plus /> New tenant
+              <Plus /> New organisation
             </Button>
           }
         />
@@ -125,12 +125,12 @@ export default function OrganisationsPage() {
 function OrgHealthBar({ health }: { health: OrganisationHealth }) {
   const scoreColor =
     health.score >= 75
-      ? "bg-emerald-500"
+      ? "bg-success"
       : health.score >= 50
-        ? "bg-blue-500"
+        ? "bg-foreground"
         : health.score >= 25
-          ? "bg-amber-500"
-          : "bg-red-400";
+          ? "bg-warning"
+          : "bg-destructive";
 
   const TrendIcon =
     health.trend === "UP" ? TrendingUp
@@ -138,9 +138,9 @@ function OrgHealthBar({ health }: { health: OrganisationHealth }) {
     : Minus;
   const trendColor =
     health.trend === "UP"
-      ? "text-emerald-600 dark:text-emerald-400"
+      ? "text-success"
       : health.trend === "DOWN"
-        ? "text-red-500"
+        ? "text-destructive"
         : "text-muted-foreground";
   const trendDelta =
     health.previousScore != null ? health.score - health.previousScore : null;

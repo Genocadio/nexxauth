@@ -5,12 +5,11 @@ import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
 import com.nexxserve.nexxauth.entity.VerificationPurpose;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
  * Requests a single-use verification value (numeric OTP or magic link) to be
- * sent to the given email address or phone number through nexxbotify. The
+ * sent to the given email address or phone number through nexxnotify. The
  * organisation must have the feature for {@code purpose} enabled. The delivery
  * defaults to {@link VerificationDelivery#OTP} when omitted.
  * <p>

@@ -41,34 +41,37 @@ async function main() {
   await page.waitForURL("**/register");
 
   // ---------------------------------------------------------------- register
-  step("register platform (creates super user)");
+  step("sign up (account only)");
   await page.getByLabel("First name").fill("Ada");
   await page.getByLabel("Last name").fill("Lovelace");
   await page.getByLabel("Work email").fill(EMAIL);
-  await page.getByLabel("Platform name").fill(PLATFORM_NAME);
-  await page.getByLabel("Platform slug (optional)").fill(PLATFORM_SLUG);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL("**/start", { timeout: 20000 });
+
+  step("create the first platform (becomes its super user)");
+  await page.getByLabel("Platform name").fill(PLATFORM_NAME);
+  await page.getByLabel("Platform slug").fill(PLATFORM_SLUG);
   await page.getByRole("button", { name: "Create platform" }).click();
-  await page.waitForURL("**/console/overview", { timeout: 20000 });
-  await page.getByRole("heading", { name: PLATFORM_NAME }).waitFor({ timeout: 15000 });
-  await shot("02-overview");
+  await page.waitForURL("**/console/onboarding/**", { timeout: 20000 });
 
   // ---------------------------------------------------------------- overview
   step("overview: stats + recent orgs");
+  await page.goto(`${BASE}/console/overview`);
+  await page.getByRole("heading", { name: PLATFORM_NAME }).waitFor({ timeout: 15000 });
+  await shot("02-overview");
   await page.getByText("Organisations", { exact: true }).first().waitFor();
-  await page.getByText("Platform users", { exact: true }).waitFor();
 
-  // ------------------------------------------------------- platform users
-  step("platform users: add a member");
+  // ------------------------------------------------------- platform members
+  step("members: invite someone and get the link");
   await page.goto(`${BASE}/console/users`);
-  await page.getByRole("button", { name: "Add user" }).first().click();
-  await page.getByLabel("First name").fill("Grace");
-  await page.getByLabel("Last name").fill("Hopper");
+  await page.getByRole("button", { name: "Invite member" }).first().click();
   await page.getByLabel("Email", { exact: true }).fill(`grace-${uniq}@nexx.io`);
-  await page.getByLabel("Password", { exact: true }).fill("another-secret");
-  await page.locator('button[form="platform-user-form"]').click();
+  await page.getByRole("button", { name: "Create invitation" }).click();
+  await page.getByText("Invitation ready").waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: "Done" }).click();
   await page.getByText(`grace-${uniq}@nexx.io`).waitFor({ timeout: 15000 });
-  await shot("03-platform-users");
+  await shot("03-platform-members");
 
   // ------------------------------------------------------- create organisation
   step("organisations: create");

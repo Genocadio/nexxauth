@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Fingerprint, Pencil, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { Pencil, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { OrgFieldDialog } from "@/components/organisations/org-field-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";

@@ -11,6 +11,4 @@ public interface OrganisationUserEmailRepository extends JpaRepository<Organisat
     List<OrganisationUserEmail> findByUserId(Long userId);
 
     Optional<OrganisationUserEmail> findByOrganisationIdAndEmailIgnoreCase(Long organisationId, String email);
-
-    boolean existsByOrganisationIdAndEmailIgnoreCase(Long organisationId, String email);
 }

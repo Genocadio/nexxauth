@@ -1,5 +1,8 @@
 package com.nexxserve.nexxauth.repository;
 
+import java.util.Collection;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import com.nexxserve.nexxauth.entity.OrganisationRefreshToken;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -43,20 +46,19 @@ public interface OrganisationRefreshTokenRepository extends JpaRepository<Organi
             where rt.organisationUser.id = :userId and rt.revokedAt is null""")
     void revokeAllForUser(@Param("userId") Long userId, @Param("now") Instant now);
 
+    /** As {@link #revokeAllForUser}, for many users at once. */
+    @Modifying
+    @Query("""
+            update OrganisationRefreshToken rt set rt.revokedAt = :now
+            where rt.organisationUser.id in :userIds and rt.revokedAt is null""")
+    int revokeAllForUsers(@Param("userIds") Collection<Long> userIds, @Param("now") Instant now);
+
     // -------------------------------------------------------------------------
     // Session management queries
     // -------------------------------------------------------------------------
 
     /** All tokens (any state) for a given session id. */
     List<OrganisationRefreshToken> findBySessionId(String sessionId);
-
-    /** Active tokens for a given session id (not revoked, not evicted, not expired). */
-    @Query("""
-            select rt from OrganisationRefreshToken rt
-            where rt.sessionId = :sessionId and rt.revokedAt is null and rt.evictedAt is null
-              and rt.expiresAt > :now""")
-    List<OrganisationRefreshToken> findActiveBySessionId(@Param("sessionId") String sessionId,
-                                                         @Param("now") Instant now);
 
     /** Find existing active session by user + IP + user-agent for dedup. */
     @Query("""
@@ -74,52 +76,53 @@ public interface OrganisationRefreshTokenRepository extends JpaRepository<Organi
             @Param("userAgent") String userAgent,
             @Param("now") Instant now);
 
-    /** All active tokens for a user within an organisation. */
-    @Query("""
-            select rt from OrganisationRefreshToken rt
-            where rt.organisationUser.organisation.id = :organisationId
-              and rt.revokedAt is null and rt.evictedAt is null
-              and rt.expiresAt > :now
-            order by rt.sessionId, rt.expiresAt desc""")
-    List<OrganisationRefreshToken> findActiveByOrganisationId(@Param("organisationId") Long organisationId,
-                                                              @Param("now") Instant now);
+    /**
+     * A page of an organisation's session ids, active sessions first, then the
+     * most recently used. Narrowed to one user, or to one client
+     * ({@code withoutClient}: sessions opened without any).
+     */
+    @Query(value = """
+            select rt.sessionId from OrganisationRefreshToken rt
+            where rt.organisationUser.organisation.id = :organisationId and rt.sessionId is not null
+              and (:userId is null or rt.organisationUser.id = :userId)
+              and (:clientKey is null or rt.clientKey = :clientKey)
+              and (:withoutClient = false or rt.clientKey is null)
+            group by rt.sessionId
+            order by max(case when rt.revokedAt is null and rt.evictedAt is null and rt.expiresAt > :now
+                              then 1 else 0 end) desc,
+                     max(rt.createdAt) desc, rt.sessionId""",
+            countQuery = """
+            select count(distinct rt.sessionId) from OrganisationRefreshToken rt
+            where rt.organisationUser.organisation.id = :organisationId and rt.sessionId is not null
+              and (:userId is null or rt.organisationUser.id = :userId)
+              and (:clientKey is null or rt.clientKey = :clientKey)
+              and (:withoutClient = false or rt.clientKey is null)""")
+    Page<String> findSessionIds(@Param("organisationId") Long organisationId, @Param("userId") Long userId,
+                                @Param("clientKey") String clientKey, @Param("withoutClient") boolean withoutClient,
+                                @Param("now") Instant now, Pageable pageable);
 
-    /** All tokens for a specific user within an organisation. */
+    /** Across the sessions {@link #findSessionIds} would list: [sessions, active sessions, users]. */
     @Query("""
-            select rt from OrganisationRefreshToken rt
-            where rt.organisationUser.organisation.id = :organisationId
-              and rt.organisationUser.id = :userId
-              and rt.revokedAt is null and rt.evictedAt is null
-              and rt.expiresAt > :now
-            order by rt.sessionId, rt.expiresAt desc""")
-    List<OrganisationRefreshToken> findActiveByOrganisationIdAndUserId(
-            @Param("organisationId") Long organisationId,
-            @Param("userId") Long userId,
-            @Param("now") Instant now);
+            select count(distinct rt.sessionId),
+                   count(distinct case when rt.revokedAt is null and rt.evictedAt is null and rt.expiresAt > :now
+                                       then rt.sessionId end),
+                   count(distinct rt.organisationUser.id)
+            from OrganisationRefreshToken rt
+            where rt.organisationUser.organisation.id = :organisationId and rt.sessionId is not null
+              and (:userId is null or rt.organisationUser.id = :userId)
+              and (:clientKey is null or rt.clientKey = :clientKey)
+              and (:withoutClient = false or rt.clientKey is null)""")
+    List<Object[]> countSessions(@Param("organisationId") Long organisationId, @Param("userId") Long userId,
+                                 @Param("clientKey") String clientKey, @Param("withoutClient") boolean withoutClient,
+                                 @Param("now") Instant now);
 
-    /** All tokens (any state) for an organisation. */
+    /** Every token of these sessions, newest expiry first, with their users. */
     @Query("""
-            select rt from OrganisationRefreshToken rt
-            where rt.organisationUser.organisation.id = :organisationId
-            order by rt.sessionId, rt.expiresAt desc""")
-    List<OrganisationRefreshToken> findAllByOrganisationId(@Param("organisationId") Long organisationId);
-
-    /** All tokens (any state) for a specific user within an organisation. */
-    @Query("""
-            select rt from OrganisationRefreshToken rt
-            where rt.organisationUser.organisation.id = :organisationId
-              and rt.organisationUser.id = :userId
-            order by rt.sessionId, rt.expiresAt desc""")
-    List<OrganisationRefreshToken> findAllByOrganisationIdAndUserId(
-            @Param("organisationId") Long organisationId,
-            @Param("userId") Long userId);
-
-    /** Revoke all tokens for a session. */
-    @Modifying
-    @Query("""
-            update OrganisationRefreshToken rt set rt.revokedAt = :now
-            where rt.sessionId = :sessionId and rt.revokedAt is null""")
-    void revokeBySessionId(@Param("sessionId") String sessionId, @Param("now") Instant now);
+            select rt from OrganisationRefreshToken rt join fetch rt.organisationUser u
+            where u.organisation.id = :organisationId and rt.sessionId in :sessionIds
+            order by rt.expiresAt desc""")
+    List<OrganisationRefreshToken> findBySessionIds(@Param("organisationId") Long organisationId,
+                                                    @Param("sessionIds") Collection<String> sessionIds);
 
     /** Revoke all tokens for a session, scoped to one organisation. */
     @Modifying

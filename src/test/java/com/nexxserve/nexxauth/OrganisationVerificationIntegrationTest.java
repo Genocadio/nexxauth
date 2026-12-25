@@ -1,8 +1,12 @@
 package com.nexxserve.nexxauth;
 
+import com.nexxserve.nexxauth.entity.NotificationFailureCode;
+import com.nexxserve.nexxauth.entity.NotificationStatus;
 import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
-import com.nexxserve.nexxauth.service.NexxbotifyClient;
+import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
+import com.nexxserve.nexxauth.service.notify.NotificationSendException;
+import com.nexxserve.nexxauth.service.notify.SendReceipt;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -17,6 +21,8 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -27,20 +33,21 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Org-level verification through nexxbotify: OTP and magic-link flows for
+ * Org-level verification through nexxnotify: OTP and magic-link flows for
  * email verification, phone verification, password reset, and OTP login.
- * nexxbotify is mocked; the OTP/link values it is asked to send are captured
- * from the {@link NexxbotifyClient} mock and reused by the "user".
+ * nexxnotify is mocked; the OTP/link values it is asked to send are captured
+ * from the {@link NexxnotifyClient} mock and reused by the "user".
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 class OrganisationVerificationIntegrationTest {
 
-    private static final String[] SLUGS = {"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"};
+    private static final String[] SLUGS = {"ve1", "ve2", "ve3", "ve4", "ve5", "ve6", "ve7", "ve8"};
 
     @Autowired
     private MockMvc mockMvc;
@@ -49,14 +56,30 @@ class OrganisationVerificationIntegrationTest {
     private ObjectMapper objectMapper;
 
     @MockitoBean
-    private NexxbotifyClient nexxbotifyClient;
+    private NexxnotifyClient nexxnotifyClient;
 
     @BeforeEach
     void resetMock() {
-        clearInvocations(nexxbotifyClient);
+        clearInvocations(nexxnotifyClient);
         // The verification features are wired to the notification service; the
         // tests exercise the happy path, so the mock is treated as configured.
-        when(nexxbotifyClient.isConfigured()).thenReturn(true);
+        when(nexxnotifyClient.isConfigured()).thenReturn(true);
+    }
+
+    @Test
+    void notificationServiceStatusIsATypedObject() throws Exception {
+        String boss = registerPlatform("ve-status@nexx.io", SLUGS[4]);
+        when(nexxnotifyClient.isAvailable()).thenReturn(false);
+        mockMvc.perform(get("/" + SLUGS[4] + "/services/nexxnotify/status").header("Authorization", "Bearer " + boss))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configured").value(true))
+                .andExpect(jsonPath("$.available").value(false));
+
+        // another platform's owner is not a member here
+        String stranger = registerPlatform("ve-stranger@nexx.io", SLUGS[6]);
+        mockMvc.perform(get("/" + SLUGS[4] + "/services/nexxnotify/status")
+                        .header("Authorization", "Bearer " + stranger))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -81,7 +104,7 @@ class OrganisationVerificationIntegrationTest {
                 .andExpect(jsonPath("$.user.emailVerified").value(false))
                 .andExpect(jsonPath("$.actions[0]").value("VERIFY_EMAIL"))
                 .andReturn();
-        String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asText();
+        String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asString();
 
         // request an OTP to the email
         mockMvc.perform(post(orgAuth + "/verifications/request")
@@ -189,7 +212,7 @@ class OrganisationVerificationIntegrationTest {
                 .andExpect(jsonPath("$.expiresInSeconds").isNumber())
                 .andReturn();
 
-        String actionToken = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asText();
+        String actionToken = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asString();
         String code = capturedCode();
 
         // confirming with a mismatched identifier on the action token fails
@@ -236,6 +259,12 @@ class OrganisationVerificationIntegrationTest {
         String orgAuth = platform + "/auth";
         String clientKey = createClient(boss, org, "Test Client");
         enable(platform, orgId, boss, Map.of("otpLoginEnabled", true));
+        // OTP sign-in by email also needs email to be a sign-in identifier.
+        mockMvc.perform(patch(org)
+                        .header("Authorization", bearer(boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("emailCanLogin", true))))
+                .andExpect(status().isOk());
 
         mockMvc.perform(post(orgAuth + "/register")
                         .header("X-Client-Id", clientKey)
@@ -268,7 +297,7 @@ class OrganisationVerificationIntegrationTest {
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.user.username").value("otpuser"))
                 .andReturn();
-        String otpToken = objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asText();
+        String otpToken = objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asString();
 
         mockMvc.perform(get(org + "/users/me").header("Authorization", bearer(otpToken)))
                 .andExpect(status().isOk());
@@ -278,7 +307,7 @@ class OrganisationVerificationIntegrationTest {
     void verificationRequestIsLockedWhenNotifierNotConfigured() throws Exception {
         // Simulate a deployment without NEXXNOTIFY_URL: the feature is locked
         // and the request is rejected up front instead of failing at send time.
-        when(nexxbotifyClient.isConfigured()).thenReturn(false);
+        when(nexxnotifyClient.isConfigured()).thenReturn(false);
         String platform = "/" + SLUGS[5];
         String boss = registerPlatform("ve-lock-boss@nexx.io", SLUGS[5]);
         long orgId = createOrganisation(boss, platform, "Lock Org", "lock-org");
@@ -295,7 +324,7 @@ class OrganisationVerificationIntegrationTest {
                                 "channel", "EMAIL", "purpose", "EMAIL_VERIFICATION", "delivery", "OTP"))))
                 .andExpect(status().isBadRequest());
 
-        verify(nexxbotifyClient, never()).send(any(), any(), anyString(), anyMap());
+        verify(nexxnotifyClient, never()).sendForOrganisation(any(), any(), any(), anyString(), anyMap());
 
         // the admin-facing auth-config surfaces the locked state: verification
         // features show as unavailable so admins know why they fail
@@ -326,6 +355,59 @@ class OrganisationVerificationIntegrationTest {
 
     // --- helpers ---
 
+    @Test
+    void everySendIsTrackedForTheTenantWithoutProviderDetails() throws Exception {
+        String platform = "/v9";
+        String boss = registerPlatform("ve-track-boss@nexx.io", "v9");
+        long orgId = createOrganisation(boss, platform, "Track Org", "track-org");
+        String org = platform + "/organisations/" + orgId;
+        String clientKey = createClient(boss, org, "Test Client");
+        enable(platform, orgId, boss, Map.of("emailVerificationEnabled", true, "passwordResetEnabled", true));
+        mockMvc.perform(post(platform + "/auth/register")
+                        .header("X-Client-Id", clientKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("organisationId", orgId, "username", "tracked",
+                                "email", "tracked@example.com", "password", "passw0rd1",
+                                "firstName", "T", "lastName", "R"))))
+                .andExpect(status().isCreated());
+
+        when(nexxnotifyClient.sendForOrganisation(any(), any(), any(), anyString(), anyMap()))
+                .thenReturn(new SendReceipt("nn-send-1", NotificationStatus.SENT))
+                .thenThrow(new NotificationSendException(NotificationFailureCode.NOT_DELIVERED,
+                        "The verification could not be delivered. Try a different channel"));
+        requestCode(platform, clientKey, orgId, "EMAIL_VERIFICATION").andExpect(status().isOk());
+        requestCode(platform, clientKey, orgId, "PASSWORD_RESET").andExpect(status().isServiceUnavailable());
+
+        mockMvc.perform(get(org + "/notifications").header("Authorization", bearer(boss)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].purpose").value("PASSWORD_RESET"))
+                .andExpect(jsonPath("$.content[0].status").value("FAILED"))
+                .andExpect(jsonPath("$.content[0].failureCode").value("NOT_DELIVERED"))
+                .andExpect(jsonPath("$.content[0].failureReason").isNotEmpty())
+                .andExpect(jsonPath("$.content[1].status").value("SENT"))
+                .andExpect(jsonPath("$.content[1].recipient").value("tracked@example.com"))
+                .andExpect(content().string(not(containsString("nn-send-1"))));
+        mockMvc.perform(get(org + "/notifications").param("status", "SENT")
+                        .param("recipient", "Tracked@Example.com").header("Authorization", bearer(boss)))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].purpose").value("EMAIL_VERIFICATION"));
+
+        // An app client lists no one's addresses.
+        mockMvc.perform(get(platform + "/organisations/notifications").header("X-Client-Id", clientKey))
+                .andExpect(status().is4xxClientError());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions requestCode(String platform, String clientKey,
+                                                                            long orgId, String purpose)
+            throws Exception {
+        return mockMvc.perform(post(platform + "/auth/verifications/request")
+                .header("X-Client-Id", clientKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("organisationId", orgId, "identifier", "tracked@example.com",
+                        "channel", "EMAIL", "purpose", purpose, "delivery", "OTP"))));
+    }
+
     private void enable(String platform, long orgId, String boss, Map<String, Object> flags) throws Exception {
         mockMvc.perform(patch(platform + "/organisations/" + orgId + "/auth-config")
                         .header("Authorization", bearer(boss))
@@ -337,7 +419,7 @@ class OrganisationVerificationIntegrationTest {
     @SuppressWarnings("unchecked")
     private String capturedCode() {
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.OTP),
+        verify(nexxnotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.OTP),
                 org.mockito.ArgumentMatchers.any(VerificationChannel.class),
                 org.mockito.ArgumentMatchers.anyString(), variables.capture());
         return (String) variables.getValue().get("code");
@@ -346,7 +428,7 @@ class OrganisationVerificationIntegrationTest {
     @SuppressWarnings("unchecked")
     private String capturedLink() {
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
-        verify(nexxbotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.LINK),
+        verify(nexxnotifyClient).sendForOrganisation(any(), org.mockito.ArgumentMatchers.eq(VerificationDelivery.LINK),
                 org.mockito.ArgumentMatchers.any(VerificationChannel.class),
                 org.mockito.ArgumentMatchers.anyString(), variables.capture());
         return (String) variables.getValue().get("link");
@@ -363,19 +445,17 @@ class OrganisationVerificationIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "Verification Platform", "platformSlug", slug))))
+                                "platformName", "Verification Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {

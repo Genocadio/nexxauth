@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 
 /**
@@ -8,17 +10,17 @@ import java.time.Instant;
  */
 public record LogEntryResponse(
         Long id,
-        Long organisationId,
-        String organisationSlug,
+        @Nullable Long organisationId,
+        @Nullable String organisationSlug,
         String level,
         String category,
         String eventType,
         String message,
-        String actor,
-        String ip,
-        String requestId,
-        String detail,
-        String clientKey,
-        String domain,
+        @Nullable String actor,
+        @Nullable String ip,
+        @Nullable String requestId,
+        @Nullable String detail,
+        @Nullable String clientKey,
+        @Nullable String domain,
         Instant createdAt
 ) {}

@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 
 public record PlatformResponse(
@@ -7,7 +9,7 @@ public record PlatformResponse(
         String name,
         String slug,
         long userCount,
-        String apiBaseUrl,
+        @Nullable String apiBaseUrl,
         Instant createdAt
 ) {
 }

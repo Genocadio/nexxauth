@@ -60,6 +60,20 @@ public interface OrganisationVerificationTokenRepository extends JpaRepository<O
                                    @Param("channel") VerificationChannel channel,
                                    @Param("identifier") String identifier);
 
+    /** Atomically counts one failed attempt and consumes the token once the
+     * limit is reached. A single UPDATE (not read-modify-write) so parallel
+     * wrong guesses cannot both read the same count. Callers must run it in its
+     * own transaction: see {@code VerificationAttemptRecorder}. */
+    @Modifying
+    @Query("""
+            update OrganisationVerificationToken t
+            set t.attempts = t.attempts + 1,
+                t.consumedAt = case when t.attempts + 1 >= :maxAttempts then :now else t.consumedAt end
+            where t.id = :id
+            """)
+    int recordFailedAttempt(@Param("id") Long id, @Param("maxAttempts") int maxAttempts,
+                            @Param("now") Instant now);
+
     /* Transaction supplied here so the purge works regardless of caller. */
     @Transactional
     @Modifying

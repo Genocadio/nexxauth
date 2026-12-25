@@ -7,7 +7,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
@@ -44,6 +43,17 @@ class SlugSuggestionIntegrationTest {
                 .andExpect(jsonPath("$.suggestions[0].slug").value("acme-labs"))
                 .andExpect(jsonPath("$.suggestions[0].available").value(true))
                 .andExpect(jsonPath("$.suggestions[1].slug").value("acme-labs-2"));
+    }
+
+    @Test
+    void reservedRootPathsAreNeverOfferedAsPlatformSlugs() throws Exception {
+        mockMvc.perform(get("/slug-suggestions")
+                        .param("type", "PLATFORM")
+                        .param("slug", "platforms"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.candidate.available").value(false))
+                .andExpect(jsonPath("$.suggestions[1].slug").value("platforms-2"))
+                .andExpect(jsonPath("$.suggestions[1].available").value(true));
     }
 
     @Test
@@ -153,17 +163,15 @@ class SlugSuggestionIntegrationTest {
     // --- helpers ---
 
     private String register(String email, String platformName) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F",
                                 "lastName", "L",
                                 "email", email,
                                 "password", "password1",
-                                "platformName", platformName))))
+                                "platformName", platformName))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private String bearer(String token) {

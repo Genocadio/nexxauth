@@ -117,7 +117,7 @@ export default function HomePage() {
           className="max-w-4xl text-center text-4xl font-semibold leading-[1.1] tracking-tight sm:text-6xl"
         >
           One platform to manage tenants, access, and{" "}
-          <span className="text-gradient">product services</span>
+          <span className="text-muted-foreground">product services</span>
         </motion.h1>
 
         <motion.p

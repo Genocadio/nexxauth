@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth;
 
+import com.nexxserve.nexxauth.repository.OrganisationAuthConfigRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -7,10 +8,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.List;
 import java.util.Map;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -37,7 +36,7 @@ class OrganisationAuthConfigIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private com.nexxserve.nexxauth.repository.OrganisationAuthConfigRepository authConfigRepository;
+    private OrganisationAuthConfigRepository authConfigRepository;
 
     @Test
     void defaultsApplyAndConfigIsReadable() throws Exception {
@@ -98,7 +97,7 @@ class OrganisationAuthConfigIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.user.authTypes[0]").value("PASSWORD"))
                 .andReturn();
-        String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asText();
+        String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asString();
         mockMvc.perform(get(platform + "/organisations/" + orgId + "/users/me").header("Authorization", bearer(token)))
                 .andExpect(status().isOk());
 
@@ -260,12 +259,10 @@ class OrganisationAuthConfigIntegrationTest {
         // platform register/login are unaffected by org rules: a 9-char
         // password passes the platform's own 8-72 rule even though scope-org
         // demands 12 (platform rules never read the org config)
-        mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "P", "lastName", "T",
                                 "email", "ac-platform@nexx.io", "password", "ninechars",
-                                "platformName", "PT Co", "platformSlug", "pt-co"))))
+                                "platformName", "PT Co", "platformSlug", "pt-co"))
                 .andExpect(status().isCreated());
     }
 
@@ -278,19 +275,17 @@ class OrganisationAuthConfigIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
-        MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
+        MvcResult result = PlatformSignup.register(mockMvc, objectMapper, Map.of(
                                 "firstName", "F", "lastName", "L",
                                 "email", email, "password", "password1",
-                                "platformName", "Auth Config Platform", "platformSlug", slug))))
+                                "platformName", "Auth Config Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {

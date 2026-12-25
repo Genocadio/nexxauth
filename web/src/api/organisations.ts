@@ -10,6 +10,8 @@ import type {
   OrganisationSessionSettingsResponse,
   OrganisationUserFieldResponse,
   OrganisationUserResponse,
+  OrganisationUserSummaryResponse,
+  PageResponse,
   VerificationRequestResponse,
 } from "@/types/api";
 import type {
@@ -36,7 +38,7 @@ import type {
   UpdateOrganisationUserFieldRequest,
   UpdateOrganisationUserRequest,
 } from "@/types/requests";
-import type { OrganisationClientLinkResponse } from "@/types/api";
+import type { ClientTypeInfo, EffectiveClientSettings, OrganisationClientLinkResponse } from "@/types/api";
 
 /** Organisation endpoints, addressed under the platform slug. */
 export const organisationsApi = {
@@ -56,10 +58,12 @@ export const organisationsApi = {
 
   // -- users ---------------------------------------------------------------
   users: (platformSlug: string, organisationId: number, params: OrgUserListParams = {}) =>
-    get<OrganisationUserResponse[]>(
+    get<PageResponse<OrganisationUserResponse>>(
       endpoints.organisations(platformSlug).usersWithParams(organisationId, params),
       "platform",
     ),
+  userSummary: (platformSlug: string, organisationId: number) =>
+    get<OrganisationUserSummaryResponse>(endpoints.organisations(platformSlug).userSummary(organisationId), "platform"),
   getUser: (platformSlug: string, organisationId: number, userId: number) =>
     get<OrganisationUserResponse>(endpoints.organisations(platformSlug).user(organisationId, userId), "platform"),
   createUser: (platformSlug: string, organisationId: number, body: CreateOrganisationUserRequest) =>
@@ -278,12 +282,21 @@ export const organisationsApi = {
   // -- signing keys --------------------------------------------------------
   keys: (platformSlug: string, organisationId: number) =>
     get<OrganisationKeyResponse[]>(endpoints.organisations(platformSlug).keys(organisationId)),
+  /** Revokes a key at once (compromise response); revoking the active one also makes a fresh key. */
+  revokeKey: (platformSlug: string, organisationId: number, kid: string) =>
+    post<OrganisationKeyResponse>(endpoints.organisations(platformSlug).revokeKey(organisationId, kid), undefined, "platform"),
   rotateKey: (platformSlug: string, organisationId: number) =>
     post<OrganisationKeyResponse>(endpoints.organisations(platformSlug).rotateKey(organisationId), undefined, "platform"),
 
   // -- clients -------------------------------------------------------------
   clients: (platformSlug: string, organisationId: number) =>
     get<OrganisationClientResponse[]>(endpoints.organisations(platformSlug).clients(organisationId), "platform"),
+  /** What a client really does once the organisation's defaults are filled in. */
+  clientEffective: (platformSlug: string, organisationId: number, clientKey: string) =>
+    get<EffectiveClientSettings>(endpoints.organisations(platformSlug).clientEffective(organisationId, clientKey), "platform"),
+  /** Each client type's allowed and default services. */
+  clientTypes: (platformSlug: string) =>
+    get<ClientTypeInfo[]>(endpoints.organisations(platformSlug).clientTypes, "platform"),
   getClient: (platformSlug: string, organisationId: number, clientKey: string) =>
     get<OrganisationClientResponse>(endpoints.organisations(platformSlug).client(organisationId, clientKey), "platform"),
   createClient: (platformSlug: string, organisationId: number, body: CreateOrganisationClientRequest) =>
