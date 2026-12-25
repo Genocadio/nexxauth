@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.service.organisation;
 
+import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
@@ -13,9 +14,15 @@ import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.OrganisationSigningKey;
 import com.nexxserve.nexxauth.exception.ResourceNotFoundException;
 import com.nexxserve.nexxauth.repository.OrganisationSigningKeyRepository;
+import com.nexxserve.nexxauth.security.jwt.ResealBatch;
 import com.nexxserve.nexxauth.security.jwt.SigningKeyCipher;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +48,8 @@ import java.util.concurrent.TimeUnit;
  */
 @Service
 public class OrgKeyService {
+
+    private static final Logger log = LoggerFactory.getLogger(OrgKeyService.class);
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
@@ -172,17 +181,28 @@ public class OrgKeyService {
                 .toList();
     }
 
-    /** Encrypts private keys stored before encryption at rest existed. */
+    /**
+     * Seals every private key with the current encryption key: legacy
+     * plaintext, and keys sealed with a previous key after a rotation. A key no
+     * configured encryption key opens is left as is (and replaced when its
+     * organisation next signs).
+     */
     @Transactional
-    public int encryptLegacyPrivateKeys() {
+    public ResealBatch resealPrivateKeys(int page, int size) {
+        Page<OrganisationSigningKey> keys = keyRepository.findAll(PageRequest.of(page, size, Sort.by("id")));
         int n = 0;
-        for (OrganisationSigningKey key : keyRepository.findAll()) {
-            if (!SigningKeyCipher.isEncrypted(key.getPrivateKey())) {
-                key.setPrivateKey(cipher.encrypt(key.getPrivateKey(), key.getKid()));
+        for (OrganisationSigningKey key : keys) {
+            if (cipher.isCurrent(key.getPrivateKey())) {
+                continue;
+            }
+            try {
+                key.setPrivateKey(cipher.reseal(key.getPrivateKey(), key.getKid()));
                 n++;
+            } catch (GeneralSecurityException e) {
+                log.warn("Signing key {} does not open with any configured encryption key; left as is", key.getKid());
             }
         }
-        return n;
+        return new ResealBatch(n, keys.hasNext());
     }
 
     public OrganisationSigningKey findByKid(String kid) {

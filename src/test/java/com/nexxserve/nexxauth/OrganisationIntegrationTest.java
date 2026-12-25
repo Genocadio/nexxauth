@@ -118,7 +118,7 @@ class OrganisationIntegrationTest {
                         .content(json(Map.of("email", "ro@nexx.io", "password", "password1"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String member = objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asText();
+        String member = objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asString();
 
         // reads allowed for any member
         mockMvc.perform(get("/ro-platform/organisations")
@@ -215,7 +215,7 @@ class OrganisationIntegrationTest {
                                 "platformName", platformName))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private String bearer(String token) {

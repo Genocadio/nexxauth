@@ -7,7 +7,7 @@ cross-cutting concerns (rate limiting, errors, audit). All flows are verified li
 including a hardening suite proving malformed input never reaches a 500).
 
 - [1. Request pipeline (every request)](#1-request-pipeline-every-request)
-- [2. Platform register](#2-platform-register)
+- [2. Platform sign-up, create and join](#2-platform-sign-up-create-and-join)
 - [3. Platform login](#3-platform-login)
 - [4. Platform refresh (rotation + theft detection)](#4-platform-refresh-rotation--theft-detection)
 - [5. Platform logout & password change](#5-platform-logout--password-change)
@@ -25,6 +25,7 @@ including a hardening suite proving malformed input never reaches a 500).
 - [17. Error handling](#17-error-handling)
 - [18. Rate limiting](#18-rate-limiting)
 - [19. Audit trail](#19-audit-trail)
+- [20. NexxPay (payments core)](#20-nexxpay-payments-core)
 
 ---
 
@@ -594,6 +595,8 @@ error body includes the same id, so a failing request is traceable end to end.
   `X-Forwarded-For` read from the right, skipping only trusted proxy hops
   (`server.forward-headers-strategy=native`), so a client cannot pick its IP.
 - Defaults: login 5/min, register 3/min, refresh 10/2-per-min.
+- Payments are limited **per organisation** in `PaymentService` (not per IP, since a
+  tenant's backend calls from few addresses): `app.rate-limit.payments`, 60 then 60/min.
 
 ## 19. Audit trail
 
@@ -609,3 +612,109 @@ REFRESH, LOGOUT, PASSWORD_CHANGED, TOKEN_REUSE (theft — names the attacker's a
 plus `ORG_KEY_ROTATED` and `PLATFORM_DISABLED`. In production (ECS structured
 logging) each line is one JSON document ready for any log aggregator. The audit log
 is intentionally side-effect-free — it can never fail or slow down the request path.
+
+## 20. NexxPay (payments core)
+
+Configuration flows down three layers; each can only narrow the one above.
+
+```
+operator env (NEXXPAY_METHODS)     → offers MOMO, AIRTEL_MONEY, CARD
+platform (platform_payment_methods) → enabled? allowByok?
+tenant (organisation_payment_methods) → enabled? mode MANAGED | BYOK (+ sealed credentials)
+```
+
+A tenant method is **ready** when the operator offers it, the platform enabled it,
+the tenant enabled it, and — for BYOK — the platform still allows BYOK and the
+tenant's credentials are set. Withdrawing BYOK at the platform stops the tenant's
+BYOK payments (409); it never silently falls back to NexxPay's account.
+
+**Creating a payment** (`POST /{slug}/organisations/payments`, SERVER client given `PAYMENTS`):
+
+1. `Idempotency-Key` seen before → the first payment (200), or 409 if the body differs.
+2. Per-organisation rate limit, then the method must be ready (409 with the reason).
+3. `PaymentTracker.open` saves it `PENDING` with a first event (`API`) and a first
+   status check 30 s out, in case the process dies before the provider answers.
+4. `PaymentGateway` charges it outside any transaction: the sandbox answers by the
+   payer's last digits; live mode routes to the `PaymentProvider` bean for the
+   method, or fails it `METHOD_UNAVAILABLE` when none is registered yet.
+5. The answer is applied: final → status, failure code, `completedAt`, event
+   (`PROVIDER`), webhook; pending → the next status check is scheduled. If the
+   provider threw (timeout, outage), the outcome is unknown, so the payment stays
+   pending rather than being failed for money that may have moved.
+6. `PAYMENT_CREATED` is audited (category `PAYMENTS`). The response is 201 for a
+   final status, 202 while pending.
+
+**Settling pending payments.** Providers may call back, or may not. Either way
+`PaymentStatusChecker` runs every `app.nexxpay.status-check-interval-ms` (on one
+instance at a time, under `JobLock`), takes
+pending payments whose `next_check_at` is due, and asks `PaymentProvider.check`
+with the credentials the payment was made with. Pending answers back off
+(5 s, 10 s, 20 s, 40 s, then every minute); after `app.nexxpay.pending-timeout`
+the payment is `EXPIRED`. Only `PaymentTracker` writes a status: a final status
+never changes, and the `version` column means two answers for one payment (a
+callback and a check, or two instances) cannot both apply. A success that
+arrives after the payment ended keeps its final status but sets `needs_review`,
+writes a `SUCCEEDED` event saying to refund or reconcile, and queues
+`PAYMENT_NEEDS_REVIEW`. Each status change and its webhook are written in one
+transaction (`webhook_deliveries`), and `WebhookDispatcher` sends them.
+
+**Provider-neutral answers.** Providers return a `ProviderResult` with NexxPay's
+`PaymentFailureCode`; their raw messages stay in logs. The provider reference is
+stored for support but never returned to the tenant.
+
+**BYOK credentials** are a small map of field names to values, AES-GCM sealed with
+`SIGNING_KEY_ENCRYPTION_KEY` and bound to `nexxpay:{organisationId}:{method}`, so a
+sealed value copied to another tenant or method does not open. Responses only say
+whether they are set. Provider integrations decide later which fields they need,
+receive them as `ProviderCredentials`, and report back as `ProviderResult`.
+
+**Notification deliveries.** `OrgVerificationCodes.deliver` records every send in
+`notification_deliveries` in its own transaction (a failed send rolls the caller
+back, and a sent one must stay on record): `SENT`/`DELIVERED` from Nexxnotify's
+send results, or `FAILED` with `SERVICE_UNAVAILABLE`, `REJECTED` or
+`NOT_DELIVERED`. Nexxnotify's send id is stored so later delivery reports can be
+matched; it is never returned. No row is written when no account holds the
+address, so the list cannot be used to probe for accounts any more than the
+public endpoint can.
+
+**Scheduled jobs** (`MaintenanceSchedule`, `PaymentStatusChecker`,
+`WebhookDispatcher`) each take their row in `scheduler_locks` first: one
+instance runs a job at a time, and a lock left by a crashed instance expires
+after the job's maximum hold time. The nightly job also removes finished webhook
+deliveries after 30 days and notification records after 90.
+
+### Webhook deliveries for tenants
+
+A tenant reads its own webhook deliveries (`GET /{slug}/organisations/{id}/webhooks/deliveries`,
+`.../deliveries/{deliveryId}` with the exact body), redelivers a finished one
+(`POST .../redeliver`: back to `PENDING`, attempts reset, same event id) and
+queues a `WEBHOOK_TEST` to its own receiver (`POST .../webhooks/test`, 409 when it
+has no webhook URL). Another tenant's delivery id answers 404. The dispatcher
+takes up to 200 due deliveries a round, groups them by organisation and sends up
+to 8 organisations at once, each in order; after a failure the rest of that
+organisation's deliveries wait for the next round.
+
+### Closing a payment review
+
+A payment flagged `needsReview` (collected after it had ended) stays flagged
+until the tenant settles it: `POST .../payments/{id}/review` with a `note` clears
+the flag, adds the note to the payment's history and queues `PAYMENT_REVIEWED`.
+The status stays what it was. A payment that is not flagged answers 409.
+
+### Notification delivery reports
+
+After a send is recorded `SENT`, nexxauth waits for nexxnotify's report:
+
+1. nexxnotify pushes `POST /integrations/nexxnotify/delivery-status`, signed
+   (`X-Nexxnotify-Timestamp`, `X-Nexxnotify-Signature: v1=HMAC-SHA256(secret,
+   timestamp.body)`, 5-minute tolerance). The report applies only if its
+   `tenant_id` and `channel` match the recorded send; otherwise, and for unknown
+   sends, it is acknowledged (204) and dropped.
+2. As a fallback, the status checker asks `GET /sends/{id}` after 1, 2, 5, 15 and
+   30 minutes, then hourly and every 3 hours, until the report is final or 24 hours
+   have passed. A 404 stops the tracking; an outage just tries later.
+3. `DELIVERED` or `FAILED` is final: later reports are ignored. The change and the
+   tenant's `NOTIFICATION_DELIVERED` / `NOTIFICATION_FAILED` webhook are written
+   in one transaction.
+
+The contract nexxnotify implements is in `docs/NEXXNOTIFY_DELIVERY_STATUS.md`.

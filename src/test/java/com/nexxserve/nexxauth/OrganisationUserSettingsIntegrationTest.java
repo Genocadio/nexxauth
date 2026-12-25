@@ -153,7 +153,7 @@ class OrganisationUserSettingsIntegrationTest {
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andReturn();
 
-        String actionToken = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asText();
+        String actionToken = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asString();
         String code = capturedCode();
 
         // the administrator cannot finish it for them: the action token is the
@@ -420,7 +420,7 @@ class OrganisationUserSettingsIntegrationTest {
                                 "platformName", "Settings Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {
@@ -440,7 +440,7 @@ class OrganisationUserSettingsIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String bearer(String token) {

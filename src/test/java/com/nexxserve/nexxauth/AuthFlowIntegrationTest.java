@@ -48,8 +48,8 @@ class AuthFlowIntegrationTest {
                 .andReturn();
 
         JsonNode registerBody = objectMapper.readTree(register.getResponse().getContentAsString());
-        String accessToken = registerBody.get("accessToken").asText();
-        String refreshToken = registerBody.get("refreshToken").asText();
+        String accessToken = registerBody.get("accessToken").asString();
+        String refreshToken = registerBody.get("refreshToken").asString();
 
         // --- me with access token ---
         mockMvc.perform(get("/auth/me").header("Authorization", bearer(accessToken)))
@@ -66,7 +66,7 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andReturn();
         JsonNode loginBody = objectMapper.readTree(login.getResponse().getContentAsString());
-        String loginAccess = loginBody.get("accessToken").asText();
+        String loginAccess = loginBody.get("accessToken").asString();
 
         // --- platform view ---
         mockMvc.perform(get("/analytical-engines")
@@ -98,7 +98,7 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.user.platforms[0].role").value("READ_ONLY"))
                 .andReturn();
         JsonNode graceBody = objectMapper.readTree(graceLogin.getResponse().getContentAsString());
-        String graceAccess = graceBody.get("accessToken").asText();
+        String graceAccess = graceBody.get("accessToken").asString();
 
         mockMvc.perform(get("/analytical-engines/members")
                         .header("Authorization", bearer(graceAccess)))
@@ -128,7 +128,7 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andReturn();
         JsonNode refreshBody = objectMapper.readTree(refresh.getResponse().getContentAsString());
-        String newRefreshToken = refreshBody.get("refreshToken").asText();
+        String newRefreshToken = refreshBody.get("refreshToken").asString();
         assertThat(newRefreshToken).isNotEqualTo(refreshToken);
 
         mockMvc.perform(post("/auth/refresh")

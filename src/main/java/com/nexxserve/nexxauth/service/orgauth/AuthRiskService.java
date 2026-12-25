@@ -6,12 +6,12 @@ import com.nexxserve.nexxauth.entity.OrganisationUser;
 import com.nexxserve.nexxauth.entity.OrganisationUserKnownDevice;
 import com.nexxserve.nexxauth.exception.BadRequestException;
 import com.nexxserve.nexxauth.repository.OrganisationUserKnownDeviceRepository;
+import com.nexxserve.nexxauth.security.web.NetworkRules;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.net.InetAddress;
 import java.time.Instant;
 import java.util.*;
 
@@ -27,20 +27,20 @@ public class AuthRiskService {
     public void enforceClientNetworkPolicy(OrganisationClient client, String ipAddress, String countryCode) {
         if (client == null) return;
         if (ipAddress != null && !ipAddress.isBlank()) {
-            if (matchesAny(ipAddress, client.getIpDenylist())) {
+            if (NetworkRules.anyIpMatches(ipAddress, client.getIpDenylist())) {
                 throw new BadRequestException("Authentication is not allowed from this IP address");
             }
-            if (!isBlank(client.getIpAllowlist()) && !matchesAny(ipAddress, client.getIpAllowlist())) {
+            if (!isBlank(client.getIpAllowlist()) && !NetworkRules.anyIpMatches(ipAddress, client.getIpAllowlist())) {
                 throw new BadRequestException("Authentication is not allowed from this IP address");
             }
         }
         String cc = normalizeCountry(countryCode);
         if (cc != null) {
-            Set<String> denied = csvSet(client.getDeniedCountries());
+            Set<String> denied = NetworkRules.countrySet(client.getDeniedCountries());
             if (denied.contains(cc)) {
                 throw new BadRequestException("Authentication is not allowed from this country");
             }
-            Set<String> allowed = csvSet(client.getAllowedCountries());
+            Set<String> allowed = NetworkRules.countrySet(client.getAllowedCountries());
             if (!allowed.isEmpty() && !allowed.contains(cc)) {
                 throw new BadRequestException("Authentication is not allowed from this country");
             }
@@ -114,39 +114,6 @@ public class AuthRiskService {
         if ((ipAddress == null || ipAddress.isBlank()) && (userAgent == null || userAgent.isBlank())) return null;
         String raw = (ipAddress == null ? "" : ipAddress.trim()) + "|" + (userAgent == null ? "" : userAgent.trim());
         return Hashes.sha256Hex(raw);
-    }
-
-    private boolean matchesAny(String ip, String list) {
-        for (String token : csvTokens(list)) {
-            if (matchesIp(ip, token)) return true;
-        }
-        return false;
-    }
-
-    private boolean matchesIp(String ip, String rule) {
-        try {
-            if (!rule.contains("/")) {
-                return InetAddress.getByName(ip).getHostAddress().equals(InetAddress.getByName(rule).getHostAddress());
-            }
-            String[] parts = rule.split("/", 2);
-            InetAddress addr = InetAddress.getByName(ip);
-            InetAddress net = InetAddress.getByName(parts[0].trim());
-            int prefix = Integer.parseInt(parts[1].trim());
-            byte[] a = addr.getAddress();
-            byte[] n = net.getAddress();
-            if (a.length != n.length) return false;
-            int fullBytes = prefix / 8;
-            int remBits = prefix % 8;
-            for (int i = 0; i < fullBytes; i++) if (a[i] != n[i]) return false;
-            if (remBits > 0) {
-                int mask = (0xFF << (8 - remBits)) & 0xFF;
-                if ((a[fullBytes] & mask) != (n[fullBytes] & mask)) return false;
-            }
-            return true;
-        } catch (Exception e) {
-            log.debug("IP rule parse failed for '{}': {}", rule, e.toString());
-            return false;
-        }
     }
 
     private List<String> csvTokens(String raw) {

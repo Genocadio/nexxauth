@@ -87,7 +87,7 @@ class OrganisationLoginChallengeIntegrationTest {
                 .andReturn();
 
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("accessToken").asString();
         String code = capturedCode();
 
         // solving via VERIFY mode with action token bearer issues the full session
@@ -103,7 +103,7 @@ class OrganisationLoginChallengeIntegrationTest {
                 .andExpect(jsonPath("$.user.username").value("ch2fa"))
                 .andReturn();
 
-        String token = objectMapper.readTree(solved.getResponse().getContentAsString()).get("accessToken").asText();
+        String token = objectMapper.readTree(solved.getResponse().getContentAsString()).get("accessToken").asString();
         mockMvc.perform(get(org + "/users/me").header("Authorization", bearer(token)))
                 .andExpect(status().isOk());
     }
@@ -132,7 +132,7 @@ class OrganisationLoginChallengeIntegrationTest {
                 .andExpect(jsonPath("$.actions[0]").value("OTP_NEEDED"))
                 .andReturn();
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("accessToken").asString();
         String code = capturedCode();
         clearInvocations(nexxnotifyClient);
 
@@ -197,7 +197,7 @@ class OrganisationLoginChallengeIntegrationTest {
                 .andReturn();
 
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("accessToken").asString();
         String code = capturedCode();
 
         MvcResult solved = mockMvc.perform(post(orgAuth + "/login")
@@ -210,7 +210,7 @@ class OrganisationLoginChallengeIntegrationTest {
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
                 .andExpect(jsonPath("$.user.emailVerified").value(true))
                 .andReturn();
-        String token = objectMapper.readTree(solved.getResponse().getContentAsString()).get("accessToken").asText();
+        String token = objectMapper.readTree(solved.getResponse().getContentAsString()).get("accessToken").asString();
 
         // a subsequent login is a plain password login again (flag consumed)
         mockMvc.perform(post(orgAuth + "/login")
@@ -410,7 +410,7 @@ class OrganisationLoginChallengeIntegrationTest {
                 .andReturn();
 
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("accessToken").asString();
         String code = capturedCode();
 
         // Completing verification grants normal tokens
@@ -467,7 +467,7 @@ class OrganisationLoginChallengeIntegrationTest {
                 .andReturn();
 
         String regActionToken = objectMapper.readTree(newReg.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("accessToken").asString();
         String code = capturedCode();
 
         // 4a. While gated by VERIFY_EMAIL, the action token can read /users/me to inspect profile/addresses,
@@ -545,7 +545,7 @@ class OrganisationLoginChallengeIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
@@ -555,7 +555,7 @@ class OrganisationLoginChallengeIntegrationTest {
                                 "platformName", "Challenge Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {

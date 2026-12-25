@@ -10,7 +10,6 @@ import com.nexxserve.nexxauth.repository.OrganisationVerificationTokenRepository
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
@@ -47,8 +46,7 @@ public class TokenMaintenanceService {
 
     /** Expired/revoked/evicted refresh tokens and expired verification
      * values are purged daily at 03:00. Soft-deleted accounts older than
-     * 30 days are permanently purged. */
-    @Scheduled(cron = "0 0 3 * * *")
+     * 30 days are permanently purged. Run by {@link MaintenanceSchedule}. */
     public void cleanupExpiredTokens() {
         try {
             refreshTokenService.cleanupExpired();

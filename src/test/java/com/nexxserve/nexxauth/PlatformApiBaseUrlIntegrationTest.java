@@ -44,7 +44,7 @@ class PlatformApiBaseUrlIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         String accessToken = objectMapper.readTree(register.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("accessToken").asString();
 
         mockMvc.perform(get("/api-base-platform")
                         .header("Authorization", "Bearer " + accessToken))

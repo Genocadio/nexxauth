@@ -183,7 +183,7 @@ class OrganisationClientLinkIntegrationTest {
                                 "password", "password1"))))
                         .andExpect(status().isOk())
                         .andReturn().getResponse().getContentAsString()
-                ).get("accessToken").asText();
+                ).get("accessToken").asString();
 
         // Trusted origin -> allowed (org user JWT via web client)
         mockMvc.perform(get(users)
@@ -286,7 +286,7 @@ class OrganisationClientLinkIntegrationTest {
                                 "platformName", platformName))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrg(String boss, String slug) throws Exception {
@@ -307,7 +307,7 @@ class OrganisationClientLinkIntegrationTest {
                                 .andExpect(status().isOk())
                                 .andReturn()
                                 .getResponse().getContentAsString())
-                .get("platforms").get(0).get("slug").asText();
+                .get("platforms").get(0).get("slug").asString();
     }
 
     private String createClient(String boss, String platform, long orgId,
@@ -319,7 +319,7 @@ class OrganisationClientLinkIntegrationTest {
                         .content(json(Map.of("name", name, "type", type))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String linksPath(String platform, long orgId, String clientKey) {

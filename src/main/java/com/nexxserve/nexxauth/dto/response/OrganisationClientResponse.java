@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import com.nexxserve.nexxauth.entity.ClientService;
 import com.nexxserve.nexxauth.entity.ClientType;
 import com.nexxserve.nexxauth.entity.RoleRestrictionMode;
 
@@ -47,6 +48,8 @@ public record OrganisationClientResponse(
         boolean notifySuspiciousLogin,
         // --- link management ---
         /** Per-link CORS and source-restriction settings. */
-        List<OrganisationClientLinkResponse> links
+        List<OrganisationClientLinkResponse> links,
+        /** Organisation APIs the client may call with its token (see ClientService). */
+        Set<ClientService> services
 ) {
 }

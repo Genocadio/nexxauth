@@ -1,7 +1,7 @@
 package com.nexxserve.nexxauth.service.orgauth;
 
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
-import com.nexxserve.nexxauth.service.notify.AuthWebhookEmitter;
+import com.nexxserve.nexxauth.service.webhook.WebhookOutbox;
 import com.nexxserve.nexxauth.service.organisation.OrgKeyService;
 import com.nexxserve.nexxauth.service.organisation.OrganisationSessionService;
 import com.nexxserve.nexxauth.service.organisation.OrganisationSessionSettingsService;
@@ -46,7 +46,7 @@ public class OrgSessionIssuer {
     private final OrganisationSessionService sessionService;
     private final OrganisationSessionSettingsService sessionSettingsService;
     private final AuthRiskService authRiskService;
-    private final AuthWebhookEmitter authWebhookEmitter;
+    private final WebhookOutbox authWebhookEmitter;
     private final AuthAuditService audit;
 
     public OrgSessionIssuer(OrgJwtService orgJwtService, OrgKeyService orgKeyService,
@@ -55,7 +55,7 @@ public class OrgSessionIssuer {
                             OrganisationRefreshTokenService refreshTokenService,
                             OrganisationSessionService sessionService,
                             OrganisationSessionSettingsService sessionSettingsService,
-                            AuthRiskService authRiskService, AuthWebhookEmitter authWebhookEmitter,
+                            AuthRiskService authRiskService, WebhookOutbox authWebhookEmitter,
                             AuthAuditService audit) {
         this.orgJwtService = orgJwtService;
         this.orgKeyService = orgKeyService;

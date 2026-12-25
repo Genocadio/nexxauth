@@ -71,7 +71,7 @@ class OrganisationUserActionIntegrationTest {
                 .andExpect(jsonPath("$.expiresInSeconds").value(300))
                 .andReturn();
         String gatedToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("accessToken").asString();
 
         // while the action is pending, all other org endpoints are closed
         mockMvc.perform(get(org + "/users/me").header("Authorization", bearer(gatedToken)))
@@ -123,7 +123,7 @@ class OrganisationUserActionIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         String gatedToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("accessToken").asString();
 
         mockMvc.perform(post(org + "/users/me/change-password")
                         .header("Authorization", bearer(gatedToken))
@@ -160,7 +160,7 @@ class OrganisationUserActionIntegrationTest {
                 .andExpect(jsonPath("$.actions.length()").value(0))
                 .andReturn();
         String oldRefresh = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("refreshToken").asText();
+                .get("refreshToken").asString();
 
         // admin triggers a forced password change
         mockMvc.perform(patch(org + "/users/" + userId)
@@ -230,7 +230,7 @@ class OrganisationUserActionIntegrationTest {
                 .andExpect(jsonPath("$.expiresInSeconds").value(900))
                 .andReturn();
         String token = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("accessToken").asString();
 
         // non-gating: the profile and user endpoints are not blocked
         mockMvc.perform(get(org + "/users/me").header("Authorization", bearer(token)))
@@ -262,7 +262,7 @@ class OrganisationUserActionIntegrationTest {
                                 "platformName", "Action Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform) throws Exception {
@@ -282,7 +282,7 @@ class OrganisationUserActionIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private long registerOrgUser(String orgAuth, String clientKey, String identifier, String password) throws Exception {

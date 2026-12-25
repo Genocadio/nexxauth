@@ -255,7 +255,7 @@ class SecurityReviewRegressionIntegrationTest {
         // ...but the token they get back never stands for the account.
         mockMvc.perform(get(f.org + "/users/me").header("Authorization", bearer(hint)))
                 .andExpect(status().isUnauthorized());
-        assertThat(jwtPayload(hint).get("sub").asText()).isEqualTo("victim1@example.com");
+        assertThat(jwtPayload(hint).get("sub").asString()).isEqualTo("victim1@example.com");
     }
 
     @Test
@@ -279,7 +279,7 @@ class SecurityReviewRegressionIntegrationTest {
                                 "identifierType", "EMAIL", "authType", "OTP", "otpCode", attackerCode))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String access = objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asText();
+        String access = objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asString();
         mockMvc.perform(get(f.org + "/users/me").header("Authorization", bearer(access)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("attacker@evil.test"));
@@ -298,7 +298,7 @@ class SecurityReviewRegressionIntegrationTest {
                                 "channel", "EMAIL", "purpose", "EMAIL_VERIFICATION", "delivery", "OTP"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String hint = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asText();
+        String hint = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asString();
         String code = capturedOtp();
 
         // The address gets verified, but holding the inbox is not the account.
@@ -335,7 +335,7 @@ class SecurityReviewRegressionIntegrationTest {
         String token = loginPassword(f.platform, f.orgId, f.clientKey, "aud5", "USERNAME", "passw0rd1");
         var payload = jwtPayload(token);
         var aud = payload.get("aud");
-        String audience = aud.isArray() ? aud.get(0).asText() : aud.asText();
+        String audience = aud.isArray() ? aud.get(0).asString() : aud.asString();
         assertThat(audience).isEqualTo("org:" + f.orgId);
     }
 
@@ -492,8 +492,8 @@ class SecurityReviewRegressionIntegrationTest {
                             .content(json(Map.of("identifier", identifier, "password", "alice-pass-1"))))
                     .andExpect(status().isOk())
                     .andReturn();
-            String token = objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
-            assertThat(jwtPayload(token).get("sub").asText()).isEqualTo(String.valueOf(alice));
+            String token = objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
+            assertThat(jwtPayload(token).get("sub").asString()).isEqualTo(String.valueOf(alice));
         }
     }
 
@@ -536,7 +536,7 @@ class SecurityReviewRegressionIntegrationTest {
                                 "channel", "EMAIL", "purpose", "LOGIN_OTP", "delivery", "OTP"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private tools.jackson.databind.JsonNode jwtPayload(String jwt) {
@@ -583,7 +583,7 @@ class SecurityReviewRegressionIntegrationTest {
         MvcResult result = passwordLogin(platform, orgId, clientKey, identifier, identifierType, password)
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private void registerOrgUser(String platform, long orgId, String clientKey, String username, String email,
@@ -627,7 +627,7 @@ class SecurityReviewRegressionIntegrationTest {
                         .content(json(Map.of("name", "Test Client", "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
@@ -636,7 +636,7 @@ class SecurityReviewRegressionIntegrationTest {
                                 "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {

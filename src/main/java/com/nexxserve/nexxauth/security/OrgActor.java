@@ -25,6 +25,9 @@ public interface OrgActor {
     /** Org user's effective permissions (empty for platform users). */
     Set<Permission> permissions();
 
+    /** Who this is, for audit records: an email, {@code client:<name>} or {@code user:<id>}. */
+    String auditName();
+
     default boolean isPlatformUser() {
         return platformId() != null;
     }

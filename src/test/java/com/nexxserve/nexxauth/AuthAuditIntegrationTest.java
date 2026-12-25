@@ -77,7 +77,7 @@ class AuthAuditIntegrationTest {
                         .content(json(Map.of("email", "audit-boss@nexx.io", "password", "password1"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String refresh = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asText();
+        String refresh = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asString();
 
         // rotate (the original token is revoked by the rotation), then log out
         // with the fresh token so the actor resolves for the audit event
@@ -86,7 +86,7 @@ class AuthAuditIntegrationTest {
                         .content(json(Map.of("refreshToken", refresh))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String refresh2 = objectMapper.readTree(rotated.getResponse().getContentAsString()).get("refreshToken").asText();
+        String refresh2 = objectMapper.readTree(rotated.getResponse().getContentAsString()).get("refreshToken").asString();
         mockMvc.perform(post("/auth/logout")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("refreshToken", refresh2))))
@@ -141,7 +141,7 @@ class AuthAuditIntegrationTest {
                         .content(json(Map.of("organisationId", orgId, "identifier", "gary", "identifierType", "USERNAME", "password", "orgpass1"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String refresh = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asText();
+        String refresh = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asString();
 
         mockMvc.perform(post(platform + "/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -193,7 +193,7 @@ class AuthAuditIntegrationTest {
                         .content(json(Map.of("organisationId", orgId, "identifier", "heidi", "identifierType", "USERNAME", "password", "orgpass1"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String refresh1 = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asText();
+        String refresh1 = objectMapper.readTree(login.getResponse().getContentAsString()).get("refreshToken").asString();
 
         // rotate, then present the rotated (now revoked) token again
         mockMvc.perform(post(platform + "/auth/refresh")
@@ -222,7 +222,7 @@ class AuthAuditIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
@@ -232,7 +232,7 @@ class AuthAuditIntegrationTest {
                                 "platformName", "Audit Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private String bearer(String token) {

@@ -2,7 +2,7 @@ package com.nexxserve.nexxauth.service.organisation;
 
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
-import com.nexxserve.nexxauth.service.notify.WebhookUrls;
+import com.nexxserve.nexxauth.service.webhook.WebhookUrls;
 import com.nexxserve.nexxauth.service.platform.PlatformAccess;
 import com.nexxserve.nexxauth.dto.request.CreateOrganisationRequest;
 import com.nexxserve.nexxauth.dto.request.UpdateOrganisationRequest;

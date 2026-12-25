@@ -34,6 +34,13 @@ public class RateLimitProperties {
      * login challenge, delete an account with a code). */
     private Limit verificationVerify = new Limit(10, 5);
 
+    /** Payments created per organisation (not per IP: a tenant's backend
+     * calls from few addresses). Each one can prompt a payer's phone. */
+    private Limit payments = new Limit(60, 60);
+
+    /** Test webhooks queued per organisation. */
+    private Limit webhookTests = new Limit(5, 5);
+
 
     /** Backing store: "in-memory" (default) or "redis". */
     private String store = "in-memory";
@@ -78,6 +85,22 @@ public class RateLimitProperties {
 
     public void setVerificationVerify(Limit verificationVerify) {
         this.verificationVerify = verificationVerify;
+    }
+
+    public Limit getPayments() {
+        return payments;
+    }
+
+    public void setPayments(Limit payments) {
+        this.payments = payments;
+    }
+
+    public Limit getWebhookTests() {
+        return webhookTests;
+    }
+
+    public void setWebhookTests(Limit webhookTests) {
+        this.webhookTests = webhookTests;
     }
 
     public Limit getLogin() {

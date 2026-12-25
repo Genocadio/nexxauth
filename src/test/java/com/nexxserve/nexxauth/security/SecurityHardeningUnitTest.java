@@ -29,7 +29,7 @@ class SecurityHardeningUnitTest {
     void cipherRoundTripsAndBindsTheKid() throws Exception {
         SigningKeyCipher cipher = new SigningKeyCipher("", tokenKeys(SECRET));
         String sealed = cipher.encrypt("private-key-der-base64", "kid-1");
-        assertThat(sealed).startsWith("enc:v1:").doesNotContain("private-key-der-base64");
+        assertThat(sealed).startsWith("enc:v2:").doesNotContain("private-key-der-base64");
         assertThat(cipher.decrypt(sealed, "kid-1")).isEqualTo("private-key-der-base64");
         // Copied onto another key row: refused.
         assertThatThrownBy(() -> cipher.decrypt(sealed, "kid-2")).isInstanceOf(GeneralSecurityException.class);

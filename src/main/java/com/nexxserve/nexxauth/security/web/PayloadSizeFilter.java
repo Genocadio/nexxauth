@@ -53,7 +53,7 @@ public class PayloadSizeFilter extends OncePerRequestFilter {
         if (contentLength != null) {
             try {
                 if (Long.parseLong(contentLength) > maxBytes) {
-                    errorResponseWriter.write(response, HttpStatus.PAYLOAD_TOO_LARGE,
+                    errorResponseWriter.write(response, HttpStatus.CONTENT_TOO_LARGE,
                             "Request body too large (max " + maxBytes + " bytes)",
                             request.getRequestURI());
                     return;
@@ -65,7 +65,7 @@ public class PayloadSizeFilter extends OncePerRequestFilter {
         try {
             filterChain.doFilter(new CappedBodyRequest(request, maxBytes), response);
         } catch (RequestBodyTooLargeException e) {
-            errorResponseWriter.write(response, HttpStatus.PAYLOAD_TOO_LARGE,
+            errorResponseWriter.write(response, HttpStatus.CONTENT_TOO_LARGE,
                     "Request body too large (max " + maxBytes + " bytes)",
                     request.getRequestURI());
         }

@@ -2,7 +2,7 @@ package com.nexxserve.nexxauth.service.orguser;
 
 import java.util.HashSet;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
-import com.nexxserve.nexxauth.service.notify.AuthWebhookEmitter;
+import com.nexxserve.nexxauth.service.webhook.WebhookOutbox;
 import com.nexxserve.nexxauth.service.organisation.OrganisationAuthConfigService;
 import com.nexxserve.nexxauth.service.orgauth.OrganisationRefreshTokenService;
 import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
@@ -52,7 +52,7 @@ public class OrganisationUserService {
     private final OrganisationUserFieldService userFieldService;
     private final PasswordEncoder passwordEncoder;
     private final AuthAuditService audit;
-    private final AuthWebhookEmitter authWebhookEmitter;
+    private final WebhookOutbox authWebhookEmitter;
 
     public OrganisationUserService(OrgUserAccess access, OrgIdentifierRules identifierRules,
                                    OrganisationUserRepository userRepository,
@@ -62,7 +62,7 @@ public class OrganisationUserService {
                                    OrganisationRefreshTokenService refreshTokenService,
                                    OrganisationUserFieldService userFieldService,
                                    PasswordEncoder passwordEncoder, AuthAuditService audit,
-                                   AuthWebhookEmitter authWebhookEmitter) {
+                                   WebhookOutbox authWebhookEmitter) {
         this.access = access;
         this.identifierRules = identifierRules;
         this.userRepository = userRepository;

@@ -95,7 +95,7 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
         long userId = regBody.get("user").get("id").asLong();
         long email1Id = regBody.get("user").get("emails").get(0).get("id").asLong();
         long phone1Id = regBody.get("user").get("phones").get(0).get("id").asLong();
-        String userToken = regBody.get("accessToken").asText();
+        String userToken = regBody.get("accessToken").asString();
 
         // 2. Admin adds a secondary email
         MvcResult addEmailRes = mockMvc.perform(post(org + "/users/" + userId + "/emails")
@@ -371,7 +371,7 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
                                 "platformName", "Platform " + slug, "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(res.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String token, String platform, String name, String slug) throws Exception {
@@ -391,7 +391,7 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(res.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String bearer(String token) {

@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.security;
 
+import com.nexxserve.nexxauth.security.web.MetricsScrapeAuthorization;
 import com.nexxserve.nexxauth.security.client.ClientTokenFilter;
 import com.nexxserve.nexxauth.security.jwt.JwtAuthenticationFilter;
 import com.nexxserve.nexxauth.security.jwt.OrgJwtAuthenticationFilter;
@@ -40,7 +41,8 @@ public class SecurityConfig {
                                                    OrganisationIdFilter orgIdFilter,
                                                    CorsConfigurationSource corsConfigurationSource,
                                                    ErrorResponseWriter errorResponseWriter,
-                                                   LogService logService) throws Exception {
+                                                   LogService logService,
+                                                   MetricsScrapeAuthorization metricsScrape) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -53,6 +55,12 @@ public class SecurityConfig {
                         // Unauthenticated health probe for uptime monitoring (separate from actuator).
                         .requestMatchers("/health").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        // Metrics for the operator's scraper only (METRICS_SCRAPE_TOKEN).
+                        .requestMatchers(HttpMethod.GET, "/actuator/prometheus").access(metricsScrape)
+                        // The OpenAPI description of this API (API_DOCS_ENABLED=false turns it off).
+                        .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**").permitAll()
+                        // nexxnotify's delivery reports, authenticated by its HMAC signature.
+                        .requestMatchers(HttpMethod.POST, "/integrations/nexxnotify/delivery-status").permitAll()
                         // Platform (console) auth at the clean root origin.
                         .requestMatchers("/auth/login", "/auth/register",
                                 "/auth/refresh", "/auth/logout").permitAll()

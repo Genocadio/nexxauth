@@ -375,7 +375,7 @@ class OrganisationSessionSettingsIntegrationTest {
                                 "platformName", "Session Settings Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {
@@ -395,7 +395,7 @@ class OrganisationSessionSettingsIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private OrgTokens registerOrgUser(String boss, String platform, String clientKey, String identifier,
@@ -424,8 +424,8 @@ class OrganisationSessionSettingsIntegrationTest {
     private OrgTokens toTokens(String body) throws Exception {
         JsonNode node = objectMapper.readTree(body);
         return new OrgTokens(
-                node.get("accessToken").asText(),
-                node.get("refreshToken").asText(),
+                node.get("accessToken").asString(),
+                node.get("refreshToken").asString(),
                 node.get("expiresInSeconds").asLong(),
                 node.get("user").get("id").asLong());
     }
@@ -440,7 +440,7 @@ class OrganisationSessionSettingsIntegrationTest {
                         .content(json(Map.of("email", "ss-readonly@nexx.io", "password", "readonly-pw"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private JsonNode decodeClaims(String token) throws Exception {
@@ -463,7 +463,7 @@ class OrganisationSessionSettingsIntegrationTest {
                         .content(json(body)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private Client createTokenClientWithOverrides(String boss, String clientsPath, String name, String type,
@@ -482,7 +482,7 @@ class OrganisationSessionSettingsIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         JsonNode node = objectMapper.readTree(result.getResponse().getContentAsString());
-        return new Client(node.get("clientKey").asText(), node.get("token").asText());
+        return new Client(node.get("clientKey").asString(), node.get("token").asString());
     }
 
     private record Client(String clientKey, String token) {

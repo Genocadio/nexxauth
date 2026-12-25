@@ -100,7 +100,7 @@ class TokenSecurityRegressionIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         String rotatedRaw = objectMapper.readTree(refreshed.getResponse().getContentAsString())
-                .get("refreshToken").asText();
+                .get("refreshToken").asString();
 
         OrganisationRefreshToken rotated = tokenByHash(rotatedRaw);
         assertEquals(original.getSessionId(), rotated.getSessionId(),
@@ -274,7 +274,7 @@ class TokenSecurityRegressionIntegrationTest {
                                 "platformName", "Security Regression Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {
@@ -294,7 +294,7 @@ class TokenSecurityRegressionIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private void registerOrgUser(String orgAuth, String clientKey, String identifier, String password)
@@ -317,7 +317,7 @@ class TokenSecurityRegressionIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode node = objectMapper.readTree(result.getResponse().getContentAsString());
-        return new OrgTokens(node.get("accessToken").asText(), node.get("refreshToken").asText());
+        return new OrgTokens(node.get("accessToken").asString(), node.get("refreshToken").asString());
     }
 
     private String bearer(String token) {

@@ -94,7 +94,10 @@ inside their own organisation.
 | `service/orgauth` | org sign-in: `OrganisationAuthService` (login, refresh, logout), `OrgRegistrationService`, `OrgAccountDeletionService`, `OrgAuthGate` (client, captcha and network policy), `OrgSessionIssuer` (tokens) |
 | `service/verification` | codes and links: address verification, login challenges (2FA), password reset |
 | `service/orguser` | org user management: profile, addresses, deletion and the 30-day purge |
-| `service/notify` | Nexxnotify client, its message templates, signed lifecycle webhooks |
+| `service/notify` | Nexxnotify client, its message templates, sent-notification records |
+| `service/webhook` | tenant webhooks: the stored outbox, the dispatcher (retries) and the signed sender |
+| `service/payment` | NexxPay: payment methods, payments, the status tracker and status checks |
+| `service/scheduling` | `JobLock`: each scheduled job runs on one instance at a time |
 | `service/audit`, `service/token`, `service/maintenance` | audit log, refresh-token rotation, scheduled jobs and startup backfills |
 | `security` | `SecurityConfig`, principals, security alerts |
 | `security/jwt`, `security/client`, `security/ratelimit`, `security/lockout`, `security/web` | token signing and parsing, client tokens and CORS, rate limits, account lockout, HTTP filters |
@@ -161,10 +164,25 @@ Overridable via environment variables.
 | `server.forward-headers-strategy` | `native` | client IP/scheme from `X-Forwarded-*`, trusting only proxies in `server.tomcat.remoteip.internal-proxies` (private ranges by default) |
 | `app.rate-limit.store` | `in-memory` | bucket store: `in-memory` (single instance, Caffeine) or `redis` (shared store for horizontal scaling — see below) |
 | `CAVGO_AUTH_WEBHOOK_URL` (or `CAVGO_WEBHOOK_URL`) | — | optional signed lifecycle webhook receiver (e.g. `https://api.gocavgo.com/main/webhooks/nexxauth/events`); tokens are RS256-signed with the org key and carry `aud: org:<id>`. Default receiver: an organisation's own `webhookUrl` (`PATCH .../organisations/{id}`, public https only) takes precedence |
-| `SIGNING_KEY_ENCRYPTION_KEY` | derived from `JWT_SECRET` | base64 of 32 bytes; encrypts organisation private signing keys in the database |
+| `SIGNING_KEY_ENCRYPTION_KEY` | derived from `JWT_SECRET` | base64 of 32 bytes; encrypts organisation private signing keys and tenants' own payment credentials in the database |
+| `SIGNING_KEY_PREVIOUS_ENCRYPTION_KEYS` | empty | comma-separated older keys still readable during a rotation (see below) |
+| `METRICS_SCRAPE_TOKEN` | empty (scrapes refused) | bearer token Prometheus sends to `GET /actuator/prometheus` |
+| `API_DOCS_ENABLED` | `true` | serve the OpenAPI description at `GET /v3/api-docs` |
 | `RATE_LIMIT_STORE` / `REDIS_URL` / `REDIS_VERIFY_PEER` | `in-memory` / — / `true` | use `redis` with more than one instance; Heroku Redis needs `REDIS_VERIFY_PEER=false` |
 | `SECURITY_ALERT_WEBHOOK_URL` | — | Slack/Discord incoming webhook for security alerts (also always logged as `SECURITY_ALERT`) |
 | `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | private + loopback ranges | proxies whose `X-Forwarded-For` is trusted; set it only if your proxy has a public IP |
+| `NEXXPAY_ENABLED` / `NEXXPAY_SANDBOX` | `false` / `true` | offer NexxPay at all; in sandbox payments are simulated (live provider integrations come later) |
+| `NEXXPAY_METHODS` / `NEXXPAY_CURRENCIES` | — / `RWF` | comma lists: methods offered to platforms (`MOMO`, `AIRTEL_MONEY`, `CARD`) and allowed currencies |
+| `WEBHOOK_DISPATCH_INTERVAL_MS` | `2000` | how often queued webhooks are sent; failures retry for about a day (30 s … 12 h, 9 attempts) |
+| `SCHEDULER_POOL_SIZE` | `4` | threads for scheduled jobs (webhooks, payment status checks, maintenance), so one slow job never holds up the others |
+| `NEXXNOTIFY_CALLBACK_SECRET` | empty (off) | shared secret nexxnotify signs delivery reports with; comma-separate two while rotating |
+| `NEXXNOTIFY_STATUS_POLLING` | `true` | also poll nexxnotify for reports on notifications still `SENT` |
+| `NEXXNOTIFY_TRACKING_WINDOW` | `24h` | how long after sending a notification is still tracked |
+| `NEXXNOTIFY_SEND_READ_TIMEOUT_MS` | `3000` | read timeout for sends, shorter than `NEXXNOTIFY_READ_TIMEOUT_MS`: a send holds a database connection while it waits |
+| `NEXXNOTIFY_MAX_CONCURRENT_SENDS` | `8` | sends in flight at once; at most half of `DB_POOL_SIZE` or nexxauth refuses to start. Beyond it a request gets a quick 503 instead of waiting |
+| `APP_COUNTRY_HEADER` | — | the one country header your edge sets and overwrites (e.g. `CF-IPCountry`); unset, no country header is trusted |
+| `RETENTION_WEBHOOK_DELIVERIES` / `RETENTION_NOTIFICATION_DELIVERIES` | `30d` / `90d` | how long finished webhook deliveries and sent-notification records are kept |
+| `NEXXPAY_PENDING_TIMEOUT` / `NEXXPAY_STATUS_CHECK_INTERVAL_MS` | `15m` / `10000` | a payment still pending after the timeout expires; how often pending payments are checked with their provider |
 | `app.http.max-body-bytes` | `65536` | max request body size (larger → 413, DoS guard) |
 | — | — | actuator health served on main port (8080) as /actuator/health |
 | `spring.jpa.hibernate.ddl-auto` | `validate` | schema is owned by Flyway; Hibernate only validates |
@@ -187,6 +205,10 @@ correct per-IP throttling once more than one instance serves traffic.
 down noisy frameworks. Every log line carries the `requestId` MDC value.
 
 ## API reference
+
+The OpenAPI description is served at `GET /v3/api-docs` (JSON) and
+`/v3/api-docs.yaml`, without signing in; set `API_DOCS_ENABLED=false` to turn it
+off.
 
 All endpoints are at the clean root origin, with no `/api/v1` prefix.
 Platform-wide endpoints (`/auth/*`, `/platforms`, `/invitations/*`, `/slug-suggestions`) live at
@@ -297,10 +319,113 @@ console) include `{organisationId}` in the path.
 | `GET /keys` | **public** | organisation's public RSA keys (for other services to verify tokens) |
 | `POST /keys/rotate` | platform super user | retire active key, generate a new one (old tokens keep verifying) |
 
-### Actuator (management port 8081)
+### NexxPay — payments
+
+NexxPay runs inside nexxauth (Nexxnotify stays a separate service). Three layers
+decide whether a tenant can take a payment method: the **operator** offers it
+(`NEXXPAY_METHODS`), the **platform** turns it on for its tenants and decides
+whether they may bring their own provider keys (BYOK), and the **tenant** turns
+it on and picks `MANAGED` (NexxPay's provider account) or `BYOK`. In sandbox mode
+the payer's last digits choose the outcome: `0000` declined, `1111` pending then
+succeeded at the first status check, `2222` pending until it expires, anything
+else succeeded at once.
+
+| Method & path | Auth | Description |
+|---|---|---|
+| `GET /{slug}/services/nexxpay/config` | member | operator settings + the platform's methods (`offered`, `enabled`, `allowByok`) |
+| `PUT /{slug}/services/nexxpay/methods/{method}` | super user | `{enabled, allowByok}`; enabling a method the operator does not offer → 409 |
+| `GET .../organisations/{id}/nexxpay/config` | member | the tenant's methods (`available`, `mode`, `credentialsSet`, `ready`) |
+| `PUT .../organisations/{id}/nexxpay/methods/{method}` | super user | `{enabled, mode}`; must stay within the platform's choice (409) |
+| `PUT/DELETE .../organisations/{id}/nexxpay/methods/{method}/credentials` | super user | set (`{credentials: {field: value}}`) or remove BYOK credentials — AES-GCM sealed, never returned |
+| `POST .../organisations/payments` | the tenant's **SERVER** client with `PAYMENTS`, or super user | `{method, amount, currency, payer, reference, description}`; `Idempotency-Key` header **required from a backend** (a repeat must match method, amount, currency, payer and reference, else 409). **201** final status (SUCCEEDED, or FAILED with its reason), **202** still PENDING, **200** repeat of the same key; `Location` points at the payment |
+| `GET .../organisations/payments[?status=&needsReview=true]`, `GET .../payments/{id}` | SERVER client, or member | the tenant's payments, newest first |
+| `POST .../payments/{id}/review` `{"note"}` | SERVER client, or super user | clear `needsReview` after a refund or reconciliation |
+| `GET .../payments/{id}/events` | SERVER client, or member | the payment's history: each status, its source (`API`, `PROVIDER`, `STATUS_CHECK`, `SYSTEM`) and message |
+
+**Payment status** is `PENDING` until it ends in `SUCCEEDED`, `FAILED` or
+`EXPIRED`, which never change again. A failure carries NexxPay's own
+`failureCode` (`DECLINED`, `INSUFFICIENT_FUNDS`, `PAYER_INVALID`,
+`LIMIT_EXCEEDED`, `EXPIRED`, `METHOD_UNAVAILABLE`, `PROVIDER_ERROR`) and
+`failureReason`; nothing in a response names or quotes the provider. To follow
+a pending payment, poll it or listen for the webhook (`PAYMENT_SUCCEEDED`,
+`PAYMENT_FAILED`, `PAYMENT_EXPIRED`). Payment webhooks go only to the tenant's
+own `webhookUrl`, never to the deployment-wide receiver other tenants share.
+
+`needsReview: true` (webhook `PAYMENT_NEEDS_REVIEW`) means a provider reported
+success after the payment had already failed or expired: money may have moved,
+so refund or reconcile it, then clear the flag with `POST .../payments/{id}/review`
+and a note (kept in the payment's history; webhook `PAYMENT_REVIEWED`, 409 when
+the payment is not flagged). The status itself never changes. A 429 carries
+`Retry-After`.
+
+`amount` is in the currency's minor unit (RWF has none). Mobile money needs
+`payer` as an international phone number; card payments never take card details.
+Only a SERVER client given `PAYMENTS` (or a super user) can create payments, so
+a key shipped in an app cannot push payment prompts to people's phones.
+
+### Webhooks to tenants
+
+Events (`USER_SIGNED_IN`, `USER_SESSION_REVOKED`, `USER_NEW_DEVICE`, the
+`PAYMENT_*` events) are stored in the same transaction as the change they
+report, then sent by a background dispatcher, so a receiver outage or a restart
+loses nothing and no request waits on a receiver. A failed attempt (non-2xx,
+timeout) is retried after 30 s, 2 m, 10 m, 30 m, 1 h, 3 h, 6 h and 12 h, then
+marked failed. Sign-in events may go to the deployment-wide receiver when the
+tenant has none; payment events never do.
+
+Each request: `POST` with body `{"id", "event", "createdAt", "data"}`, headers
+`X-Webhook-Id` (the event id, the same on every retry: drop repeats) and
+`X-Webhook-Attempt`, and `Authorization: Bearer <token>` signed RS256 with the
+organisation's key (check it against the organisation's JWKS). A receiver must
+check the token's `type` (`org-webhook`), `aud` (`org:<id>`), `exp` and
+**`bodySha256`** (base64url SHA-256 of the raw body bytes): the signature covers
+the body only through that hash.
+
+Tenants see their own webhooks at
+`GET /{slug}/organisations/{id}/webhooks/deliveries` (newest first, `status`
+filter; the body only on `GET .../deliveries/{deliveryId}`), can send a finished
+one again with `POST .../deliveries/{deliveryId}/redeliver` (same event id, a
+fresh set of attempts) and check their receiver with `POST .../webhooks/test`
+(a `WEBHOOK_TEST` event; 5 at once per organisation, then 429 with
+`Retry-After`). Readable by the organisation's SERVER client with `WEBHOOKS` or
+a platform member; redelivery and tests by that client or a super user.
+Organisations are sent in parallel and a failing receiver's other deliveries
+wait for the next round, so one dead receiver never delays another tenant. A
+tenant's receiver is only ever connected to at the public addresses checked as
+the connection is made, so a name rebound to an internal address is refused.
+
+### Notification deliveries
+
+Every code or link sent through Nexxnotify on a tenant's behalf is recorded
+(never the code itself) with its status: `SENT` (the provider accepted it; many
+providers never confirm delivery, so this is often final), `DELIVERED` (the
+provider confirmed it) or `FAILED` with a `failureCode` (`SERVICE_UNAVAILABLE`,
+`REJECTED`, `NOT_DELIVERED`, `INVALID_RECIPIENT`, `BLOCKED`, `EXPIRED`) and
+`failureReason`; `completedAt` is when it became final.
+
+Delivery reports come from nexxnotify, pushed to
+`POST /integrations/nexxnotify/delivery-status` (signed with
+`NEXXNOTIFY_CALLBACK_SECRET`, HMAC-SHA256 over the body) and polled from its
+`GET /sends/{id}` as a fallback for up to `NEXXNOTIFY_TRACKING_WINDOW` (24 h).
+A final status never changes again, and a report only applies to the tenant
+the send was made for. The tenant's own receiver gets `NOTIFICATION_DELIVERED`
+or `NOTIFICATION_FAILED`. What nexxnotify has to implement is in
+[docs/NEXXNOTIFY_DELIVERY_STATUS.md](docs/NEXXNOTIFY_DELIVERY_STATUS.md).
+
+At most
+`NEXXNOTIFY_MAX_CONCURRENT_SENDS` sends run at once; beyond that a request gets
+503 "busy" at once rather than tying up database connections.
+
+| Method & path | Auth | Description |
+|---|---|---|
+| `GET .../organisations/notifications[?status=&channel=&purpose=&recipient=]` | the tenant's **SERVER** client with `NOTIFICATIONS`, or member | newest first |
+| `GET .../organisations/notifications/{id}` | SERVER client, or member | one delivery |
+
+### Actuator (main port)
 
 `GET /actuator/health` (+ `/liveness`, `/readiness`), `GET /actuator/info` — open,
 no token, for monitoring probes (served on the main port as subpaths).
+`GET /actuator/prometheus` — metrics, scrape token required (see Observability).
 
 ## Access control
 
@@ -330,6 +455,53 @@ never direct permissions. A role may have zero permissions. Enforcement matrix:
 | `POST .../users/me/delete-code`, `DELETE .../users/me` | ❌ | ❌ | ✅ own account only; delete requires re-authentication |
 | `GET .../auth-config`, `.../session-settings` | ✅ | ✅ | ✅ org user of the org |
 | `PATCH .../auth-config`, `.../session-settings`, `POST .../keys/rotate` | ❌ | ✅ | ❌ |
+
+### Clients and the services they may use
+
+Every app that talks to an organisation is a **client** (`X-Client-Id`). Its
+type fixes what it can ever do; its `services` say what it does do:
+
+| Type | Token | May be given | Gets by default |
+|---|---|---|---|
+| `WEB` | never | nothing | nothing |
+| `ANDROID`, `IOS` | optional | nothing | nothing |
+| `SERVER` | always | `USERS`, `PAYMENTS`, `NOTIFICATIONS`, `WEBHOOKS` | all but `PAYMENTS` |
+
+- **Every client** reaches the end-user auth endpoints (login, register,
+  verification, refresh, logout), shaped by its `allowLogin`, `allowRegister`,
+  role and method restrictions. A signed-in user's JWT then acts under that
+  user's own roles, whichever client carried it.
+- **Services** are calls the client makes *as itself*, with its token:
+  `USERS` manages users and reads the user-field schema, `PAYMENTS` creates and
+  reads payments, `NOTIFICATIONS` reads delivery records, `WEBHOOKS` reads,
+  redelivers and tests webhook deliveries. Anything else needs the console.
+- **Why apps get none:** a token shipped in a web page or an app is public once
+  released. An app that needs a payment or a user change asks its own backend,
+  which calls nexxauth with a SERVER client.
+- `PAYMENTS` moves money, so it is opt-in: ask for it on create
+  (`"services": [...]`) or later with `PATCH .../clients/{key}` (the list
+  replaces the old one; changes apply to the next call). Asking for a service the
+  type cannot hold is a 400.
+- A good layout: one SERVER client per backend or job, each with only the
+  services it needs (e.g. a billing service with `PAYMENTS` only, an admin tool
+  with `USERS`), plus one WEB / ANDROID / IOS client per front end. Rotate a
+  token with `POST .../clients/{key}/rotate-token`; disable a client to cut it off.
+- `GET /{slug}/client-types` lists this table for consoles.
+- **Checked on save:** IP lists take literal addresses and ranges only
+  (`10.0.0.0/8`, `2001:db8::/32`; no host names, at most 200 entries) and are
+  stored in one form; country lists take two-letter codes (plus `XK`, and `T1`
+  for Tor). A bad entry is a 400 that names it. SERVER clients take no links
+  (origins): a backend never runs in a browser.
+- **Effective view:** `GET .../clients/{key}/effective` shows each setting as
+  sign-in applies it, with the organisation's session defaults filled in and
+  `source` `CLIENT` or `ORGANISATION`.
+- **Audit:** every create, change, token rotation, deletion and link change is
+  logged with who did it and, for changes, old and new values
+  (`services: [USERS, PAYMENTS] -> [USERS]`; lists as `+added -removed`).
+  Changes to access (services, token, network, sign-in rules) are `SECURITY`
+  events, the rest `CONFIG`.
+
+A service the client lacks answers 403 *"This client may not use PAYMENTS"*.
 
 ## Tokens
 
@@ -384,6 +556,24 @@ verification tokens before removing the row.
 
 ## Security & hardening
 
+**Rotating the encryption key.** Secrets at rest are sealed as
+`enc:v2:<keyId>:...`, where the key id is a fingerprint of the key. Every
+instance must be able to read the new key before any instance writes with it,
+so a rotation takes two deploys:
+
+1. Add the new key to `SIGNING_KEY_PREVIOUS_ENCRYPTION_KEYS` and deploy
+   everywhere. Nothing changes yet; every instance can now read it.
+2. Make it `SIGNING_KEY_ENCRYPTION_KEY` and move the old key into
+   `SIGNING_KEY_PREVIOUS_ENCRYPTION_KEYS`, then deploy. At start-up every signing
+   key and set of payment credentials is resealed with the new key.
+3. Once that deploy is everywhere, remove the old key.
+
+Skipping step 1 in a rolling deploy leaves older instances unable to read what
+the new ones reseal: they replace organisations' signing keys and cannot open
+tenants' payment credentials until the rollout ends. A key derived from
+`JWT_SECRET` stays readable, so moving to a first dedicated key is safe in one
+deploy.
+
 - **BCrypt** password hashing everywhere (72-byte bound enforced).
 - **Rate limiting** (per-IP token buckets, `Retry-After` header) on login, register
   and refresh — platform and org buckets are separate so one cannot exhaust the other.
@@ -418,6 +608,21 @@ verification tokens before removing the row.
   probes need no token. Bind to localhost or restrict via network policy in prod.
 - Prod logging: one JSON document per line (ECS) to console and a rotating file —
   ready for Elastic/Loki/Datadog-style aggregators.
+- Prometheus metrics at `GET /actuator/prometheus`, only with
+  `Authorization: Bearer <METRICS_SCRAPE_TOKEN>` (unset: every scrape refused).
+  No metric names a tenant:
+
+  | Metric | What to alert on |
+  |---|---|
+  | `nexxauth_payments_pending`, `nexxauth_payments_pending_oldest_seconds` | payments stuck waiting (oldest well past `NEXXPAY_PENDING_TIMEOUT`) |
+  | `nexxauth_payments_needs_review` | late successes someone has to refund or reconcile |
+  | `nexxauth_webhooks_queued`, `nexxauth_webhooks_queued_oldest_seconds` | webhook backlog growing or old |
+  | `nexxauth_webhooks_attempts_total{outcome=delivered\|retrying\|gave_up}` | receivers failing; `gave_up` means a tenant lost an event |
+  | `nexxauth_notifications_finished_total{status,reason}` | failure reasons rising (`SERVICE_UNAVAILABLE`, `REJECTED`, ...) |
+  | `nexxauth_notifications_sends_in_flight`, `..._sends_limit`, `..._sends_refused_total` | the send limit full: nexxnotify slow, users get 503 |
+
+  Backlog gauges are counted every 30 s (`app.monitoring.backlog-interval-ms`), so
+  a scrape never touches the database.
 
 ## Testing
 

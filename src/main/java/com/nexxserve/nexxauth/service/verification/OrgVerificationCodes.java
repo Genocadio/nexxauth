@@ -1,6 +1,8 @@
 package com.nexxserve.nexxauth.service.verification;
 
 import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
+import com.nexxserve.nexxauth.service.notify.NotificationDeliveryService;
+import com.nexxserve.nexxauth.service.notify.NotificationSendException;
 import com.nexxserve.nexxauth.service.organisation.OrganisationAuthConfigService;
 import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.OrganisationAuthConfig;
@@ -50,6 +52,7 @@ public class OrgVerificationCodes {
     private final VerificationProperties properties;
     private final VerificationAttemptRecorder attemptRecorder;
     private final OrgJwtService orgJwtService;
+    private final NotificationDeliveryService deliveries;
     private final SecureRandom random = new SecureRandom();
 
     public OrgVerificationCodes(OrganisationRepository organisationRepository,
@@ -57,7 +60,8 @@ public class OrgVerificationCodes {
                                 OrganisationVerificationTokenRepository tokenRepository,
                                 OrganisationAuthConfigService authConfigService,
                                 NexxnotifyClient nexxnotifyClient, VerificationProperties properties,
-                                VerificationAttemptRecorder attemptRecorder, OrgJwtService orgJwtService) {
+                                VerificationAttemptRecorder attemptRecorder, OrgJwtService orgJwtService,
+                                NotificationDeliveryService deliveries) {
         this.organisationRepository = organisationRepository;
         this.clientRepository = clientRepository;
         this.tokenRepository = tokenRepository;
@@ -66,6 +70,7 @@ public class OrgVerificationCodes {
         this.properties = properties;
         this.attemptRecorder = attemptRecorder;
         this.orgJwtService = orgJwtService;
+        this.deliveries = deliveries;
     }
 
     public VerificationProperties properties() {
@@ -275,16 +280,26 @@ public class OrgVerificationCodes {
         attemptRecorder.recordFailure(token, now);
     }
 
-    public void deliver(Organisation organisation, VerificationDelivery delivery, VerificationChannel channel,
-                        String identifier, String value) {
+    /**
+     * Sends {@code value} to {@code identifier} and records the outcome, sent
+     * or failed, so the tenant can see what happened to it.
+     *
+     * @throws ServiceUnavailableException when it could not be sent
+     */
+    public void deliver(Organisation organisation, VerificationPurpose purpose, VerificationDelivery delivery,
+                        VerificationChannel channel, String identifier, String value) {
         Map<String, Object> variables = switch (delivery) {
             case OTP -> Map.of("code", value);
             case LINK -> Map.of("link", properties.getBaseUrl() + "/" + organisation.getPlatform().getSlug()
                     + "/auth/verifications/complete?token=" + value);
         };
+        NotificationDeliveryService.Send send = new NotificationDeliveryService.Send(
+                organisation, purpose, channel, delivery, identifier);
         try {
-            nexxnotifyClient.sendForOrganisation(organisation, delivery, channel, identifier, variables);
-        } catch (IllegalStateException e) {
+            deliveries.recordSent(send,
+                    nexxnotifyClient.sendForOrganisation(organisation, delivery, channel, identifier, variables));
+        } catch (NotificationSendException e) {
+            deliveries.recordFailed(send, e.code());
             throw new ServiceUnavailableException(e.getMessage());
         }
     }

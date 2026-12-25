@@ -1,6 +1,7 @@
 package com.nexxserve.nexxauth.entity;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -10,6 +11,9 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.util.EnumSet;
+import java.util.Set;
 
 /**
  * An external app talking to an organisation's API. Identified on requests via
@@ -45,6 +49,11 @@ public class OrganisationClient extends BaseEntity {
     /** SHA-256 hex of the client's static token; never the token itself. */
     @Column(name = "token_hash", length = 64)
     private String tokenHash;
+
+    /** Organisation APIs this client may call with its token; see {@link ClientService}. */
+    @Convert(converter = ClientServicesConverter.class)
+    @Column(name = "services", nullable = false, length = 200)
+    private Set<ClientService> services = EnumSet.noneOf(ClientService.class);
 
     @Column(name = "enabled", nullable = false)
     private boolean enabled = true;

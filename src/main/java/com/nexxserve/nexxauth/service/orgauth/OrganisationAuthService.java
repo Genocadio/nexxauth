@@ -22,7 +22,7 @@ import com.nexxserve.nexxauth.exception.ResourceNotFoundException;
 import com.nexxserve.nexxauth.repository.OrganisationUserRepository;
 import com.nexxserve.nexxauth.security.jwt.OrgJwtService;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
-import com.nexxserve.nexxauth.service.notify.AuthWebhookEmitter;
+import com.nexxserve.nexxauth.service.webhook.WebhookOutbox;
 import com.nexxserve.nexxauth.service.organisation.OrganisationAuthConfigService;
 import com.nexxserve.nexxauth.service.organisation.OrganisationSessionSettingsService;
 import com.nexxserve.nexxauth.service.orguser.OrgUserInput;
@@ -61,7 +61,7 @@ public class OrganisationAuthService {
     private final OrganisationSessionSettingsService sessionSettingsService;
     private final OrgUserActions orgUserActions;
     private final OrgJwtService orgJwtService;
-    private final AuthWebhookEmitter authWebhookEmitter;
+    private final WebhookOutbox authWebhookEmitter;
     private final AuthAuditService audit;
 
     public OrganisationAuthService(OrgAuthGate gate, OrgPasswordLogin passwordLogin, OrgCodeLogin codeLogin,
@@ -72,7 +72,7 @@ public class OrganisationAuthService {
                                    OrganisationAuthConfigService authConfigService,
                                    OrganisationSessionSettingsService sessionSettingsService,
                                    OrgUserActions orgUserActions, OrgJwtService orgJwtService,
-                                   AuthWebhookEmitter authWebhookEmitter, AuthAuditService audit) {
+                                   WebhookOutbox authWebhookEmitter, AuthAuditService audit) {
         this.gate = gate;
         this.passwordLogin = passwordLogin;
         this.codeLogin = codeLogin;

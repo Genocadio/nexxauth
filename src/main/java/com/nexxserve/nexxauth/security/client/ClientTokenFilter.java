@@ -33,8 +33,9 @@ import java.util.regex.Pattern;
  *   <li>unknown or disabled clients are rejected (401/403);</li>
  *   <li>clients that require authentication must present their static token as
  *       {@code Authorization: Bearer <token>} — the valid token authenticates
- *       the request (scoped to the client's organisation) for the full org
- *       API;</li>
+ *       the request (scoped to the client's organisation) for the
+ *       {@link com.nexxserve.nexxauth.entity.ClientService}s the client was
+ *       given, which only SERVER clients can hold;</li>
  *   <li>clients that do not require authentication (web, and apps without
  *       auth) may reach the organisation auth endpoints anonymously (login,
  *       register, refresh, logout), and — when the request also carries a valid
@@ -69,7 +70,6 @@ public class ClientTokenFilter extends OncePerRequestFilter {
     private static final Pattern ORG_AUTH_PATH =
             Pattern.compile("^/(?!api/)[^/]+/auth/(login|register|refresh|logout|delete-account|challenges/verify|"
                     + "verifications/(request|verify|complete)|password-reset/confirm)$");
-    private static final List<SimpleGrantedAuthority> CLIENT_AUTHORITIES = clientAuthorities();
 
     private final ClientCache clientCache;
     private final ErrorResponseWriter errorResponseWriter;
@@ -125,10 +125,10 @@ public class ClientTokenFilter extends OncePerRequestFilter {
                 write(response, HttpStatus.UNAUTHORIZED, "Invalid client token", request.getRequestURI());
                 return;
             }
-            ClientPrincipal principal = new ClientPrincipal(
-                    client.getId(), client.getName(), client.getType(), client.getOrganisation().getId());
+            ClientPrincipal principal = new ClientPrincipal(client.getId(), client.getName(), client.getType(),
+                    client.getOrganisation().getId(), client.getServices());
             SecurityContextHolder.getContext().setAuthentication(
-                    new UsernamePasswordAuthenticationToken(principal, null, CLIENT_AUTHORITIES));
+                    new UsernamePasswordAuthenticationToken(principal, null, authoritiesOf(principal)));
             filterChain.doFilter(request, response);
             return;
         }
@@ -217,10 +217,11 @@ public class ClientTokenFilter extends OncePerRequestFilter {
         errorResponseWriter.write(response, status, message, path);
     }
 
-    private static List<SimpleGrantedAuthority> clientAuthorities() {
+    /** {@code ORG_USER} plus exactly the permissions the client's services give it. */
+    private static List<SimpleGrantedAuthority> authoritiesOf(ClientPrincipal principal) {
         List<SimpleGrantedAuthority> authorities = new ArrayList<>();
         authorities.add(new SimpleGrantedAuthority("ORG_USER"));
-        for (Permission permission : Permission.values()) {
+        for (Permission permission : principal.permissions()) {
             authorities.add(new SimpleGrantedAuthority("PERM_" + permission.name()));
         }
         return List.copyOf(authorities);

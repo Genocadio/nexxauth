@@ -14,5 +14,7 @@ public enum LogCategory {
     /** Configuration: roles, fields, keys, clients, session settings. */
     CONFIG,
     /** Security: token reuse, account disabled, suspicious activity. */
-    SECURITY
+    SECURITY,
+    /** NexxPay: payment methods, tenant credentials, payments. */
+    PAYMENTS
 }

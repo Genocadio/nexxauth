@@ -34,6 +34,21 @@ public class NexxnotifyProperties {
 
     private int readTimeoutMs = 10000;
 
+    /**
+     * At most this many sends in flight at once. A send runs inside the
+     * caller's database transaction and records its outcome on a second
+     * connection, so this must stay well under half the connection pool:
+     * nexxnotify being slow then delays only these requests, never the pool.
+     */
+    private int maxConcurrentSends = 8;
+
+    /**
+     * Read timeout for sends only, shorter than {@link #readTimeoutMs}: a send
+     * holds the caller's database connection while it waits, so a slow
+     * nexxnotify must give the connection back quickly (the user retries).
+     */
+    private int sendReadTimeoutMs = 3000;
+
     /** Flow id for an OTP delivered by email. */
     private String otpEmailFlowId = "otp_email";
 
@@ -45,6 +60,22 @@ public class NexxnotifyProperties {
 
     /** Flow id for a magic link delivered by SMS. */
     private String linkSmsFlowId = "link_sms";
+
+    public int getSendReadTimeoutMs() {
+        return sendReadTimeoutMs;
+    }
+
+    public void setSendReadTimeoutMs(int sendReadTimeoutMs) {
+        this.sendReadTimeoutMs = sendReadTimeoutMs;
+    }
+
+    public int getMaxConcurrentSends() {
+        return maxConcurrentSends;
+    }
+
+    public void setMaxConcurrentSends(int maxConcurrentSends) {
+        this.maxConcurrentSends = maxConcurrentSends;
+    }
 
     public String getBaseUrl() {
         return baseUrl;

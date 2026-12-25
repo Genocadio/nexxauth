@@ -4,7 +4,7 @@ import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.ConsumptionProbe;
-import io.github.bucket4j.Refill;
+import io.github.bucket4j.redis.lettuce.Bucket4jLettuce;
 import io.github.bucket4j.redis.lettuce.cas.LettuceBasedProxyManager;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisURI;
@@ -50,7 +50,7 @@ public class RedisRateLimitStore implements RateLimitStore {
         }
         RedisClient client = RedisClient.create(uri);
         StatefulRedisConnection<byte[], byte[]> connection = client.connect(new ByteArrayCodec());
-        this.proxyManager = LettuceBasedProxyManager.builderFor(connection).build();
+        this.proxyManager = Bucket4jLettuce.casBasedBuilder(connection).build();
     }
 
     @Override
@@ -71,8 +71,10 @@ public class RedisRateLimitStore implements RateLimitStore {
 
     private BucketConfiguration toConfiguration(RateLimitProperties.Limit limit) {
         return BucketConfiguration.builder()
-                .addLimit(Bandwidth.classic(limit.getCapacity(),
-                        Refill.greedy(limit.getRefillPerMinute(), Duration.ofMinutes(1))))
+                .addLimit(Bandwidth.builder()
+                        .capacity(limit.getCapacity())
+                        .refillGreedy(limit.getRefillPerMinute(), Duration.ofMinutes(1))
+                        .build())
                 .build();
     }
 }

@@ -49,7 +49,7 @@ class PlatformInvitationIntegrationTest {
                 .andExpect(jsonPath("$.invitation.status").value("PENDING"))
                 .andExpect(jsonPath("$.invitation.invitedBy").value("inv-boss@nexx.io"))
                 .andReturn();
-        String token = objectMapper.readTree(sent.getResponse().getContentAsString()).get("token").asText();
+        String token = objectMapper.readTree(sent.getResponse().getContentAsString()).get("token").asString();
         // Only the token's hash is stored.
         assertThat(invitationRepository.findAll()).noneMatch(i -> token.equals(i.getTokenHash()));
 
@@ -83,8 +83,8 @@ class PlatformInvitationIntegrationTest {
         JsonNode unknown = sent(invite(boss, "inv-enum", "no-account@nexx.io"));
 
         assertThat(existing.get("invitation").propertyNames()).isEqualTo(unknown.get("invitation").propertyNames());
-        assertThat(existing.get("invitation").get("status").asText()).isEqualTo("PENDING");
-        assertThat(unknown.get("invitation").get("status").asText()).isEqualTo("PENDING");
+        assertThat(existing.get("invitation").get("status").asString()).isEqualTo("PENDING");
+        assertThat(unknown.get("invitation").get("status").asString()).isEqualTo("PENDING");
     }
 
     @Test
@@ -114,17 +114,17 @@ class PlatformInvitationIntegrationTest {
 
         JsonNode second = sent(mockMvc.perform(post("/inv-resend/invitations/" + id + "/resend")
                 .header("Authorization", bearer(boss))));
-        answer("preview", first.get("token").asText(), null).andExpect(status().isNotFound());
-        answer("preview", second.get("token").asText(), null).andExpect(status().isOk());
+        answer("preview", first.get("token").asString(), null).andExpect(status().isNotFound());
+        answer("preview", second.get("token").asString(), null).andExpect(status().isOk());
 
         // Inviting the same email again replaces the pending invitation too.
         JsonNode third = sent(invite(boss, "inv-resend", "late@nexx.io"));
-        answer("preview", second.get("token").asText(), null).andExpect(status().isNotFound());
+        answer("preview", second.get("token").asString(), null).andExpect(status().isNotFound());
 
         mockMvc.perform(delete("/inv-resend/invitations/" + third.get("invitation").get("id").asLong())
                         .header("Authorization", bearer(boss)))
                 .andExpect(status().isNoContent());
-        answer("accept", third.get("token").asText(), signUp("late@nexx.io")).andExpect(status().isNotFound());
+        answer("accept", third.get("token").asString(), signUp("late@nexx.io")).andExpect(status().isNotFound());
     }
 
     @Test

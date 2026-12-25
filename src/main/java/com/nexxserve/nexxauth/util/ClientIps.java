@@ -24,16 +24,15 @@ public final class ClientIps {
         return request.getRemoteAddr();
     }
 
+    /** The caller's country, set by {@code TrustedCountryFilter} from the operator's edge header. */
+    public static final String COUNTRY_ATTRIBUTE = ClientIps.class.getName() + ".country";
 
+    /**
+     * The ISO country the operator's edge reported, or null. Raw request
+     * headers are never read here: a client could send any country.
+     */
     public static String resolveCountry(HttpServletRequest request) {
         if (request == null) return null;
-        String[] headers = {"CF-IPCountry", "X-Vercel-IP-Country", "X-Country-Code", "X-Geo-Country", "CloudFront-Viewer-Country"};
-        for (String h : headers) {
-            String v = request.getHeader(h);
-            if (v != null && !v.isBlank() && !"XX".equalsIgnoreCase(v.trim())) {
-                return v.trim().toUpperCase();
-            }
-        }
-        return null;
+        return request.getAttribute(COUNTRY_ATTRIBUTE) instanceof String country ? country : null;
     }
 }

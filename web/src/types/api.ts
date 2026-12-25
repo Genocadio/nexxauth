@@ -310,7 +310,7 @@ export function fullName(user: Pick<PlatformUserResponse | OrganisationUserRespo
 
 export type LogLevel = "INFO" | "WARN" | "ERROR";
 
-export type LogCategory = "AUTH" | "USER_MANAGEMENT" | "ORG_MANAGEMENT" | "CONFIG" | "SECURITY";
+export type LogCategory = "AUTH" | "USER_MANAGEMENT" | "ORG_MANAGEMENT" | "CONFIG" | "SECURITY" | "PAYMENTS";
 
 export interface LogEntryResponse {
   id: number;

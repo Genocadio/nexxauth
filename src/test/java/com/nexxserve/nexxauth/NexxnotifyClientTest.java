@@ -4,6 +4,8 @@ import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
 import com.nexxserve.nexxauth.service.notify.NexxnotifyApi;
+import com.nexxserve.nexxauth.service.notify.NotificationSendException;
+import com.nexxserve.nexxauth.service.notify.SendReceipt;
 import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import com.nexxserve.nexxauth.service.notify.NexxnotifyProperties;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +54,7 @@ class NexxnotifyClientTest {
         when(builder.requestFactory(any(ClientHttpRequestFactory.class))).thenReturn(builder);
         when(builder.defaultHeaders(any())).thenReturn(builder);
         when(builder.requestInterceptor(any())).thenReturn(builder);
+        when(builder.clone()).thenReturn(builder);
         when(builder.build()).thenReturn(restClient);
 
         when(restClient.post()).thenReturn(uriSpec);
@@ -69,6 +72,37 @@ class NexxnotifyClientTest {
         client = new NexxnotifyClient(builder, properties);
     }
 
+    @Test
+    void sendsBeyondTheConcurrencyCapAreRefusedQuicklyInsteadOfQueueing() throws Exception {
+        NexxnotifyProperties properties = new NexxnotifyProperties();
+        properties.setBaseUrl("http://nexxnotify.example:8080");
+        properties.setMaxConcurrentSends(1);
+        NexxnotifyClient capped = new NexxnotifyClient(builder, properties);
+        java.util.concurrent.CountDownLatch inFlight = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        String sentBody = objectMapper.writeValueAsString(
+                new NexxnotifyApi.SendResponse("s1", "completed", java.util.List.of(sent("a@b.c", "email"))));
+        when(responseSpec.body(String.class)).thenAnswer(call -> {
+            inFlight.countDown();
+            release.await();
+            return sentBody;
+        });
+
+        Thread slow = new Thread(() -> capped.sendForOrganisation(null, VerificationDelivery.OTP,
+                VerificationChannel.EMAIL, "a@b.c", java.util.Map.of("code", "1")));
+        slow.start();
+        inFlight.await();
+        try {
+            assertThatThrownBy(() -> capped.sendForOrganisation(null, VerificationDelivery.OTP,
+                    VerificationChannel.EMAIL, "d@e.f", java.util.Map.of("code", "2")))
+                    .isInstanceOf(com.nexxserve.nexxauth.service.notify.NotificationSendException.class)
+                    .hasMessageContaining("busy");
+        } finally {
+            release.countDown();
+            slow.join();
+        }
+    }
+
     private final tools.jackson.databind.ObjectMapper objectMapper = new tools.jackson.databind.ObjectMapper();
 
     private void respond(NexxnotifyApi.SendResponse response) {
@@ -80,11 +114,11 @@ class NexxnotifyClientTest {
     }
 
     private NexxnotifyApi.SendResult sent(String receiver, String channel) {
-        return new NexxnotifyApi.SendResult(receiver, channel, "sent", null);
+        return new NexxnotifyApi.SendResult(receiver, channel, "sent", null, null);
     }
 
     private NexxnotifyApi.SendResult failed(String receiver, String channel, String error) {
-        return new NexxnotifyApi.SendResult(receiver, channel, "failed", error);
+        return new NexxnotifyApi.SendResult(receiver, channel, "failed", error, null);
     }
 
     @Test
@@ -114,6 +148,28 @@ class NexxnotifyClientTest {
 
         assertThatCode(() -> client.sendForOrganisation(null, VerificationDelivery.OTP, VerificationChannel.EMAIL,
                 "a@b.com", Map.of("code", "123456"))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void aQueuedResultIsOnItsWayNotAFailure() {
+        respond(new NexxnotifyApi.SendResponse("ntf_q", "accepted",
+                List.of(new NexxnotifyApi.SendResult("a@b.com", "email", "queued", null, null))));
+
+        assertThat(client.sendForOrganisation(null, VerificationDelivery.OTP, VerificationChannel.EMAIL,
+                "a@b.com", Map.of("code", "123456")))
+                .isEqualTo(new SendReceipt("ntf_q", com.nexxserve.nexxauth.entity.NotificationStatus.SENT));
+    }
+
+    @Test
+    void anImmediateFailureCarriesItsReason() {
+        respond(new NexxnotifyApi.SendResponse("ntf_f", "completed",
+                List.of(new NexxnotifyApi.SendResult("+250788000000", "sms", "failed", "21211 Invalid 'To'",
+                        "invalid_recipient"))));
+
+        assertThatThrownBy(() -> client.sendForOrganisation(null, VerificationDelivery.OTP, VerificationChannel.SMS,
+                "+250788000000", Map.of("code", "123456")))
+                .isInstanceOfSatisfying(NotificationSendException.class, e -> assertThat(e.code())
+                        .isEqualTo(com.nexxserve.nexxauth.entity.NotificationFailureCode.INVALID_RECIPIENT));
     }
 
     @Test

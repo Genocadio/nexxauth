@@ -75,7 +75,7 @@ public class OrgLoginChallengeService {
         String value = codes.generateOtp();
         codes.store(organisation, user, purpose, channel, VerificationDelivery.OTP, identifier, value,
                 codes.properties().getOtpTtl(), true);
-        codes.deliver(organisation, VerificationDelivery.OTP, channel, identifier, value);
+        codes.deliver(organisation, purpose, VerificationDelivery.OTP, channel, identifier, value);
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_VERIFICATION_SENT,
                 identifier, organisation.getSlug(), organisation.getId(),
                 "login_challenge " + purpose.name() + " " + channel.name());

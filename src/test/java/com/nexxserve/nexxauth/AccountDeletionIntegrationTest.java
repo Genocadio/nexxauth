@@ -436,7 +436,7 @@ class AccountDeletionIntegrationTest {
                                 "platformName", "Platform " + slug, "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(res.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String bossToken, String platform) throws Exception {
@@ -456,7 +456,7 @@ class AccountDeletionIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(res.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String login(String orgAuth, String clientKey, String identifier, String password) throws Exception {
@@ -466,7 +466,7 @@ class AccountDeletionIntegrationTest {
                         .content(json(Map.of("identifier", identifier, "password", password))))
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     @SuppressWarnings("unchecked")

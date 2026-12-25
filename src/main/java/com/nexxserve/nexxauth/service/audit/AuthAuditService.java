@@ -94,6 +94,13 @@ public class AuthAuditService {
     public static final String PLATFORM_INVITATION_REVOKED = "PLATFORM_INVITATION_REVOKED";
     public static final String PLATFORM_INVITATION_ACCEPTED = "PLATFORM_INVITATION_ACCEPTED";
     public static final String PLATFORM_INVITATION_DECLINED = "PLATFORM_INVITATION_DECLINED";
+
+    /** NexxPay events. */
+    public static final String PAYMENT_METHOD_CHANGED = "PAYMENT_METHOD_CHANGED";
+    public static final String PAYMENT_CREDENTIALS_SET = "PAYMENT_CREDENTIALS_SET";
+    public static final String PAYMENT_CREDENTIALS_REMOVED = "PAYMENT_CREDENTIALS_REMOVED";
+    public static final String PAYMENT_CREATED = "PAYMENT_CREATED";
+    public static final String PAYMENT_REVIEWED = "PAYMENT_REVIEWED";
     public static final String PLATFORM_ACCOUNTS_PURGED = "PLATFORM_ACCOUNTS_PURGED";
     public static final String ORG_USER_CREATED = "ORG_USER_CREATED";
     public static final String ORG_USER_UPDATED = "ORG_USER_UPDATED";

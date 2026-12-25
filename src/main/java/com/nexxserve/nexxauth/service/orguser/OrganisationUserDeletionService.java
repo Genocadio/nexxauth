@@ -1,7 +1,7 @@
 package com.nexxserve.nexxauth.service.orguser;
 
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
-import com.nexxserve.nexxauth.service.notify.AuthWebhookEmitter;
+import com.nexxserve.nexxauth.service.webhook.WebhookOutbox;
 import com.nexxserve.nexxauth.service.orgauth.OrganisationRefreshTokenService;
 import com.nexxserve.nexxauth.service.verification.OrganisationVerificationService;
 import com.nexxserve.nexxauth.dto.request.DeleteOwnAccountRequest;
@@ -46,7 +46,7 @@ public class OrganisationUserDeletionService {
     private final OrganisationUserMapper userMapper;
     private final OrganisationUserFieldService userFieldService;
     private final PasswordEncoder passwordEncoder;
-    private final AuthWebhookEmitter authWebhookEmitter;
+    private final WebhookOutbox authWebhookEmitter;
     private final AuthAuditService audit;
 
     public OrganisationUserDeletionService(OrgUserAccess access, OrganisationUserRepository userRepository,
@@ -57,7 +57,7 @@ public class OrganisationUserDeletionService {
                                            OrganisationUserMapper userMapper,
                                            OrganisationUserFieldService userFieldService,
                                            PasswordEncoder passwordEncoder,
-                                           AuthWebhookEmitter authWebhookEmitter, AuthAuditService audit) {
+                                           WebhookOutbox authWebhookEmitter, AuthAuditService audit) {
         this.access = access;
         this.userRepository = userRepository;
         this.verificationTokenRepository = verificationTokenRepository;

@@ -44,7 +44,20 @@ export const endpoints = {
     nexxnotifyAdminProfiles: `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/profiles`,
     nexxnotifyAdminProfile: (id: string) => `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/profiles/${id}`,
     nexxnotifyTenantPolicy: (tenantId: string) => `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/tenants/${tenantId}/policy`,
+    nexxpayConfig: `${API_BASE_URL}/${platformSlug}/services/nexxpay/config`,
+    nexxpayMethod: (method: string) => `${API_BASE_URL}/${platformSlug}/services/nexxpay/methods/${method}`,
   }),
+
+  nexxpay: (platformSlug: string, organisationId: number) => {
+    const org = `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}`;
+    return {
+      config: `${org}/nexxpay/config`,
+      method: (method: string) => `${org}/nexxpay/methods/${method}`,
+      credentials: (method: string) => `${org}/nexxpay/methods/${method}/credentials`,
+      payments: `${org}/payments`,
+      paymentEvents: (paymentId: number) => `${org}/payments/${paymentId}/events`,
+    };
+  },
 
   organisations: (platformSlug: string) => ({
     list: `${API_BASE_URL}/${platformSlug}/organisations`,
@@ -94,6 +107,8 @@ export const endpoints = {
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/roles/${roleId}`,
     authConfig: (organisationId: number) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/auth-config`,
+    notifications: (organisationId: number) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/notifications`,
     notificationTemplates: (organisationId: number) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/notification-templates`,
     sessionSettings: (organisationId: number) =>

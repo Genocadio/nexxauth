@@ -6,6 +6,8 @@ import { OrgClientsTab } from "@/components/organisations/org-clients-tab";
 import { OrgFieldsTab } from "@/components/organisations/org-fields-tab";
 import { OrgKeysTab } from "@/components/organisations/org-keys-tab";
 import { OrgOverviewTab } from "@/components/organisations/org-overview-tab";
+import { OrgNotificationsTab } from "@/components/organisations/org-notifications-tab";
+import { OrgPaymentsTab } from "@/components/organisations/org-payments-tab";
 import { OrgRolesTab } from "@/components/organisations/org-roles-tab";
 import { OrgServicesTab } from "@/components/organisations/org-services-tab";
 import { OrgSessionsTab } from "@/components/organisations/org-sessions-tab";
@@ -14,7 +16,7 @@ import { OrgUsersTab } from "@/components/organisations/org-users-tab";
 import { FadeIn } from "@/components/shared/fade-in";
 import { useOrganisations, usePlatformSlug } from "@/hooks/queries";
 
-type Tab = "overview" | "services" | "users" | "roles" | "fields" | "keys" | "clients" | "settings" | "sessions";
+type Tab = "overview" | "services" | "users" | "roles" | "fields" | "keys" | "clients" | "settings" | "sessions" | "payments" | "notifications";
 
 export default function OrganisationDetailPage() {
   return (
@@ -65,6 +67,8 @@ function OrganisationDetail() {
     clients: <OrgClientsTab platformSlug={platformSlug} organisationId={organisationId} />,
     settings: <OrgSettingsTab platformSlug={platformSlug} organisationId={organisationId} />,
     sessions: <OrgSessionsTab platformSlug={platformSlug} organisationId={organisationId} />,
+    payments: <OrgPaymentsTab organisationId={organisationId} />,
+    notifications: <OrgNotificationsTab organisationId={organisationId} />,
   };
 
   return (

@@ -94,7 +94,7 @@ class HardeningIntegrationTest {
                                 "channel", "EMAIL", "purpose", "PASSWORD_RESET", "delivery", "OTP"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String resetToken = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asText();
+        String resetToken = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asString();
         mockMvc.perform(post(f.platform + "/auth/password-reset/confirm")
                         .header("X-Client-Id", f.clientKey)
                         .header("Authorization", bearer(resetToken))
@@ -116,7 +116,7 @@ class HardeningIntegrationTest {
         MvcResult attackerLogin = passwordLogin(f.platform, f.orgId, f.clientKey,
                 "victim@example.com", "EMAIL", "attackerpw1").andExpect(status().isOk()).andReturn();
         String attackerRefresh = objectMapper.readTree(attackerLogin.getResponse().getContentAsString())
-                .get("refreshToken").asText();
+                .get("refreshToken").asString();
 
         // The real owner signs in with a code from their inbox.
         clearInvocations(nexxnotifyClient);
@@ -150,7 +150,7 @@ class HardeningIntegrationTest {
                         .content(json(Map.of("organisationId", f.orgId, "identifier", "keeper@example.com",
                                 "channel", "EMAIL", "purpose", "PASSWORD_RESET", "delivery", "OTP"))))
                 .andExpect(status().isOk()).andReturn();
-        String resetToken = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asText();
+        String resetToken = objectMapper.readTree(req.getResponse().getContentAsString()).get("accessToken").asString();
         mockMvc.perform(post(f.platform + "/auth/password-reset/confirm")
                         .header("X-Client-Id", f.clientKey)
                         .header("Authorization", bearer(resetToken))
@@ -178,8 +178,8 @@ class HardeningIntegrationTest {
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andReturn();
         JsonNode created = objectMapper.readTree(server.getResponse().getContentAsString());
-        String key = created.get("clientKey").asText();
-        String token = created.get("token").asText();
+        String key = created.get("clientKey").asString();
+        String token = created.get("token").asString();
 
         mockMvc.perform(post(f.org + "/users")
                         .header("X-Client-Id", key).header("Authorization", bearer(token))
@@ -238,7 +238,7 @@ class HardeningIntegrationTest {
         loginPassword(f.platform, f.orgId, f.clientKey, "enc@example.com", "EMAIL", "passw0rd1");
         assertThat(signingKeyRepository.findByOrganisationIdOrderByCreatedAtAsc(f.orgId))
                 .isNotEmpty()
-                .allSatisfy(k -> assertThat(k.getPrivateKey()).startsWith("enc:v1:"));
+                .allSatisfy(k -> assertThat(k.getPrivateKey()).startsWith("enc:v2:"));
     }
 
     @Test
@@ -249,7 +249,7 @@ class HardeningIntegrationTest {
         mockMvc.perform(get(f.org + "/users/me").header("Authorization", bearer(access)))
                 .andExpect(status().isOk());
         String kid = objectMapper.readTree(Base64.getUrlDecoder().decode(access.split("\\.")[0]))
-                .get("kid").asText();
+                .get("kid").asString();
 
         mockMvc.perform(post(f.org + "/keys/" + kid + "/revoke").header("Authorization", bearer(f.boss)))
                 .andExpect(status().isOk())
@@ -343,7 +343,7 @@ class HardeningIntegrationTest {
                                 "channel", "EMAIL", "purpose", "LOGIN_OTP", "delivery", "OTP"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private tools.jackson.databind.JsonNode jwtPayload(String jwt) {
@@ -390,7 +390,7 @@ class HardeningIntegrationTest {
         MvcResult result = passwordLogin(platform, orgId, clientKey, identifier, identifierType, password)
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private void registerOrgUser(String platform, long orgId, String clientKey, String username, String email,
@@ -434,7 +434,7 @@ class HardeningIntegrationTest {
                         .content(json(Map.of("name", "Test Client", "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
@@ -443,7 +443,7 @@ class HardeningIntegrationTest {
                                 "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {

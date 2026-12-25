@@ -6,11 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useNexxnotifyStatus } from "@/hooks/queries";
+import { useNexxpayStatus } from "@/hooks/use-nexxpay";
 
 export function OrgServicesTab({ organisationSlug }: { organisationSlug: string }) {
   const nexxnotify = useNexxnotifyStatus();
   const notifyAvailable = nexxnotify.data?.available === true;
   const notifyChecking = nexxnotify.isLoading;
+  const nexxpayStatus = useNexxpayStatus();
 
   const services = [
     {
@@ -36,12 +38,12 @@ export function OrgServicesTab({ organisationSlug }: { organisationSlug: string 
     {
       id: "nexxpay",
       name: "Nexxpay",
-      description: "Payments and billing for this tenant. Manage payment flows, transactions, and billing settings.",
+      description: "Mobile money and card payments for this tenant, through Nexxpay or its own provider keys.",
       icon: CreditCard,
-      status: "Coming soon" as const,
-      action: null,
-      secondary: null,
-      note: "Coming soon." as string | null,
+      status: nexxpayStatus,
+      action: { label: "Payments", href: `/console/organisations/${organisationSlug}?tab=payments` },
+      secondary: { label: "Platform methods", href: "/console/services/nexxpay" },
+      note: null as string | null,
     },
   ];
 
@@ -54,7 +56,7 @@ export function OrgServicesTab({ organisationSlug }: { organisationSlug: string 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {services.map((service) => {
           const Icon = service.icon;
-          const active = service.status === "Active";
+          const active = service.status === "Active" || service.status === "Sandbox";
           return (
             <Card key={service.id} className={active ? "" : "opacity-80"}>
               <CardHeader className="space-y-3">

@@ -1,15 +1,15 @@
 package com.nexxserve.nexxauth.service.organisation;
 
-import com.nexxserve.nexxauth.entity.RoleRestrictionMode;
 import com.nexxserve.nexxauth.exception.ForbiddenException;
 import com.nexxserve.nexxauth.security.client.ClientPrincipal;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.service.platform.PlatformAccess;
 import com.nexxserve.nexxauth.dto.request.CreateOrganisationClientRequest;
 import com.nexxserve.nexxauth.dto.request.UpdateOrganisationClientRequest;
+import com.nexxserve.nexxauth.dto.response.EffectiveClientSettingsResponse;
 import com.nexxserve.nexxauth.dto.response.OrganisationClientLinkResponse;
 import com.nexxserve.nexxauth.dto.response.OrganisationClientResponse;
-import com.nexxserve.nexxauth.entity.ClientType;
+import com.nexxserve.nexxauth.entity.ClientService;
 import com.nexxserve.nexxauth.entity.LogCategory;
 import com.nexxserve.nexxauth.entity.LogLevel;
 import com.nexxserve.nexxauth.entity.Organisation;
@@ -28,9 +28,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Map;
@@ -45,15 +42,13 @@ import java.util.Map;
 @Service
 public class OrganisationClientService {
 
-    private static final TypeReference<Map<String, String>> SETTINGS_TYPE = new TypeReference<>() {
-    };
-
     private final OrganisationClientRepository clientRepository;
     private final OrganisationClientLinkRepository linkRepository;
     private final OrganisationClientMapper clientMapper;
     private final PlatformAccess platformAccess;
     private final OrganisationAccess organisationAccess;
-    private final ObjectMapper objectMapper;
+    private final ClientSettingsApplier settings;
+    private final OrganisationSessionSettingsService sessionSettings;
     private final AuthAuditService audit;
     private final ClientCache clientCache;
 
@@ -62,7 +57,8 @@ public class OrganisationClientService {
                                      OrganisationClientMapper clientMapper,
                                      PlatformAccess platformAccess,
                                      OrganisationAccess organisationAccess,
-                                     ObjectMapper objectMapper,
+                                     ClientSettingsApplier settings,
+                                     OrganisationSessionSettingsService sessionSettings,
                                      AuthAuditService audit,
                                      ClientCache clientCache) {
         this.clientRepository = clientRepository;
@@ -70,7 +66,8 @@ public class OrganisationClientService {
         this.clientMapper = clientMapper;
         this.platformAccess = platformAccess;
         this.organisationAccess = organisationAccess;
-        this.objectMapper = objectMapper;
+        this.settings = settings;
+        this.sessionSettings = sessionSettings;
         this.audit = audit;
         this.clientCache = clientCache;
     }
@@ -116,44 +113,20 @@ public class OrganisationClientService {
             throw new ConflictException("A client named " + request.name()
                     + " already exists in this organisation");
         }
-
-        boolean requireAuth = effectiveRequireAuthentication(request.type(), request.requireAuthentication());
-        rejectForcedTypeConflict(request.type(), request.requireAuthentication());
-
         OrganisationClient client = clientMapper.toEntity(request);
         client.setOrganisation(organisation);
         client.setClientKey(ClientTokens.generateKey());
-        client.setRequireAuthentication(requireAuth);
-        client.setEnabled(request.enabled() == null || request.enabled());
-        client.setSettings(serializeSettings(request.settings()));
-        client.setAccessTokenTtlSeconds(request.accessTokenTtlSeconds());
-        client.setRefreshTokenTtlSeconds(request.refreshTokenTtlSeconds());
-        client.setMaxSessionsPerUser(request.maxSessionsPerUser());
-        // Per-client login/register restrictions
-        client.setAllowRegister(request.allowRegister() == null || request.allowRegister());
-        client.setAllowLogin(request.allowLogin() == null || request.allowLogin());
-        client.setAllowedRoles(clientMapper.joinRoles(request.allowedRoles()));
-        client.setRoleRestrictionMode(request.roleRestrictionMode() != null
-                ? request.roleRestrictionMode()
-                : RoleRestrictionMode.NONE);
-        client.setAllowedAuthMethods(clientMapper.joinRoles(request.allowedAuthMethods()));
-        client.setRequireMfa(Boolean.TRUE.equals(request.requireMfa()));
-        client.setIpAllowlist(blankToNull(request.ipAllowlist()));
-        client.setIpDenylist(blankToNull(request.ipDenylist()));
-        client.setAllowedCountries(blankToNull(request.allowedCountries()));
-        client.setDeniedCountries(blankToNull(request.deniedCountries()));
-        client.setCaptchaRequired(Boolean.TRUE.equals(request.captchaRequired()));
-        client.setNotifyNewDevice(Boolean.TRUE.equals(request.notifyNewDevice()));
-        client.setNotifySuspiciousLogin(Boolean.TRUE.equals(request.notifySuspiciousLogin()));
+        settings.applyNew(client, request);
 
         String token = null;
-        if (requireAuth) {
+        if (client.isRequireAuthentication()) {
             token = ClientTokens.generate();
             client.setTokenHash(ClientTokens.hash(token));
         }
         OrganisationClient saved = clientRepository.save(client);
-        audit.logPersisted(LogLevel.INFO, LogCategory.CONFIG, AuthAuditService.ORG_CLIENT_CREATED, null,
-                organisation.getSlug(), organisation.getId(), saved.getName());
+        audit.logPersisted(LogLevel.INFO, LogCategory.CONFIG, AuthAuditService.ORG_CLIENT_CREATED,
+                requester.auditName(), organisation.getSlug(), organisation.getId(),
+                saved.getName() + " (" + saved.getType() + ") services: " + saved.getServices());
         return toResponse(saved, token);
     }
 
@@ -162,83 +135,41 @@ public class OrganisationClientService {
                                              OrgActor requester, UpdateOrganisationClientRequest request) {
         Organisation organisation = resolve(platformSlug, organisationId, requester, true);
         OrganisationClient client = findClientEntity(organisation, clientKey);
+        Map<String, Object> before = ClientAuditTrail.snapshot(client);
 
-        if (request.name() != null && !request.name().equals(client.getName())) {
-            if (clientRepository.existsByOrganisationIdAndName(organisation.getId(), request.name())) {
-                throw new ConflictException("A client named " + request.name()
-                        + " already exists in this organisation");
-            }
-            client.setName(request.name());
-        }
-
-        String newToken = null;
-        if (request.requireAuthentication() != null) {
-            rejectForcedTypeConflict(client.getType(), request.requireAuthentication());
-            boolean forced = effectiveRequireAuthentication(client.getType(), request.requireAuthentication());
-            if (client.isRequireAuthentication() != forced) {
-                client.setRequireAuthentication(forced);
-                if (forced) {
-                    newToken = ClientTokens.generate();
-                    client.setTokenHash(ClientTokens.hash(newToken));
-                } else {
-                    client.setTokenHash(null);
-                }
-            }
-        }
-
-        if (request.enabled() != null) {
-            client.setEnabled(request.enabled());
-        }
-        if (request.settings() != null) {
-            client.setSettings(serializeSettings(request.settings()));
-        }
-        // Session overrides: negative value clears back to org default.
-        if (request.accessTokenTtlSeconds() != null) {
-            client.setAccessTokenTtlSeconds(request.accessTokenTtlSeconds() > 0 ? request.accessTokenTtlSeconds() : null);
-        }
-        if (request.refreshTokenTtlSeconds() != null) {
-            client.setRefreshTokenTtlSeconds(request.refreshTokenTtlSeconds() > 0 ? request.refreshTokenTtlSeconds() : null);
-        }
-        if (request.maxSessionsPerUser() != null) {
-            client.setMaxSessionsPerUser(request.maxSessionsPerUser() > 0 ? request.maxSessionsPerUser() : null);
-        }
-        // Per-client login/register restrictions
-        if (request.allowRegister() != null) {
-            client.setAllowRegister(request.allowRegister());
-        }
-        if (request.allowLogin() != null) {
-            client.setAllowLogin(request.allowLogin());
-        }
-        if (request.allowedRoles() != null) {
-            client.setAllowedRoles(clientMapper.joinRoles(request.allowedRoles()));
-        }
-        if (request.roleRestrictionMode() != null) {
-            client.setRoleRestrictionMode(request.roleRestrictionMode());
-        }
-        if (request.allowedAuthMethods() != null) {
-            client.setAllowedAuthMethods(clientMapper.joinRoles(request.allowedAuthMethods()));
-        }
-        if (request.requireMfa() != null) client.setRequireMfa(request.requireMfa());
-        if (request.ipAllowlist() != null) client.setIpAllowlist(blankToNull(request.ipAllowlist()));
-        if (request.ipDenylist() != null) client.setIpDenylist(blankToNull(request.ipDenylist()));
-        if (request.allowedCountries() != null) client.setAllowedCountries(blankToNull(request.allowedCountries()));
-        if (request.deniedCountries() != null) client.setDeniedCountries(blankToNull(request.deniedCountries()));
-        if (request.captchaRequired() != null) client.setCaptchaRequired(request.captchaRequired());
-        if (request.notifyNewDevice() != null) client.setNotifyNewDevice(request.notifyNewDevice());
-        if (request.notifySuspiciousLogin() != null) client.setNotifySuspiciousLogin(request.notifySuspiciousLogin());
+        rename(organisation, client, request.name());
+        String newToken = switchAuthentication(client, request.requireAuthentication());
+        settings.applyChanges(client, request);
         OrganisationClient saved = clientRepository.save(client);
         invalidateClientCacheAfterCommit(client.getClientKey());
-        audit.logPersisted(LogLevel.INFO, LogCategory.CONFIG, AuthAuditService.ORG_CLIENT_UPDATED, null,
-                organisation.getSlug(), organisation.getId(), saved.getName());
+
+        Map<String, Object> after = ClientAuditTrail.snapshot(saved);
+        String changes = ClientAuditTrail.changes(before, after);
+        if (!changes.isEmpty()) {
+            audit.logPersisted(LogLevel.INFO,
+                    ClientAuditTrail.touchesSecurity(before, after) ? LogCategory.SECURITY : LogCategory.CONFIG,
+                    AuthAuditService.ORG_CLIENT_UPDATED, requester.auditName(), organisation.getSlug(),
+                    organisation.getId(), saved.getName() + ": " + changes);
+        }
         return toResponse(saved, newToken);
+    }
+
+    /** What the client really does once the organisation's defaults are filled in. */
+    @Transactional
+    public EffectiveClientSettingsResponse effective(String platformSlug, Long organisationId, String clientKey,
+                                                     OrgActor requester) {
+        Organisation organisation = resolve(platformSlug, organisationId, requester, false);
+        OrganisationClient client = findClientEntity(organisation, clientKey);
+        return EffectiveClientSettings.of(client, sessionSettings.settingsOf(organisation),
+                linkRepository.findByClientIdOrderByIdAsc(client.getId()), clientMapper);
     }
 
     @Transactional
     public void delete(String platformSlug, Long organisationId, String clientKey, OrgActor requester) {
         Organisation organisation = resolve(platformSlug, organisationId, requester, true);
         OrganisationClient client = findClientEntity(organisation, clientKey);
-        audit.logPersisted(LogLevel.INFO, LogCategory.CONFIG, AuthAuditService.ORG_CLIENT_DELETED, null,
-                organisation.getSlug(), organisation.getId(), client.getName());
+        audit.logPersisted(LogLevel.INFO, LogCategory.SECURITY, AuthAuditService.ORG_CLIENT_DELETED,
+                requester.auditName(), organisation.getSlug(), organisation.getId(), client.getName());
         clientRepository.delete(client);
         invalidateClientCacheAfterCommit(client.getClientKey());
     }
@@ -255,33 +186,38 @@ public class OrganisationClientService {
         client.setTokenHash(ClientTokens.hash(token));
         OrganisationClient saved = clientRepository.save(client);
         invalidateClientCacheAfterCommit(client.getClientKey());
-        audit.logPersisted(LogLevel.INFO, LogCategory.SECURITY, AuthAuditService.ORG_CLIENT_TOKEN_ROTATED, null,
-                organisation.getSlug(), organisation.getId(), client.getName());
+        audit.logPersisted(LogLevel.INFO, LogCategory.SECURITY, AuthAuditService.ORG_CLIENT_TOKEN_ROTATED,
+                requester.auditName(), organisation.getSlug(), organisation.getId(), client.getName());
         return toResponse(saved, token);
     }
 
-    // --- type rules --------------------------------------------------------
-
-    /** The effective auth requirement for a type + requested value. */
-    private static boolean effectiveRequireAuthentication(ClientType type, Boolean requested) {
-        return switch (type) {
-            case WEB -> false;
-            case SERVER -> true;
-            case ANDROID, IOS -> requested != null && requested;
-        };
-    }
-
-    /** Reject an explicit value that contradicts the type's forced rule. */
-    private static void rejectForcedTypeConflict(ClientType type, Boolean requested) {
-        if (requested == null) {
+    private void rename(Organisation organisation, OrganisationClient client, String name) {
+        if (name == null || name.equals(client.getName())) {
             return;
         }
-        if (type == ClientType.WEB && requested) {
-            throw new BadRequestException("Web clients never require authentication");
+        if (clientRepository.existsByOrganisationIdAndName(organisation.getId(), name)) {
+            throw new ConflictException("A client named " + name + " already exists in this organisation");
         }
-        if (type == ClientType.SERVER && !requested) {
-            throw new BadRequestException("Server clients always require authentication");
+        client.setName(name);
+    }
+
+    /** Turns the client's token on or off as asked; returns a new token (shown once), else null. */
+    private String switchAuthentication(OrganisationClient client, Boolean requested) {
+        if (requested == null) {
+            return null;
         }
+        boolean required = settings.authenticationFor(client.getType(), requested);
+        if (client.isRequireAuthentication() == required) {
+            return null;
+        }
+        client.setRequireAuthentication(required);
+        if (!required) {
+            client.setTokenHash(null);
+            return null;
+        }
+        String token = ClientTokens.generate();
+        client.setTokenHash(ClientTokens.hash(token));
+        return token;
     }
 
     // --- helpers -----------------------------------------------------------
@@ -307,28 +243,6 @@ public class OrganisationClientService {
         return organisation;
     }
 
-    private String serializeSettings(Map<String, String> settings) {
-        if (settings == null || settings.isEmpty()) {
-            return null;
-        }
-        try {
-            return objectMapper.writeValueAsString(settings);
-        } catch (JacksonException e) {
-            throw new BadRequestException("Invalid client settings");
-        }
-    }
-
-    private Map<String, String> deserializeSettings(String settings) {
-        if (settings == null || settings.isBlank()) {
-            return null;
-        }
-        try {
-            return objectMapper.readValue(settings, SETTINGS_TYPE);
-        } catch (JacksonException e) {
-            return Map.of();
-        }
-    }
-
     private OrganisationClientResponse toResponse(OrganisationClient client, String token) {
         OrganisationClientResponse base = clientMapper.toResponse(client);
         List<OrganisationClientLinkResponse> links = linkRepository.findByClientIdOrderByIdAsc(client.getId())
@@ -337,7 +251,7 @@ public class OrganisationClientService {
                         link.getCreatedAt())).toList();
         return new OrganisationClientResponse(
                 base.clientKey(), base.name(), base.type(), base.requireAuthentication(),
-                base.enabled(), deserializeSettings(client.getSettings()),
+                base.enabled(), settings.readMetadata(client.getSettings()),
                 base.createdAt(), token,
                 client.getAccessTokenTtlSeconds(), client.getRefreshTokenTtlSeconds(),
                 client.getMaxSessionsPerUser(),
@@ -349,12 +263,7 @@ public class OrganisationClientService {
                 client.getIpAllowlist(), client.getIpDenylist(),
                 client.getAllowedCountries(), client.getDeniedCountries(),
                 client.isCaptchaRequired(), client.isNotifyNewDevice(), client.isNotifySuspiciousLogin(),
-                links);
+                links, ClientService.effective(client.getType(), client.getServices()));
     }
 
-    private static String blankToNull(String value) {
-        if (value == null) return null;
-        String t = value.trim();
-        return t.isEmpty() ? null : t;
-    }
 }

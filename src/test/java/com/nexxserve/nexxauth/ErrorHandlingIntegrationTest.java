@@ -49,7 +49,7 @@ class ErrorHandlingIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         String accessToken = objectMapper.readTree(registered.getResponse().getContentAsString())
-                .get("accessToken").asText();
+                .get("accessToken").asString();
 
         MvcResult result = mockMvc.perform(get("/routing-inc/does-not-exist")
                         .header("Authorization", bearer(accessToken)))
@@ -59,8 +59,8 @@ class ErrorHandlingIntegrationTest {
 
         JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
         assertErrorShape(body, 404);
-        assertThat(body.get("path").asText()).isEqualTo("/routing-inc/does-not-exist");
-        assertThat(body.get("requestId").asText()).isEqualTo(result.getResponse().getHeader("X-Request-Id"));
+        assertThat(body.get("path").asString()).isEqualTo("/routing-inc/does-not-exist");
+        assertThat(body.get("requestId").asString()).isEqualTo(result.getResponse().getHeader("X-Request-Id"));
     }
 
     @Test
@@ -75,7 +75,7 @@ class ErrorHandlingIntegrationTest {
         assertErrorShape(body, 400);
         assertThat(body.get("fieldErrors")).isNotNull();
         assertThat(body.get("fieldErrors").size()).isGreaterThanOrEqualTo(1);
-        assertThat(body.get("fieldErrors").get(0).get("field").asText()).isNotBlank();
+        assertThat(body.get("fieldErrors").get(0).get("field").asString()).isNotBlank();
     }
 
     @Test
@@ -159,12 +159,12 @@ class ErrorHandlingIntegrationTest {
     }
 
     private void assertErrorShape(JsonNode body, int status) {
-        assertThat(body.get("timestamp").asText()).isNotBlank();
+        assertThat(body.get("timestamp").asString()).isNotBlank();
         assertThat(body.get("status").asInt()).isEqualTo(status);
-        assertThat(body.get("error").asText()).isNotBlank();
-        assertThat(body.get("message").asText()).isNotBlank();
-        assertThat(body.get("path").asText()).isNotBlank();
-        assertThat(body.get("requestId").asText()).isNotBlank();
+        assertThat(body.get("error").asString()).isNotBlank();
+        assertThat(body.get("message").asString()).isNotBlank();
+        assertThat(body.get("path").asString()).isNotBlank();
+        assertThat(body.get("requestId").asString()).isNotBlank();
     }
 
     private String bearer(String token) {

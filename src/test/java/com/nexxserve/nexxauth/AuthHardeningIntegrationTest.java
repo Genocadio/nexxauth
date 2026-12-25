@@ -107,7 +107,7 @@ class AuthHardeningIntegrationTest {
     void emailLoginIsCaseInsensitive() throws Exception {
         MvcResult register = register("MixedCase@Test.com", "Case Co", "password1");
         String email = objectMapper.readTree(register.getResponse().getContentAsString())
-                .path("user").path("email").asText();
+                .path("user").path("email").asString();
         assert email.equals("mixedcase@test.com") : "email was not normalized: " + email;
 
         // Different casing must still authenticate against the same account.
@@ -128,7 +128,7 @@ class AuthHardeningIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         String refresh2 = objectMapper.readTree(refresh.getResponse().getContentAsString())
-                .get("refreshToken").asText();
+                .get("refreshToken").asString();
 
         // Replaying the already-rotated token is treated as theft...
         mockMvc.perform(post("/auth/refresh")
@@ -174,15 +174,15 @@ class AuthHardeningIntegrationTest {
                         .content(json(Map.of("email", email, "password", password))))
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private String tokenOf(MvcResult registerResult) throws Exception {
-        return objectMapper.readTree(registerResult.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(registerResult.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private String refreshOf(MvcResult registerResult) throws Exception {
-        return objectMapper.readTree(registerResult.getResponse().getContentAsString()).get("refreshToken").asText();
+        return objectMapper.readTree(registerResult.getResponse().getContentAsString()).get("refreshToken").asString();
     }
 
     private String bearer(String token) {

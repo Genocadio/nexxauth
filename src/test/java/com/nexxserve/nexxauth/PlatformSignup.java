@@ -79,11 +79,11 @@ final class PlatformSignup {
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(sent.getResponse().getContentAsString()).get("token").asText();
+        return objectMapper.readTree(sent.getResponse().getContentAsString()).get("token").asString();
     }
 
     static String accessToken(ObjectMapper objectMapper, MvcResult result) throws Exception {
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     static long accountId(ObjectMapper objectMapper, MvcResult result) throws Exception {

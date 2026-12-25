@@ -46,7 +46,7 @@ public final class NexxnotifyApi {
     public record FlowMessageContent(String subject, String body, String html) {
     }
 
-    /** {@code POST /send}. The {@code id} doubles as the idempotency key in nexxnotify. */
+    /** {@code POST /send}; {@code GET /sends/{id}} answers with the same shape. The {@code id} doubles as the idempotency key in nexxnotify. */
     public record SendRequest(String flow_id, String id, String tenant_id, Map<String, Object> variables,
                               List<Map<String, Object>> receivers) {
     }
@@ -54,6 +54,12 @@ public final class NexxnotifyApi {
     public record SendResponse(String id, String status, List<SendResult> results) {
     }
 
-    public record SendResult(String receiver, String channel, String status, String error) {
+    /** One receiver on one channel. {@code error_code} is set when {@code status} is {@code failed}. */
+    public record SendResult(String receiver, String channel, String status, String error, String error_code) {
+    }
+
+    /** A status change nexxnotify pushes to nexxauth's callback (see docs/NEXXNOTIFY_DELIVERY_STATUS.md). */
+    public record StatusCallback(String type, String send_id, String tenant_id, String channel, String receiver,
+                                 String status, String error_code, String occurred_at) {
     }
 }

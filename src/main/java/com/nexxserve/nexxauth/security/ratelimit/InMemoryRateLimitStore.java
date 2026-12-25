@@ -5,7 +5,6 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
-import io.github.bucket4j.Refill;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -37,8 +36,10 @@ public class InMemoryRateLimitStore implements RateLimitStore {
 
     private Bucket newBucket(RateLimitProperties.Limit limit) {
         return Bucket.builder()
-                .addLimit(Bandwidth.classic(limit.getCapacity(),
-                        Refill.greedy(limit.getRefillPerMinute(), Duration.ofMinutes(1))))
+                .addLimit(Bandwidth.builder()
+                        .capacity(limit.getCapacity())
+                        .refillGreedy(limit.getRefillPerMinute(), Duration.ofMinutes(1))
+                        .build())
                 .build();
     }
 }

@@ -5,7 +5,6 @@ import com.nexxserve.nexxauth.entity.LogLevel;
 import com.nexxserve.nexxauth.repository.PlatformUserRepository;
 import com.nexxserve.nexxauth.repository.RefreshTokenRepository;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,8 +34,7 @@ public class AbandonedAccountCleanup {
         this.audit = audit;
     }
 
-    /** Every 10 minutes; returns how many accounts were removed. */
-    @Scheduled(fixedDelay = 600_000, initialDelay = 300_000)
+    /** Run every 10 minutes by {@link MaintenanceSchedule}; returns how many accounts were removed. */
     @Transactional
     public int purge() {
         Instant now = Instant.now();

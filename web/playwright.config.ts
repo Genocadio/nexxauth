@@ -40,7 +40,14 @@ export default defineConfig({
       url: `http://localhost:${BACKEND_PORT}/actuator/health`,
       // Sign-up and platform creation share the per-IP register bucket (3/min),
       // which the suite's own sign-ups would exhaust in its first minute.
-      env: { PORT: BACKEND_PORT, APP_RATE_LIMIT_REGISTER_CAPACITY: "20" },
+      // NexxPay runs in sandbox with mobile money, as the payments spec expects.
+      env: {
+        PORT: BACKEND_PORT,
+        APP_RATE_LIMIT_REGISTER_CAPACITY: "20",
+        NEXXPAY_ENABLED: "true",
+        NEXXPAY_SANDBOX: "true",
+        NEXXPAY_METHODS: "MOMO,AIRTEL_MONEY",
+      },
       reuseExistingServer: true,
       timeout: 180_000,
     },

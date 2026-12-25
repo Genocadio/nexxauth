@@ -97,7 +97,7 @@ class OrganisationAuthConfigIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.user.authTypes[0]").value("PASSWORD"))
                 .andReturn();
-        String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asText();
+        String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asString();
         mockMvc.perform(get(platform + "/organisations/" + orgId + "/users/me").header("Authorization", bearer(token)))
                 .andExpect(status().isOk());
 
@@ -275,7 +275,7 @@ class OrganisationAuthConfigIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String registerPlatform(String email, String slug) throws Exception {
@@ -285,7 +285,7 @@ class OrganisationAuthConfigIntegrationTest {
                                 "platformName", "Auth Config Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform, String name, String slug) throws Exception {

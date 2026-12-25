@@ -268,7 +268,7 @@ public class OrgJwtService {
             }
             JsonNode header = objectMapper.readTree(Base64.getUrlDecoder().decode(parts[0]));
             JsonNode kidNode = header.get("kid");
-            String kid = kidNode == null ? null : kidNode.asText();
+            String kid = kidNode == null ? null : kidNode.asString();
             if (kid == null || kid.isEmpty()) {
                 throw new JwtException("Token header has no kid");
             }

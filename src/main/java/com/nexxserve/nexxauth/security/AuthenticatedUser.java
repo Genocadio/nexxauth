@@ -18,6 +18,12 @@ import java.util.Set;
 public record AuthenticatedUser(Long id, String email, Role role, Long platformId) implements OrgActor {
 
     @Override
+    public String auditName() {
+        return email;
+    }
+
+
+    @Override
     public Long platformId() {
         return platformId;
     }

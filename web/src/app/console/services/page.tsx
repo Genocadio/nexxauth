@@ -7,12 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useNexxnotifyStatus } from "@/hooks/queries";
+import { useNexxpayStatus } from "@/hooks/use-nexxpay";
 
 export default function ServicesPage() {
   const nexxnotify = useNexxnotifyStatus();
   const nexxnotifyAvailable = nexxnotify.data?.available === true;
   const nexxnotifyConfigured = nexxnotify.data?.configured === true;
   const nexxnotifyChecking = nexxnotify.isLoading;
+  const nexxpayStatus = useNexxpayStatus();
 
   const SERVICES = [
     {
@@ -48,14 +50,14 @@ export default function ServicesPage() {
     {
       id: "nexxpay",
       name: "Nexxpay",
-      description: "Payments, billing, and transaction management for your tenants.",
+      description: "Mobile money (MTN MoMo, Airtel Money) and card payments for your tenants, managed or with their own keys.",
       icon: CreditCard,
-      status: "Coming soon" as const,
-      href: null,
-      cta: null,
+      status: nexxpayStatus,
+      href: "/console/services/nexxpay",
+      cta: "Manage Nexxpay",
       color: "from-emerald-500/10 to-teal-500/10 text-emerald-600 dark:text-emerald-400",
-      disabled: true,
-      note: "This service will be available in the Nexxserve portal soon.",
+      disabled: false,
+      note: null,
     },
   ];
 

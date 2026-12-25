@@ -1,7 +1,7 @@
 package com.nexxserve.nexxauth.service.orgauth;
 
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
-import com.nexxserve.nexxauth.service.notify.AuthWebhookEmitter;
+import com.nexxserve.nexxauth.service.webhook.WebhookOutbox;
 import com.nexxserve.nexxauth.service.verification.OrgVerificationCodes;
 import com.nexxserve.nexxauth.service.orguser.OrgUserInput;
 import com.nexxserve.nexxauth.service.verification.VerificationAttemptRecorder;
@@ -42,7 +42,7 @@ public class OrgAccountDeletionService {
     private final OrganisationRefreshTokenService refreshTokenService;
     private final PasswordEncoder passwordEncoder;
     private final AccountLockoutService accountLockout;
-    private final AuthWebhookEmitter authWebhookEmitter;
+    private final WebhookOutbox authWebhookEmitter;
     private final AuthAuditService audit;
 
     public OrgAccountDeletionService(OrgAuthGate gate, OrgUserLookup userLookup,
@@ -51,7 +51,7 @@ public class OrgAccountDeletionService {
                                      VerificationAttemptRecorder attemptRecorder,
                                      OrganisationRefreshTokenService refreshTokenService,
                                      PasswordEncoder passwordEncoder, AccountLockoutService accountLockout,
-                                     AuthWebhookEmitter authWebhookEmitter, AuthAuditService audit) {
+                                     WebhookOutbox authWebhookEmitter, AuthAuditService audit) {
         this.gate = gate;
         this.userLookup = userLookup;
         this.userRepository = userRepository;

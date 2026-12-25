@@ -98,13 +98,13 @@ class ProdLoggingTest {
         // The line is a single ECS JSON document with the expected fields.
         JsonNode node = objectMapper.readTree(line);
         assertThat(node.has("@timestamp")).isTrue();
-        assertThat(node.path("log").path("level").asText()).isEqualTo("INFO");
-        assertThat(node.path("message").asText()).isEqualTo("prod logging verification");
-        assertThat(node.path("service").path("name").asText()).isEqualTo("nexxauth");
+        assertThat(node.path("log").path("level").asString()).isEqualTo("INFO");
+        assertThat(node.path("message").asString()).isEqualTo("prod logging verification");
+        assertThat(node.path("service").path("name").asString()).isEqualTo("nexxauth");
 
         // requestId from the MDC made it into the structured output.
         JsonNode requestId = node.get("requestId");
         assertThat(requestId).as("requestId missing from: %s", line).isNotNull();
-        assertThat(requestId.asText()).isEqualTo("test-request-123");
+        assertThat(requestId.asString()).isEqualTo("test-request-123");
     }
 }

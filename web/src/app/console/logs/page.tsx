@@ -39,6 +39,7 @@ const CATEGORY_OPTIONS = [
   { value: "ORG_MANAGEMENT", label: "Orgs", description: "Create, update, delete organisations" },
   { value: "CONFIG", label: "Config", description: "Roles, fields, keys, clients" },
   { value: "SECURITY", label: "Security", description: "Failures, token reuse, disabled accounts" },
+  { value: "PAYMENTS", label: "Payments", description: "Payment methods, credentials, payments" },
 ] as const;
 
 const CATEGORY_STYLES: Record<string, string> = {
@@ -47,6 +48,7 @@ const CATEGORY_STYLES: Record<string, string> = {
   ORG_MANAGEMENT: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400",
   CONFIG: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
   SECURITY: "bg-red-500/10 text-red-600 dark:text-red-400",
+  PAYMENTS: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
 };
 
 const EVENT_TYPES = [
@@ -66,6 +68,10 @@ const EVENT_TYPES = [
   "PLATFORM_USER_REMOVED",
   "PLATFORM_TOKEN_REUSE",
   "PLATFORM_DISABLED",
+  "PAYMENT_METHOD_CHANGED",
+  "PAYMENT_CREDENTIALS_SET",
+  "PAYMENT_CREDENTIALS_REMOVED",
+  "PAYMENT_CREATED",
   "ORG_REGISTER",
   "ORG_REGISTER_FAILURE",
   "ORG_LOGIN_SUCCESS",

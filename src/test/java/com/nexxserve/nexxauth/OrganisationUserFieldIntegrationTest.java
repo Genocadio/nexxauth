@@ -418,7 +418,7 @@ class OrganisationUserFieldIntegrationTest {
                                 "platformName", "User Field Platform", "platformSlug", slug))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long createOrganisation(String boss, String platform) throws Exception {
@@ -438,7 +438,7 @@ class OrganisationUserFieldIntegrationTest {
                         .content(json(Map.of("name", name, "type", "WEB"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private long createField(String boss, String org, String key, String type, boolean loginEnabled)
@@ -502,7 +502,7 @@ class OrganisationUserFieldIntegrationTest {
                         .content(json(Map.of("identifier", identifier, "identifierType", "USERNAME", "password", password))))
                 .andExpect(status().isOk())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private long getId(MvcResult result, String path) throws Exception {

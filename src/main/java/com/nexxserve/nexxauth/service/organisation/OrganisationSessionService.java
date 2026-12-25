@@ -1,7 +1,7 @@
 package com.nexxserve.nexxauth.service.organisation;
 
 import java.util.HashMap;
-import com.nexxserve.nexxauth.service.notify.AuthWebhookEmitter;
+import com.nexxserve.nexxauth.service.webhook.WebhookOutbox;
 import com.nexxserve.nexxauth.dto.response.OrganisationSessionResponse;
 import com.nexxserve.nexxauth.dto.response.SessionTimelineEvent;
 import com.nexxserve.nexxauth.entity.OrganisationClient;
@@ -38,12 +38,12 @@ public class OrganisationSessionService {
     private final OrganisationRefreshTokenRepository refreshTokenRepository;
     private final OrganisationUserRepository userRepository;
     private final OrganisationClientRepository clientRepository;
-    private final AuthWebhookEmitter authWebhookEmitter;
+    private final WebhookOutbox authWebhookEmitter;
 
     public OrganisationSessionService(OrganisationRefreshTokenRepository refreshTokenRepository,
                                        OrganisationUserRepository userRepository,
                                        OrganisationClientRepository clientRepository,
-                                       AuthWebhookEmitter authWebhookEmitter) {
+                                       WebhookOutbox authWebhookEmitter) {
         this.refreshTokenRepository = refreshTokenRepository;
         this.userRepository = userRepository;
         this.clientRepository = clientRepository;

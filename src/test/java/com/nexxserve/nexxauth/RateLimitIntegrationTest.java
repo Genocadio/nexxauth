@@ -101,8 +101,8 @@ class RateLimitIntegrationTest {
                 .andReturn();
 
         JsonNode error = objectMapper.readTree(blocked.getResponse().getContentAsString());
-        assertThat(error.get("error").asText()).isEqualTo("Too Many Requests");
-        assertThat(error.get("message").asText()).isNotBlank();
+        assertThat(error.get("error").asString()).isEqualTo("Too Many Requests");
+        assertThat(error.get("message").asString()).isNotBlank();
         assertThat(blocked.getResponse().getHeader("Retry-After")).matches("\\d+");
     }
 

@@ -14,6 +14,12 @@ import java.util.Set;
 public record OrgUserPrincipal(Long id, Long organisationId, Set<Permission> permissions) implements OrgActor {
 
     @Override
+    public String auditName() {
+        return "user:" + id;
+    }
+
+
+    @Override
     public Long platformId() {
         return null;
     }

@@ -6,6 +6,7 @@ import com.nexxserve.nexxauth.service.platform.PlatformAccess;
 import com.nexxserve.nexxauth.dto.request.CreateOrganisationClientLinkRequest;
 import com.nexxserve.nexxauth.dto.request.UpdateOrganisationClientLinkRequest;
 import com.nexxserve.nexxauth.dto.response.OrganisationClientLinkResponse;
+import com.nexxserve.nexxauth.entity.ClientType;
 import com.nexxserve.nexxauth.entity.LogCategory;
 import com.nexxserve.nexxauth.entity.LogLevel;
 import com.nexxserve.nexxauth.entity.Organisation;
@@ -14,10 +15,12 @@ import com.nexxserve.nexxauth.entity.OrganisationClientLink;
 import com.nexxserve.nexxauth.entity.Platform;
 import com.nexxserve.nexxauth.exception.BadRequestException;
 import com.nexxserve.nexxauth.exception.ConflictException;
+import com.nexxserve.nexxauth.exception.ForbiddenException;
 import com.nexxserve.nexxauth.exception.ResourceNotFoundException;
 import com.nexxserve.nexxauth.repository.OrganisationClientLinkRepository;
 import com.nexxserve.nexxauth.repository.OrganisationClientRepository;
 import com.nexxserve.nexxauth.security.OrgActor;
+import com.nexxserve.nexxauth.security.client.ClientPrincipal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,7 +57,7 @@ public class OrganisationClientLinkService {
     @Transactional(readOnly = true)
     public List<OrganisationClientLinkResponse> list(String platformSlug, Long organisationId,
                                                       String clientKey, OrgActor requester) {
-        OrganisationClient client = resolveClient(platformSlug, organisationId, clientKey, requester);
+        OrganisationClient client = resolveClient(platformSlug, organisationId, clientKey, requester, false);
         return linkRepository.findByClientIdOrderByIdAsc(client.getId()).stream()
                 .map(this::toResponse)
                 .toList();
@@ -63,7 +66,7 @@ public class OrganisationClientLinkService {
     @Transactional(readOnly = true)
     public OrganisationClientLinkResponse get(String platformSlug, Long organisationId,
                                                String clientKey, Long linkId, OrgActor requester) {
-        OrganisationClient client = resolveClient(platformSlug, organisationId, clientKey, requester);
+        OrganisationClient client = resolveClient(platformSlug, organisationId, clientKey, requester, false);
         OrganisationClientLink link = findLinkEntity(client, linkId);
         return toResponse(link);
     }
@@ -72,7 +75,11 @@ public class OrganisationClientLinkService {
     public OrganisationClientLinkResponse create(String platformSlug, Long organisationId,
                                                   String clientKey, OrgActor requester,
                                                   CreateOrganisationClientLinkRequest request) {
-        OrganisationClient client = resolveClient(platformSlug, organisationId, clientKey, requester);
+        OrganisationClient client = resolveClient(platformSlug, organisationId, clientKey, requester, true);
+        if (client.getType() == ClientType.SERVER) {
+            throw new BadRequestException("Server clients never run in a browser, so they take no origins: "
+                    + "a page that could call with a server client's id would need its secret token");
+        }
         String origin = normaliseOrigin(request.origin());
         if (linkRepository.existsByClientIdAndOriginIgnoreCase(client.getId(), origin)) {
             throw new ConflictException("A link with origin " + origin + " already exists for this client");
@@ -87,9 +94,9 @@ public class OrganisationClientLinkService {
 
         OrganisationClientLink saved = linkRepository.save(link);
         clientCache.invalidateLinks(client.getId());
-        audit.logPersisted(LogLevel.INFO, LogCategory.CONFIG, AuthAuditService.ORG_CLIENT_UPDATED, null,
+        audit.logPersisted(LogLevel.INFO, LogCategory.SECURITY, AuthAuditService.ORG_CLIENT_UPDATED, requester.auditName(),
                 client.getOrganisation().getSlug(), client.getOrganisation().getId(),
-                "link_created: " + origin);
+                client.getName() + ": link added " + origin + " (cors=" + saved.isAllowCors() + ", limitSource=" + saved.isLimitSource() + ")");
         return toResponse(saved);
     }
 
@@ -97,7 +104,7 @@ public class OrganisationClientLinkService {
     public OrganisationClientLinkResponse update(String platformSlug, Long organisationId,
                                                   String clientKey, Long linkId, OrgActor requester,
                                                   UpdateOrganisationClientLinkRequest request) {
-        OrganisationClient client = resolveClient(platformSlug, organisationId, clientKey, requester);
+        OrganisationClient client = resolveClient(platformSlug, organisationId, clientKey, requester, true);
         OrganisationClientLink link = findLinkEntity(client, linkId);
 
         if (request.origin() != null) {
@@ -122,31 +129,39 @@ public class OrganisationClientLinkService {
 
         OrganisationClientLink saved = linkRepository.save(link);
         clientCache.invalidateLinks(client.getId());
-        audit.logPersisted(LogLevel.INFO, LogCategory.CONFIG, AuthAuditService.ORG_CLIENT_UPDATED, null,
+        audit.logPersisted(LogLevel.INFO, LogCategory.SECURITY, AuthAuditService.ORG_CLIENT_UPDATED, requester.auditName(),
                 client.getOrganisation().getSlug(), client.getOrganisation().getId(),
-                "link_updated: " + saved.getOrigin());
+                client.getName() + ": link changed " + saved.getOrigin() + " (cors=" + saved.isAllowCors() + ", limitSource=" + saved.isLimitSource() + ")");
         return toResponse(saved);
     }
 
     @Transactional
     public void delete(String platformSlug, Long organisationId,
                        String clientKey, Long linkId, OrgActor requester) {
-        OrganisationClient client = resolveClient(platformSlug, organisationId, clientKey, requester);
+        OrganisationClient client = resolveClient(platformSlug, organisationId, clientKey, requester, true);
         OrganisationClientLink link = findLinkEntity(client, linkId);
-        audit.logPersisted(LogLevel.INFO, LogCategory.CONFIG, AuthAuditService.ORG_CLIENT_UPDATED, null,
+        audit.logPersisted(LogLevel.INFO, LogCategory.SECURITY, AuthAuditService.ORG_CLIENT_UPDATED, requester.auditName(),
                 client.getOrganisation().getSlug(), client.getOrganisation().getId(),
-                "link_deleted: " + link.getOrigin());
+                client.getName() + ": link removed " + link.getOrigin());
         linkRepository.delete(link);
         clientCache.invalidateLinks(client.getId());
     }
 
     // --- helpers -----------------------------------------------------------
 
+    /** The client, if {@code requester} may read (or, with {@code write}, change) its links.
+     * Clients never read each other's configuration, as for the clients themselves. */
     private OrganisationClient resolveClient(String platformSlug, Long organisationId,
-                                              String clientKey, OrgActor requester) {
+                                              String clientKey, OrgActor requester, boolean write) {
         Platform platform = platformAccess.findPlatform(platformSlug);
         Organisation organisation = organisationAccess.findOrganisationById(platform, organisationId);
-        organisationAccess.requireRead(platform, organisation, requester);
+        if (write) {
+            platformAccess.requireSuperUser(platform, requester);
+        } else if (requester instanceof ClientPrincipal) {
+            throw new ForbiddenException("Clients cannot read client configuration");
+        } else {
+            organisationAccess.requireRead(platform, organisation, requester);
+        }
         return clientRepository.findByClientKeyAndOrganisationId(clientKey, organisation.getId())
                 .orElseThrow(() -> ResourceNotFoundException.of("Organisation client", clientKey));
     }

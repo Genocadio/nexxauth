@@ -1,4 +1,4 @@
-package com.nexxserve.nexxauth.service.notify;
+package com.nexxserve.nexxauth.service.webhook;
 
 import com.nexxserve.nexxauth.exception.BadRequestException;
 import org.junit.jupiter.api.Test;
@@ -26,6 +26,5 @@ class WebhookUrlsTest {
             assertThat(WebhookUrls.isPublic(InetAddress.getByName(internal))).as(internal).isFalse();
         }
         assertThat(WebhookUrls.isPublic(InetAddress.getByName("93.184.216.34"))).isTrue();
-        assertThat(WebhookUrls.resolvesToPublicAddress("https://127.0.0.1/hook")).isFalse();
     }
 }

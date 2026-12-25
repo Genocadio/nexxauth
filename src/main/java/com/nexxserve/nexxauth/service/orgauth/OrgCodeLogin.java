@@ -17,7 +17,7 @@ import com.nexxserve.nexxauth.repository.OrganisationUserRepository;
 import com.nexxserve.nexxauth.repository.OrganisationVerificationTokenRepository;
 import com.nexxserve.nexxauth.security.lockout.AccountLockoutService;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
-import com.nexxserve.nexxauth.service.notify.AuthWebhookEmitter;
+import com.nexxserve.nexxauth.service.webhook.WebhookOutbox;
 import com.nexxserve.nexxauth.service.organisation.OrganisationAuthConfigService;
 import com.nexxserve.nexxauth.service.verification.OrgVerificationCodes;
 import com.nexxserve.nexxauth.service.verification.VerificationAttemptRecorder;
@@ -55,7 +55,7 @@ class OrgCodeLogin {
     private final VerificationAttemptRecorder attemptRecorder;
     private final AccountLockoutService accountLockout;
     private final AuthRiskService authRiskService;
-    private final AuthWebhookEmitter authWebhookEmitter;
+    private final WebhookOutbox authWebhookEmitter;
     private final AuthAuditService audit;
 
     OrgCodeLogin(OrgUserLookup userLookup, OrgAuthGate gate, OrgSessionIssuer sessionIssuer,
@@ -63,7 +63,7 @@ class OrgCodeLogin {
                  OrganisationAuthConfigService authConfigService,
                  OrganisationRefreshTokenService refreshTokenService, VerificationAttemptRecorder attemptRecorder,
                  AccountLockoutService accountLockout, AuthRiskService authRiskService,
-                 AuthWebhookEmitter authWebhookEmitter, AuthAuditService audit) {
+                 WebhookOutbox authWebhookEmitter, AuthAuditService audit) {
         this.userLookup = userLookup;
         this.gate = gate;
         this.sessionIssuer = sessionIssuer;

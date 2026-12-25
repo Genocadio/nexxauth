@@ -80,8 +80,8 @@ class OrganisationClientIntegrationTest {
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andReturn();
         JsonNode serverJson = objectMapper.readTree(server.getResponse().getContentAsString());
-        String serverKey = serverJson.get("clientKey").asText();
-        String serverToken = serverJson.get("token").asText();
+        String serverKey = serverJson.get("clientKey").asString();
+        String serverToken = serverJson.get("token").asString();
 
         // list: both present, no token leaks
         mockMvc.perform(get(clients).header("Authorization", bearer(boss)))
@@ -110,7 +110,7 @@ class OrganisationClientIntegrationTest {
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(jsonPath("$.token").value(not(serverToken)))
                 .andReturn();
-        String rotatedToken = objectMapper.readTree(rotated.getResponse().getContentAsString()).get("token").asText();
+        String rotatedToken = objectMapper.readTree(rotated.getResponse().getContentAsString()).get("token").asString();
 
         // rotating changes the accepted token
         String users = usersPath(platform, orgId);
@@ -258,12 +258,12 @@ class OrganisationClientIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
 
-        // an auth-capable app works the same once its auth is on
+        // an app's token ships in the app and is public: it grants no services,
+        // so it cannot manage users the way the backend can
         mockMvc.perform(get(users)
                         .header("X-Client-Id", authApp.clientKey)
                         .header("Authorization", bearer(authApp.token)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isForbidden());
 
         // an authenticated client can still hit org auth endpoints
         mockMvc.perform(post(orgLogin)
@@ -318,7 +318,7 @@ class OrganisationClientIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("organisationId", orgId, "identifier", "alice", "identifierType", "USERNAME", "password", "password1"))))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString()).get("accessToken").asText();
+                .andReturn().getResponse().getContentAsString()).get("accessToken").asString();
 
         // the web client alone is still blocked from the org API
         mockMvc.perform(get(users).header("X-Client-Id", webKey))
@@ -374,7 +374,7 @@ class OrganisationClientIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("organisationId", orgId, "identifier", "bob", "identifierType", "USERNAME", "password", "password1"))))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString()).get("accessToken").asText();
+                .andReturn().getResponse().getContentAsString()).get("accessToken").asString();
 
         // org user + no client id + foreign origin -> blocked (default-deny)
         mockMvc.perform(get(users)
@@ -421,12 +421,14 @@ class OrganisationClientIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("origin", "https://app.example.com", "allowCors", true))))
                 .andExpect(status().isCreated());
+        // a server client never runs in a browser: an origin on it would invite
+        // putting its secret token in a web page
         String serverLinks = clients + "/" + serverKey + "/links";
         mockMvc.perform(post(serverLinks)
                         .header("Authorization", bearer(boss))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("origin", "https://svc.example.com", "allowCors", true))))
-                .andExpect(status().isCreated());
+                .andExpect(status().isBadRequest());
 
         // matching preflight -> 200 with CORS headers, no auth involved
         mockMvc.perform(options("/" + platform + "/auth/login")
@@ -454,13 +456,12 @@ class OrganisationClientIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(header().string("Access-Control-Allow-Origin", "https://app.example.com"));
 
-        // CORS applies to server clients too (trusted origins)
+        // so a browser page calling with the server client's id gets no CORS headers
         mockMvc.perform(options("/" + platform + "/organisations/" + orgId + "/users")
                         .header("X-Client-Id", serverKey)
                         .header("Origin", "https://svc.example.com")
                         .header("Access-Control-Request-Method", "GET"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "https://svc.example.com"));
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
     @Test
@@ -604,7 +605,7 @@ long adminRole = createRole(boss, org, "admin", true, "ORGANISATION_USER_READ");
                                 "platformName", platformName))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     /** Creates the org and returns the org ID. */
@@ -626,7 +627,7 @@ long adminRole = createRole(boss, org, "admin", true, "ORGANISATION_USER_READ");
                                 .andExpect(status().isOk())
                                 .andReturn()
                                 .getResponse().getContentAsString())
-                .get("platforms").get(0).get("slug").asText();
+                .get("platforms").get(0).get("slug").asString();
     }
 
     private String createClient(String boss, String clients, String name, String type,
@@ -653,7 +654,7 @@ long adminRole = createRole(boss, org, "admin", true, "ORGANISATION_USER_READ");
                 .andExpect(status().isCreated())
                 .andReturn();
         JsonNode node = objectMapper.readTree(result.getResponse().getContentAsString());
-        return new Client(node.get("clientKey").asText(), node.get("token").asText());
+        return new Client(node.get("clientKey").asString(), node.get("token").asString());
     }
 
     private record Client(String clientKey, String token) {
@@ -668,7 +669,7 @@ long adminRole = createRole(boss, org, "admin", true, "ORGANISATION_USER_READ");
     }
 
     private String clientKey(MvcResult result) throws Exception {
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("clientKey").asString();
     }
 
     private String createClientWithRoles(String boss, String clients, String name, String type,

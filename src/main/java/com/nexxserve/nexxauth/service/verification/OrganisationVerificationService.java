@@ -290,7 +290,7 @@ public class OrganisationVerificationService {
         String value = codes.generate(delivery);
         codes.store(organisation, user, purpose, channel, delivery, identifier, value,
                 codes.properties().ttlFor(delivery), false);
-        codes.deliver(organisation, delivery, channel, identifier, value);
+        codes.deliver(organisation, purpose, delivery, channel, identifier, value);
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_VERIFICATION_SENT,
                 identifier, organisation.getSlug(), organisation.getId(),
                 "register-required " + purpose.name() + " " + channel.name());
@@ -320,7 +320,7 @@ public class OrganisationVerificationService {
         // cannot tell, but nothing is sent. A code nobody can use would only
         // spam the address and, by SMS, cost money.
         if (user != null) {
-            codes.deliver(organisation, delivery, channel, identifier, value);
+            codes.deliver(organisation, purpose, delivery, channel, identifier, value);
         }
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_VERIFICATION_SENT,
                 identifier, organisation.getSlug(), organisation.getId(),

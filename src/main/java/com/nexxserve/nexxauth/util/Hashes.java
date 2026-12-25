@@ -28,6 +28,11 @@ public final class Hashes {
         return Base64.getEncoder().encodeToString(sha256(value));
     }
 
+    /** URL-safe Base64 without padding, as JWT claims carry it. */
+    public static String sha256Base64Url(String value) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(sha256(value));
+    }
+
     public static String sha256Hex(String value) {
         return HexFormat.of().formatHex(sha256(value));
     }

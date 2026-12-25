@@ -6,11 +6,13 @@ import {
   BookOpen,
   Boxes,
   Building2,
+  CreditCard,
   FileText,
   Fingerprint,
   KeyRound,
   LayoutDashboard,
   Layers,
+  Send,
   Settings,
   ShieldCheck,
   Users,
@@ -52,6 +54,8 @@ export const ORG_NAV: OrgNavItem[] = [
   { tab: "clients", label: "Clients", icon: AppWindow },
   { tab: "sessions", label: "Sessions", icon: Fingerprint },
   { tab: "settings", label: "Settings", icon: Settings },
+  { tab: "notifications", label: "Notifications", icon: Send, section: "Nexxnotify" },
+  { tab: "payments", label: "Payments", icon: CreditCard, section: "Nexxpay" },
 ];
 
 function SectionLabel({ children, collapsed }: { children: React.ReactNode; collapsed?: boolean }) {

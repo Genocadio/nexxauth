@@ -171,7 +171,7 @@ class SlugSuggestionIntegrationTest {
                                 "platformName", platformName))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
     }
 
     private String bearer(String token) {

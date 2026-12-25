@@ -1,4 +1,4 @@
-package com.nexxserve.nexxauth.service.notify;
+package com.nexxserve.nexxauth.service.webhook;
 
 import com.nexxserve.nexxauth.exception.BadRequestException;
 
@@ -39,21 +39,6 @@ public final class WebhookUrls {
             throw new BadRequestException("Webhook URL must be a public address");
         }
         return url;
-    }
-
-    /** Checks, just before delivery, that the host resolves only to public
-     * addresses (a name saved as public may later point inside). */
-    public static boolean resolvesToPublicAddress(String url) {
-        try {
-            String host = URI.create(url).getHost();
-            if (host == null) return false;
-            for (InetAddress address : InetAddress.getAllByName(host)) {
-                if (!isPublic(address)) return false;
-            }
-            return true;
-        } catch (IllegalArgumentException | UnknownHostException e) {
-            return false;
-        }
     }
 
     static boolean isPublic(InetAddress a) {
