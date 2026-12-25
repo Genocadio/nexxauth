@@ -147,7 +147,7 @@ export function OrgDeleteAccountForm({
                   </Button>
                 </div>
               </FormField>
-              {notice ? <p className="text-xs text-emerald-600">{notice}</p> : null}
+              {notice ? <p className="text-xs text-success">{notice}</p> : null}
             </div>
           )}
 

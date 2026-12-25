@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.controller.orgauth;
 
+import com.nexxserve.nexxauth.dto.response.VerificationLinkResponse;
 import com.nexxserve.nexxauth.dto.request.PasswordResetConfirmRequest;
 import com.nexxserve.nexxauth.dto.request.VerificationRequest;
 import com.nexxserve.nexxauth.dto.request.VerificationVerifyRequest;
@@ -23,7 +24,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
 
 /**
  * Organisation-level verification (OTP / magic link) delivered through
@@ -80,10 +80,10 @@ public class OrganisationVerificationController {
 
     /** Opens a magic link for email or phone verification. */
     @GetMapping("/{slug}/auth/verifications/complete")
-    public Map<String, Object> complete(@PathVariable String slug,
-                                        @RequestParam("token") String token) {
+    public VerificationLinkResponse complete(@PathVariable String slug,
+                                             @RequestParam("token") String token) {
         verificationService.completeViaLink(slug, token);
-        return Map.of("verified", true);
+        return new VerificationLinkResponse(true);
     }
 
     /** Final step of a password reset: code/link + new password. */

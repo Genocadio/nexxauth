@@ -217,8 +217,8 @@ Content-Type: application/json
   for the organisation **and** email (or phone) enabled as a sign-in
   identifier; otherwise no code is sent and sign-in is refused.
 - After a password check that needs a second step (2FA, or "verify your
-  email/phone at next login"), the response carries a short-lived action token
-  and `OTP_NEEDED`. Send the code to `/auth/login` with that token as
+  email/phone at next login"), the response has `status: "ACTION_REQUIRED"`, a
+  short-lived `actionToken` and `OTP_NEEDED`. Send the code to `/auth/login` with that token as
   `Authorization: Bearer ...`. That token only completes this step: it does
   not give access to any other endpoint.
 - The token returned by `/auth/verifications/request` is only a hint naming
@@ -233,8 +233,14 @@ Content-Type: application/json
 
 `200 OK` (register: `201 Created`) with an `OrgAuthResponse`:
 
+`status` tells you which of two shapes you got; fields that do not apply are
+left out (never sent as `null`).
+
+**`"AUTHENTICATED"`**: the user is signed in.
+
 ```json
 {
+  "status": "AUTHENTICATED",
   "accessToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6IjNmMmE5YzFiN2UwZDRhNmYifQ.eyJzdWIiOiI0MiIsIm9yZ0lkIjo3LCJvcmdTbHVnIjoiYWNtZSIsInJvbGVzIjpbImFkbWluIiwic3VwcG9ydCJdLCJ0eXBlIjoib3JnLWFjY2VzcyIsImlzcyI6Im5leHhhdXRoIiwiaWF0IjoxNzMwMDAwMDAwLCJleHAiOjE3MzAwMDA5MDB9.c2lnbmF0dXJl",
   "refreshToken": "L3V9mqPZQ8uE4fD2hB7xG1kJwN5cR0aT6yM4pS8vX2wA",
   "tokenType": "Bearer",
@@ -257,19 +263,34 @@ Content-Type: application/json
 }
 ```
 
+**`"ACTION_REQUIRED"`**: not signed in yet. A step is open (a code to enter,
+an address to verify, a temporary password to change); `actions` names it.
+
+```json
+{
+  "status": "ACTION_REQUIRED",
+  "actionToken": "eyJhbGciOiJSUzI1NiIs...",
+  "expiresInSeconds": 300,
+  "user": { "...": "..." },
+  "actions": ["OTP_NEEDED"]
+}
+```
+
 | Field | Meaning |
 |---|---|
-| `accessToken` | the **RS256 JWT** to send as `Authorization: Bearer …` (validated in [§6](#6-verifying-organisation-tokens-public-key)) |
-| `refreshToken` | **opaque** (not a JWT); single-use. `null` while a gating action is pending |
-| `expiresInSeconds` | access token lifetime in seconds |
+| `status` | `AUTHENTICATED` or `ACTION_REQUIRED` |
+| `accessToken` | the **RS256 JWT** to send as `Authorization: Bearer …` (validated in [§6](#6-verifying-organisation-tokens-public-key)); only when `AUTHENTICATED` |
+| `refreshToken` | **opaque** (not a JWT); single-use; only when `AUTHENTICATED` |
+| `actionToken` | only when `ACTION_REQUIRED`: send it as `Authorization: Bearer …` to the endpoint that finishes the step; it opens nothing else |
+| `expiresInSeconds` | lifetime of the access token, or of the action token |
 | `user.authTypes` | the user's enabled auth methods, e.g. `["PASSWORD"]` — empty when the user has no auth configured |
 | `user.deletedAt` | ISO timestamp while the account is soft-deleted; `null` once restored |
-| `user.roles` | the role **names** the user holds — never ids, never permissions (permissions are resolved server-side on every request) |
+| `user.roles` | the role **names** the user holds — never ids, never permissions (permissions are resolved server-side on every request); `user` is left out while a sign-in code was sent before the account is identified |
 | `actions` | pending org-user actions: `CHANGE_PASSWORD` (gating) and `UPDATE_PROFILE` (advisory) |
 
 > **Gating actions.** When `CHANGE_PASSWORD` is pending (the account has a
-> temporary password), `refreshToken` is `null`, the access token is capped at
-> 5 minutes, and the only reachable org endpoint is
+> temporary password), the response is `ACTION_REQUIRED` with a 5-minute
+> `actionToken`, and the only endpoint it reaches is
 > `POST /users/me/change-password` until the user changes the password.
 
 ### 4.4 Logout
@@ -646,6 +667,7 @@ organisation's session settings (defaults: access 900 s, refresh 604800 s).
 
 ```json
 {
+  "status": "AUTHENTICATED",
   "accessToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6Ii4uLiJ9.eyJzdWIiOiI0MiIsInJvbGVzIjpbImFkbWluIl0sInR5cGUiOiJvcmctYWNjZXNzIiwiaXNzIjoibmV4eGF1dGgiLCJpYXQiOjE3MzAwMDA5MDAsImV4cCI6MTczMDAwMTgwMH0..",
   "refreshToken": "X2kLpQ9cV4mB7nZ1sD8wR3tY6uA0eF5gH2jK9lM4pS8xW",
   "tokenType": "Bearer",
@@ -664,8 +686,8 @@ token of that user (all their sessions) and rejects the request. So:
 - Never reuse a refresh token.
 - If you get an error after a refresh, stop the refresh loop and force a new
   login — the session family was revoked.
-- On login after a gating action, remember `refreshToken` can be `null` (see
-  [§4.3](#43-response-shape-register-login-refresh)).
+- Check `status` on every login: an `ACTION_REQUIRED` response has no
+  `refreshToken` (see [§4.3](#43-response-shape-register-login-refresh)).
 
 ### 7.3 Logout
 

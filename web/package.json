@@ -9,7 +9,9 @@
     "lint": "eslint",
     "smoke": "node scripts/clickthrough.mjs",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "typecheck": "bun run generate:api && tsc --noEmit -p .",
+    "generate:api": "openapi-typescript openapi.json -o src/types/generated/openapi.ts"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.12.0",
@@ -41,6 +43,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.1",
     "jsdom": "^30.0.1",
+    "openapi-typescript": "^7.13.0",
     "playwright": "^1.62.1",
     "tailwindcss": "^4",
     "typescript": "^5",

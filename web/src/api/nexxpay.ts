@@ -1,18 +1,12 @@
+import type { Schemas } from "@/types/schema";
 import { del, get, post, put } from "@/lib/api-client";
 import { endpoints } from "@/lib/endpoints";
 
-export type PaymentMethod = "MOMO" | "AIRTEL_MONEY" | "CARD";
-export type PaymentMode = "MANAGED" | "BYOK";
-export type PaymentStatus = "PENDING" | "SUCCEEDED" | "FAILED" | "EXPIRED";
-export type PaymentFailureCode =
-  | "DECLINED"
-  | "INSUFFICIENT_FUNDS"
-  | "PAYER_INVALID"
-  | "LIMIT_EXCEEDED"
-  | "EXPIRED"
-  | "METHOD_UNAVAILABLE"
-  | "PROVIDER_ERROR";
-export type PaymentEventSource = "API" | "PROVIDER" | "STATUS_CHECK" | "SYSTEM";
+export type PaymentMethod = Schemas["PaymentResponse"]["method"];
+export type PaymentMode = Schemas["PaymentResponse"]["mode"];
+export type PaymentStatus = Schemas["PaymentResponse"]["status"];
+export type PaymentFailureCode = NonNullable<Schemas["PaymentResponse"]["failureCode"]>;
+export type PaymentEventSource = Schemas["PaymentEventResponse"]["source"];
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   MOMO: "MTN MoMo",
@@ -20,65 +14,24 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   CARD: "Card",
 };
 
-export type PlatformPaymentMethod = {
-  method: PaymentMethod;
-  offered: boolean;
-  enabled: boolean;
-  allowByok: boolean;
-};
+export type PlatformPaymentMethod = Schemas["PlatformPaymentMethodResponse"];
 
-export type NexxpayConfig = {
-  enabled: boolean;
-  sandbox: boolean;
-  currencies: string[];
-  methods: PlatformPaymentMethod[];
-};
+export type NexxpayConfig = Schemas["NexxpayConfigResponse"];
 
-export type OrgPaymentMethod = {
-  method: PaymentMethod;
-  available: boolean;
-  byokAllowed: boolean;
-  enabled: boolean;
-  mode: PaymentMode;
-  credentialsSet: boolean;
-  credentialsUpdatedAt: string | null;
-  ready: boolean;
-};
+export type OrgPaymentMethod = Schemas["OrganisationPaymentMethodResponse"];
 
-export type OrgPaymentsConfig = Omit<NexxpayConfig, "methods"> & { methods: OrgPaymentMethod[] };
+export type OrgPaymentsConfig = Schemas["OrganisationPaymentsConfigResponse"];
 
-export type Payment = {
-  id: number;
-  method: PaymentMethod;
-  mode: PaymentMode;
-  amount: number;
-  currency: string;
-  status: PaymentStatus;
-  failureCode: PaymentFailureCode | null;
-  failureReason: string | null;
-  payer: string | null;
-  reference: string | null;
-  description: string | null;
-  sandbox: boolean;
-  requestedBy: string | null;
-  createdAt: string;
-  updatedAt: string;
-  completedAt: string | null;
-};
+export type Payment = Schemas["PaymentResponse"];
 
 /** One step in a payment's history. */
-export type PaymentEvent = {
-  status: PaymentStatus;
-  failureCode: PaymentFailureCode | null;
-  message: string | null;
-  source: PaymentEventSource;
-  at: string;
-};
+export type PaymentEvent = Schemas["PaymentEventResponse"];
 
-export type PaymentPage = { content: Payment[]; totalElements: number };
+export type PaymentPage = Schemas["PageResponsePaymentResponse"];
 
-export type CreatePaymentBody = Pick<Payment, "method" | "amount" | "currency"> &
-  Partial<Pick<Payment, "payer" | "reference" | "description">>;
+export type CreatePaymentBody = Schemas["CreatePaymentRequest"];
+
+export type ResolvePaymentReviewBody = Schemas["ResolvePaymentReviewRequest"];
 
 export const nexxpayApi = {
   platformConfig: (platformSlug: string) =>
@@ -99,8 +52,16 @@ export const nexxpayApi = {
   removeCredentials: (platformSlug: string, organisationId: number, method: PaymentMethod) =>
     del<OrgPaymentMethod>(endpoints.nexxpay(platformSlug, organisationId).credentials(method), "platform"),
 
-  payments: (platformSlug: string, organisationId: number) =>
-    get<PaymentPage>(`${endpoints.nexxpay(platformSlug, organisationId).payments}?size=20`, "platform"),
+  /** The latest 20 payments; with `needsReview`, only those still waiting for a review. */
+  payments: (platformSlug: string, organisationId: number, needsReview = false) =>
+    get<PaymentPage>(
+      `${endpoints.nexxpay(platformSlug, organisationId).payments}?size=20${needsReview ? "&needsReview=true" : ""}`,
+      "platform",
+    ),
+
+  /** Closes a review once the late success was refunded or reconciled; the note is kept in the history. */
+  resolveReview: (platformSlug: string, organisationId: number, paymentId: number, body: ResolvePaymentReviewBody) =>
+    post<Payment>(endpoints.nexxpay(platformSlug, organisationId).paymentReview(paymentId), body, "platform"),
 
   paymentEvents: (platformSlug: string, organisationId: number, paymentId: number) =>
     get<PaymentEvent[]>(endpoints.nexxpay(platformSlug, organisationId).paymentEvents(paymentId), "platform"),

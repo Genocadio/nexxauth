@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.controller.organisation;
 
+import com.nexxserve.nexxauth.dto.response.OrganisationUserSummaryResponse;
+import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.dto.request.AddUserEmailRequest;
 import com.nexxserve.nexxauth.dto.request.AddUserPhoneRequest;
 import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
@@ -17,6 +19,8 @@ import com.nexxserve.nexxauth.security.OrgActor;
 import com.nexxserve.nexxauth.security.OrgUserPrincipal;
 import com.nexxserve.nexxauth.service.orguser.OrganisationUserAddressService;
 import com.nexxserve.nexxauth.service.orguser.OrganisationUserDeletionService;
+import com.nexxserve.nexxauth.service.orguser.OrganisationUserDirectory;
+import com.nexxserve.nexxauth.service.orguser.OrganisationUserSelfService;
 import com.nexxserve.nexxauth.service.orguser.OrganisationUserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -48,25 +52,43 @@ import java.util.List;
 public class OrganisationUserController {
 
     private final OrganisationUserService userService;
+    private final OrganisationUserDirectory directory;
+    private final OrganisationUserSelfService selfService;
     private final OrganisationUserAddressService addressService;
     private final OrganisationUserDeletionService deletionService;
 
     public OrganisationUserController(OrganisationUserService userService,
+                                      OrganisationUserDirectory directory,
+                                      OrganisationUserSelfService selfService,
                                       OrganisationUserAddressService addressService,
                                       OrganisationUserDeletionService deletionService) {
         this.userService = userService;
+        this.directory = directory;
+        this.selfService = selfService;
         this.addressService = addressService;
         this.deletionService = deletionService;
     }
 
+    /** Oldest first, a page at a time; {@code status} and {@code search} narrow it in the database. */
     @GetMapping
     @PreAuthorize("hasAnyRole('SUPER_USER','READ_ONLY') or hasAuthority('PERM_ORGANISATION_USER_READ')")
-    public List<OrganisationUserResponse> list(@PathVariable String slug,
-                                               @PathVariable Long organisationId,
-                                               @AuthenticationPrincipal OrgActor requester,
-                                               @RequestParam(required = false) String status,
-                                               @RequestParam(required = false) String search) {
-        return userService.list(slug, organisationId, requester, status, search);
+    public PageResponse<OrganisationUserResponse> list(@PathVariable String slug,
+                                                       @PathVariable Long organisationId,
+                                                       @AuthenticationPrincipal OrgActor requester,
+                                                       @RequestParam(required = false) String status,
+                                                       @RequestParam(required = false) String search,
+                                                       @RequestParam(defaultValue = "0") int page,
+                                                       @RequestParam(defaultValue = "20") int size) {
+        return directory.list(slug, organisationId, requester, status, search, page, size);
+    }
+
+    /** Account counts by state and by what is left to verify, for the whole organisation. */
+    @GetMapping("/summary")
+    @PreAuthorize("hasAnyRole('SUPER_USER','READ_ONLY') or hasAuthority('PERM_ORGANISATION_USER_READ')")
+    public OrganisationUserSummaryResponse summary(@PathVariable String slug,
+                                                   @PathVariable Long organisationId,
+                                                   @AuthenticationPrincipal OrgActor requester) {
+        return directory.summary(slug, organisationId, requester);
     }
 
     /** Self-service read: every org user can read their own profile. */
@@ -74,7 +96,7 @@ public class OrganisationUserController {
     public OrganisationUserResponse me(@PathVariable String slug,
                                        @PathVariable Long organisationId,
                                        @AuthenticationPrincipal OrgActor requester) {
-        return userService.me(slug, organisationId, requester);
+        return selfService.me(slug, organisationId, requester);
     }
 
     /** Self-service profile update: every org user can update their own profile
@@ -85,7 +107,7 @@ public class OrganisationUserController {
                                                      @PathVariable Long organisationId,
                                                      @AuthenticationPrincipal OrgActor requester,
                                                      @Valid @RequestBody UpdateOwnProfileRequest request) {
-        return userService.updateOwnProfile(slug, organisationId, requester, request);
+        return selfService.updateOwnProfile(slug, organisationId, requester, request);
     }
 
     /** Self-service password change: completes the CHANGE_PASSWORD action. Every
@@ -97,7 +119,7 @@ public class OrganisationUserController {
                                                @PathVariable Long organisationId,
                                                @AuthenticationPrincipal OrgActor requester,
                                                @Valid @RequestBody ChangePasswordRequest request) {
-        userService.changePassword(slug, organisationId, requester, request);
+        selfService.changePassword(slug, organisationId, requester, request);
         return ResponseEntity.noContent().build();
     }
 

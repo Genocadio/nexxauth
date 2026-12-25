@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import com.nexxserve.nexxauth.entity.PaymentMethod;
 import com.nexxserve.nexxauth.entity.PaymentMode;
 
@@ -15,5 +17,5 @@ import java.time.Instant;
  */
 public record OrganisationPaymentMethodResponse(PaymentMethod method, boolean available, boolean byokAllowed,
                                                 boolean enabled, PaymentMode mode, boolean credentialsSet,
-                                                Instant credentialsUpdatedAt, boolean ready) {
+                                                @Nullable Instant credentialsUpdatedAt, boolean ready) {
 }

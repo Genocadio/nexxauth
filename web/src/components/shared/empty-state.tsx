@@ -16,7 +16,7 @@ export function EmptyState({ icon: Icon, title, description, action }: EmptyStat
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: "spring", stiffness: 200, damping: 15 }}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-muted to-muted/50"
+        className="flex h-14 w-14 items-center justify-center rounded-full border bg-muted"
       >
         <Icon className="h-6 w-6 text-muted-foreground/70" />
       </motion.div>

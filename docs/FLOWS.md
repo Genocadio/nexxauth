@@ -539,13 +539,13 @@ action is either **gating** (restricts the session) or **advisory**:
 `PATCH .../users/{id}` `temporaryPassword: true`, which also **revokes the user's
 sessions**):
 
-1. First login returns `actions: ["CHANGE_PASSWORD"]`, `refreshToken: null`,
-   `expiresInSeconds: 300` — the 5 minutes are a **fixed constant**, independent
-   of the org's session settings.
+1. First login returns `status: "ACTION_REQUIRED"`, `actions: ["CHANGE_PASSWORD"]`,
+   an `actionToken` and `expiresInSeconds: 300` (no refresh token) — the 5 minutes
+   are a **fixed constant**, independent of the org's session settings.
 2. `OrgJwtAuthenticationFilter` refuses to authenticate the user on anything but
    `POST .../users/me/change-password`, so all other org endpoints answer 401.
 3. `POST .../users/me/change-password { currentPassword, newPassword }` (the user
-   must be authenticated, i.e. hold the short-lived access token):
+   must be authenticated, i.e. hold the short-lived action token):
    - verifies `currentPassword` (401 on mismatch),
    - applies the org's password rules via `authConfigService.setPassword`,
    - clears `temporary_password`,

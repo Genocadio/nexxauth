@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/lib/constants";
+import type { OrgUserListParams } from "@/types/requests";
 
 /**
  * Single source of truth for API paths. Builders are parameterised by the
@@ -56,6 +57,17 @@ export const endpoints = {
       credentials: (method: string) => `${org}/nexxpay/methods/${method}/credentials`,
       payments: `${org}/payments`,
       paymentEvents: (paymentId: number) => `${org}/payments/${paymentId}/events`,
+      paymentReview: (paymentId: number) => `${org}/payments/${paymentId}/review`,
+    };
+  },
+
+  webhooks: (platformSlug: string, organisationId: number) => {
+    const base = `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/webhooks`;
+    return {
+      deliveries: `${base}/deliveries`,
+      delivery: (deliveryId: number) => `${base}/deliveries/${deliveryId}`,
+      redeliver: (deliveryId: number) => `${base}/deliveries/${deliveryId}/redeliver`,
+      test: `${base}/test`,
     };
   },
 
@@ -67,13 +79,17 @@ export const endpoints = {
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users`,
     user: (organisationId: number, userId: number) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users/${userId}`,
-    usersWithParams: (organisationId: number, params: { status?: string; search?: string }) => {
+    usersWithParams: (organisationId: number, params: OrgUserListParams) => {
       const query = new URLSearchParams();
       if (params.status && params.status !== "all") query.set("status", params.status);
       if (params.search?.trim()) query.set("search", params.search.trim());
+      if (params.page) query.set("page", String(params.page));
+      if (params.size) query.set("size", String(params.size));
       const suffix = query.toString();
       return `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users${suffix ? `?${suffix}` : ""}`;
     },
+    userSummary: (organisationId: number) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users/summary`,
     myUser: (organisationId: number) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/users/me`,
     myDeletionCode: (organisationId: number) =>
@@ -119,12 +135,17 @@ export const endpoints = {
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/user-fields/${fieldId}`,
     keys: (organisationId: number) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/keys`,
+    revokeKey: (organisationId: number, kid: string) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/keys/${encodeURIComponent(kid)}/revoke`,
     rotateKey: (organisationId: number) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/keys/rotate`,
     clients: (organisationId: number) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/clients`,
     client: (organisationId: number, clientKey: string) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/clients/${clientKey}`,
+    clientEffective: (organisationId: number, clientKey: string) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/clients/${clientKey}/effective`,
+    clientTypes: `${API_BASE_URL}/${platformSlug}/client-types`,
     rotateClientToken: (organisationId: number, clientKey: string) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/clients/${clientKey}/rotate-token`,
     nexxnotifyConfig: (organisationId: number) =>
@@ -163,6 +184,7 @@ export const endpoints = {
 
   sessions: (platformSlug: string, organisationId: number) => ({
     list: `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/sessions`,
+    summary: `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/sessions/summary`,
     revoke: (sessionId: string) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/sessions/${sessionId}`,
     revokeAllForUser: (userId: number) =>

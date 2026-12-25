@@ -206,7 +206,8 @@ class AccountDeletionIntegrationTest {
                         .param("status", "deleted")
                         .param("search", "restore"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value((int) userId));
+                .andExpect(jsonPath("$.content[0].id").value((int) userId))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
 
         mockMvc.perform(post(org + "/users/" + userId + "/restore")
                         .header("Authorization", bearer(boss)))

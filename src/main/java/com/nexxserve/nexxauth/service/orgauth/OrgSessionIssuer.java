@@ -122,7 +122,7 @@ public class OrgSessionIssuer {
     }
 
     private OrgAuthResponse pendingStep(String actionToken, OrganisationUser user, List<OrgUserAction> actions) {
-        return OrgAuthResponse.of(actionToken, null, OrgJwtService.ACTION_TOKEN_TTL.toSeconds(),
+        return OrgAuthResponse.actionRequired(actionToken, OrgJwtService.ACTION_TOKEN_TTL.toSeconds(),
                 userMapper.toResponse(user, userFieldService.readMetadata(user.getId())), actions);
     }
 
@@ -131,7 +131,7 @@ public class OrgSessionIssuer {
         List<OrgUserAction> actions = orgUserActions.of(user);
         String accessToken = orgJwtService.generateAccessToken(
                 user, orgKeyService.activeKey(user.getOrganisation()), accessTtl, actions);
-        return OrgAuthResponse.of(accessToken, refreshToken, accessTtl.toSeconds(),
+        return OrgAuthResponse.authenticated(accessToken, refreshToken, accessTtl.toSeconds(),
                 userMapper.toResponse(user, userFieldService.readMetadata(user.getId())), actions);
     }
 

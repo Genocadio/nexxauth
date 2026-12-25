@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { useState } from "react";
-import { AuthShell } from "@/components/auth/auth-shell";
+import { AuthShell, ORG_PORTAL_ASIDE } from "@/components/auth/auth-shell";
 import { FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +33,7 @@ export default function OrgEntryPage() {
 
   return (
     <AuthShell
+      aside={ORG_PORTAL_ASIDE}
       title="Organisation portal"
       subtitle="Sign in with the credentials your administrator issued to you."
       footer="You should have received a platform slug and organisation id from your administrator."

@@ -5,10 +5,8 @@ import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.service.webhook.WebhookOutbox;
 import com.nexxserve.nexxauth.service.organisation.OrganisationAuthConfigService;
 import com.nexxserve.nexxauth.service.orgauth.OrganisationRefreshTokenService;
-import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
 import com.nexxserve.nexxauth.dto.request.CreateOrganisationUserRequest;
 import com.nexxserve.nexxauth.dto.request.UpdateOrganisationUserRequest;
-import com.nexxserve.nexxauth.dto.request.UpdateOwnProfileRequest;
 import com.nexxserve.nexxauth.dto.response.OrganisationUserResponse;
 import com.nexxserve.nexxauth.entity.LogCategory;
 import com.nexxserve.nexxauth.entity.LogLevel;
@@ -17,27 +15,23 @@ import com.nexxserve.nexxauth.entity.OrganisationRole;
 import com.nexxserve.nexxauth.entity.OrganisationUser;
 import com.nexxserve.nexxauth.entity.Permission;
 import com.nexxserve.nexxauth.exception.BadRequestException;
-import com.nexxserve.nexxauth.exception.InvalidCredentialsException;
 import com.nexxserve.nexxauth.mapper.OrganisationUserMapper;
 import com.nexxserve.nexxauth.repository.OrganisationRoleRepository;
 import com.nexxserve.nexxauth.repository.OrganisationUserRepository;
 import com.nexxserve.nexxauth.security.OrgActor;
 import com.nexxserve.nexxauth.entity.UserLoginMethod;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Organisation users: managed data, no authentication. A person may exist in
- * several organisations (one row each) and never outside one. Roles are
- * assigned at the organisation level only; users never hold permissions
- * directly.
+ * Organisation users as administrators manage them: create, read one, update.
+ * A person may exist in several organisations (one row each) and never outside
+ * one. Roles are assigned at the organisation level only; users never hold
+ * permissions directly. Listing is {@link OrganisationUserDirectory}; a user's
+ * own profile and password are {@link OrganisationUserSelfService}.
  */
 @Service
 public class OrganisationUserService {
@@ -50,7 +44,6 @@ public class OrganisationUserService {
     private final OrganisationAuthConfigService authConfigService;
     private final OrganisationRefreshTokenService refreshTokenService;
     private final OrganisationUserFieldService userFieldService;
-    private final PasswordEncoder passwordEncoder;
     private final AuthAuditService audit;
     private final WebhookOutbox authWebhookEmitter;
 
@@ -61,7 +54,7 @@ public class OrganisationUserService {
                                    OrganisationAuthConfigService authConfigService,
                                    OrganisationRefreshTokenService refreshTokenService,
                                    OrganisationUserFieldService userFieldService,
-                                   PasswordEncoder passwordEncoder, AuthAuditService audit,
+                                   AuthAuditService audit,
                                    WebhookOutbox authWebhookEmitter) {
         this.access = access;
         this.identifierRules = identifierRules;
@@ -71,60 +64,8 @@ public class OrganisationUserService {
         this.authConfigService = authConfigService;
         this.refreshTokenService = refreshTokenService;
         this.userFieldService = userFieldService;
-        this.passwordEncoder = passwordEncoder;
         this.audit = audit;
         this.authWebhookEmitter = authWebhookEmitter;
-    }
-
-    /**
-     * Lists tenant users, including soft-deleted ones so administrators can see
-     * accounts marked for deletion and restore them before the purge.
-     *
-     * @param status one of {@code all}, {@code active}, {@code deactivated} or
-     *               {@code deleted}; null/blank means {@code all}
-     * @param search free text matched against name, username, addresses and
-     *               custom field values
-     */
-    @Transactional(readOnly = true)
-    public List<OrganisationUserResponse> list(String platformSlug, Long organisationId,
-                                               OrgActor requester, String status, String search) {
-        Organisation organisation = access.forRead(platformSlug, organisationId, requester);
-        List<OrganisationUser> users =
-                userRepository.findByOrganisationIdOrderByCreatedAtAsc(organisation.getId());
-        Map<Long, Map<String, String>> metadata = userFieldService
-                .readMetadataByUserIds(users.stream().map(OrganisationUser::getId).toList());
-        String wantedStatus = status == null || status.isBlank() ? "all" : status.toLowerCase(Locale.ROOT);
-        String needle = search == null ? null : search.trim().toLowerCase(Locale.ROOT);
-        return users.stream()
-                .filter(user -> matchesStatus(user, wantedStatus))
-                .filter(user -> matchesSearch(user, metadata.getOrDefault(user.getId(), Map.of()), needle))
-                .map(user -> userMapper.toResponse(user, metadata.getOrDefault(user.getId(), Map.of())))
-                .toList();
-    }
-
-    private static boolean matchesStatus(OrganisationUser user, String status) {
-        return switch (status) {
-            case "active" -> !user.isDeleted() && user.isEnabled();
-            case "deactivated" -> !user.isDeleted() && !user.isEnabled();
-            case "deleted" -> user.isDeleted();
-            default -> true;
-        };
-    }
-
-    private static boolean matchesSearch(OrganisationUser user, Map<String, String> metadata, String needle) {
-        if (needle == null || needle.isBlank()) return true;
-        return contains(user.getFirstName(), needle)
-                || contains(user.getLastName(), needle)
-                || contains(user.getUsername(), needle)
-                || contains(user.getPrimaryEmail(), needle)
-                || contains(user.getPrimaryPhone(), needle)
-                || user.getEmails().stream().anyMatch(e -> contains(e.getEmail(), needle))
-                || user.getPhones().stream().anyMatch(p -> contains(p.getPhone(), needle))
-                || metadata.values().stream().anyMatch(value -> contains(value, needle));
-    }
-
-    private static boolean contains(String value, String needle) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(needle);
     }
 
     @Transactional(readOnly = true)
@@ -132,13 +73,6 @@ public class OrganisationUserService {
                                         OrgActor requester) {
         Organisation organisation = access.forRead(platformSlug, organisationId, requester);
         OrganisationUser user = access.user(organisation, userId);
-        return userMapper.toResponse(user, userFieldService.readMetadata(user.getId()));
-    }
-
-    /** Every org user can read their own profile, regardless of permissions. */
-    @Transactional(readOnly = true)
-    public OrganisationUserResponse me(String platformSlug, Long organisationId, OrgActor requester) {
-        OrganisationUser user = access.own(platformSlug, organisationId, requester);
         return userMapper.toResponse(user, userFieldService.readMetadata(user.getId()));
     }
 
@@ -372,47 +306,6 @@ public class OrganisationUserService {
 
     private static Set<Long> roleIdsOf(OrganisationUser user) {
         return user.getRoles().stream().map(OrganisationRole::getId).collect(Collectors.toSet());
-    }
-
-    /** Self-service password change (any org user, regardless of permissions).
-     * Completes the CHANGE_PASSWORD action: the temporary flag is cleared so the
-     * next login issues a full session. */
-    @Transactional
-    public void changePassword(String platformSlug, Long organisationId, OrgActor requester,
-                               ChangePasswordRequest request) {
-        OrganisationUser user = access.own(platformSlug, organisationId, requester);
-        if (user.getPasswordHash() != null && !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
-            throw new InvalidCredentialsException();
-        }
-        authConfigService.setPassword(user, request.newPassword());
-        user.setTemporaryPassword(false);
-        userRepository.save(user);
-        // Invalidate all other sessions so stolen tokens can't ride on the password change.
-        refreshTokenService.revokeAllForUser(user.getId());
-        authWebhookEmitter.userSessionRevoked(user, "PASSWORD_CHANGED");
-        audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_PASSWORD_CHANGED,
-                OrgUserInput.auditName(user), user.getOrganisation().getSlug(), user.getOrganisation().getId(), null);
-    }
-
-    /** Self-service partial profile update (any org user, regardless of
-     * permissions). Used to complete the UPDATE_PROFILE action, e.g. filling
-     * values for required organisation user fields. */
-    @Transactional
-    public OrganisationUserResponse updateOwnProfile(String platformSlug, Long organisationId,
-                                                     OrgActor requester, UpdateOwnProfileRequest request) {
-        OrganisationUser user = access.own(platformSlug, organisationId, requester);
-        if (request.firstName() != null) {
-            user.setFirstName(request.firstName());
-        }
-        if (request.lastName() != null) {
-            // Blank clears the (now optional) last name.
-            user.setLastName(OrgUserInput.name(request.lastName()));
-        }
-        if (request.metadata() != null) {
-            userFieldService.setMetadata(user, request.metadata());
-        }
-        user.bumpDataHash();
-        return userMapper.toResponse(userRepository.save(user), userFieldService.readMetadata(user.getId()));
     }
 
     private Set<OrganisationRole> resolveRoles(Organisation organisation, Set<Long> roleIds) {

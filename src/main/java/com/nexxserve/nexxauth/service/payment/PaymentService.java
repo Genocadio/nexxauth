@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.service.payment;
 
+import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.dto.request.CreatePaymentRequest;
 import com.nexxserve.nexxauth.dto.response.PaymentEventResponse;
 import com.nexxserve.nexxauth.dto.response.PaymentResponse;
@@ -28,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -143,7 +145,7 @@ public class PaymentService {
      */
     public Page<PaymentResponse> list(Organisation organisation, PaymentStatus status, boolean needsReview,
                                       int page, int size) {
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100));
+        PageRequest pageable = PageResponse.request(page, size, Sort.unsorted());
         Long orgId = organisation.getId();
         Page<Payment> found;
         if (needsReview) {

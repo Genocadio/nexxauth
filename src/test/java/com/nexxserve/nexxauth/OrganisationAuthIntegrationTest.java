@@ -492,7 +492,7 @@ class OrganisationAuthIntegrationTest {
         // and the inherited permission is live: the user can list users
         mockMvc.perform(get(org + "/users").header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.content.length()").value(1));
 
         // the user response from the users endpoint is equally permission-free
         mockMvc.perform(get(org + "/users/me").header("Authorization", bearer(token)))

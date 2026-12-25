@@ -225,7 +225,7 @@ public class OrganisationAuthService {
         String actionToken = orgJwtService.generateVerificationToken(organisation, step.identifier(),
                 step.identifierType(), List.of(OrgUserAction.OTP_NEEDED), VerificationPurpose.LOGIN_OTP.name(),
                 OrgJwtService.ACTION_TOKEN_TTL);
-        return OrgAuthResponse.of(actionToken, null, OrgJwtService.ACTION_TOKEN_TTL.toSeconds(),
+        return OrgAuthResponse.actionRequired(actionToken, OrgJwtService.ACTION_TOKEN_TTL.toSeconds(),
                 null, List.of(OrgUserAction.OTP_NEEDED));
     }
 

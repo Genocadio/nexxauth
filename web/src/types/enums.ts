@@ -1,23 +1,25 @@
+import type { Schemas } from "@/types/schema";
+
 /**
  * Enums mirroring the backend entities. Each enum ships with display metadata
  * (label / description / badge tone) so the UI renders them consistently and
  * never repeats the mapping.
  */
 
-export type Role = "SUPER_USER" | "READ_ONLY";
+export type Role = Schemas["PlatformMemberResponse"]["role"];
 
 /** Lifecycle of a platform invitation; only PENDING ones can be answered. */
-export type InvitationStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "REVOKED";
+export type InvitationStatus = Schemas["PlatformInvitationResponse"]["status"];
 
 /** Which slug space a slug-suggestion lookup targets. */
-export type SlugType = "PLATFORM" | "ORGANISATION";
+export type SlugType = Schemas["SlugSuggestionResponse"]["type"];
 
 export const ROLE_META: Record<Role, { label: string; description: string }> = {
   SUPER_USER: { label: "Super user", description: "Full management rights within the platform" },
   READ_ONLY: { label: "Read only", description: "Can authenticate and read platform data only" },
 };
 
-export type AuthType = "PASSWORD" | "OTP" | "PASSWORDLESS" | "VERIFY";
+export type AuthType = Schemas["OrganisationAuthConfigResponse"]["authType"];
 
 /**
  * How one organisation user signs in, chosen per user by an administrator.
@@ -25,7 +27,7 @@ export type AuthType = "PASSWORD" | "OTP" | "PASSWORDLESS" | "VERIFY";
  * the account's own. PASSWORD and OTP are the opt-in restrictions, so
  * PASSWORD_OR_OTP is the default and keeps an existing account working.
  */
-export type UserLoginMethod = "PASSWORD" | "OTP" | "PASSWORD_OR_OTP";
+export type UserLoginMethod = Schemas["OrganisationUserResponse"]["loginMethod"];
 
 export const USER_LOGIN_METHOD_META: Record<UserLoginMethod, { label: string; description: string }> = {
   PASSWORD: { label: "Password", description: "Sign in with a password only — a one-time code is refused" },
@@ -33,13 +35,13 @@ export const USER_LOGIN_METHOD_META: Record<UserLoginMethod, { label: string; de
   PASSWORD_OR_OTP: { label: "Password or one-time code", description: "Accept either credential" },
 };
 
-export type UserFieldType = "STRING" | "NUMBER" | "BOOLEAN" | "DATE" | "EMAIL" | "LINK";
+export type UserFieldType = Schemas["OrganisationUserFieldResponse"]["fieldType"];
 
 /** Where a verification value is sent: the address kind it maps to. */
-export type VerificationChannel = "EMAIL" | "SMS";
+export type VerificationChannel = Schemas["VerificationRequestResponse"]["channel"];
 
 /** How a verification value is delivered: a typed code, or a link to open. */
-export type VerificationDelivery = "OTP" | "LINK";
+export type VerificationDelivery = Schemas["VerificationRequestResponse"]["delivery"];
 
 export const USER_FIELD_TYPE_META: Record<UserFieldType, { label: string; description: string }> = {
   STRING: { label: "Text", description: "Trimmed text (case-insensitive matching)" },
@@ -50,15 +52,7 @@ export const USER_FIELD_TYPE_META: Record<UserFieldType, { label: string; descri
   LINK: { label: "Link", description: "http(s) URL" },
 };
 
-export type Permission =
-  | "ORGANISATION_USER_READ"
-  | "ORGANISATION_USER_CREATE"
-  | "ORGANISATION_USER_UPDATE"
-  | "ORGANISATION_USER_DELETE"
-  | "ORGANISATION_USER_FIELD_READ"
-  | "ORGANISATION_USER_FIELD_CREATE"
-  | "ORGANISATION_USER_FIELD_UPDATE"
-  | "ORGANISATION_USER_FIELD_DELETE";
+export type Permission = Schemas["OrganisationRoleResponse"]["permissions"][number];
 
 export const ALL_PERMISSIONS: Permission[] = [
   "ORGANISATION_USER_READ",
@@ -99,7 +93,7 @@ export const USER_FIELD_TYPE_TONE: Record<UserFieldType, BadgeTone> = {
 // Organisation clients
 // ---------------------------------------------------------------------------
 
-export type ClientType = "WEB" | "ANDROID" | "IOS" | "SERVER";
+export type ClientType = Schemas["OrganisationClientResponse"]["type"];
 
 /** How the backend treats `requireAuthentication` for each client type. */
 export type ClientAuthMode = "none" | "auth" | "optional";
@@ -117,6 +111,16 @@ export const CLIENT_TYPE_AUTH_MODE: Record<ClientType, ClientAuthMode> = {
   ANDROID: "optional",
   IOS: "optional",
   SERVER: "auth",
+};
+
+/** An organisation API a SERVER client may call with its own token. */
+export type ClientService = Schemas["OrganisationClientResponse"]["services"][number];
+
+export const CLIENT_SERVICE_META: Record<ClientService, { label: string; description: string }> = {
+  USERS: { label: "Users", description: "List, create, update and delete the organisation's users" },
+  PAYMENTS: { label: "Payments", description: "Create payments and read them — moves money, so off by default" },
+  NOTIFICATIONS: { label: "Notifications", description: "Read the delivery records of codes and links sent" },
+  WEBHOOKS: { label: "Webhooks", description: "Read webhook deliveries, send them again, send test events" },
 };
 
 export const CLIENT_TYPE_TONE: Record<ClientType, BadgeTone> = {

@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import com.nexxserve.nexxauth.entity.AuthType;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
 
@@ -39,7 +41,7 @@ public record OrganisationAuthConfigResponse(
         boolean passwordRequireSymbol,
         boolean passwordDisallowIdentifier,
         boolean passwordBreachedCheckEnabled,
-        String passwordExpiryMessage,
-        String passwordRotationMessage
+        @Nullable String passwordExpiryMessage,
+        @Nullable String passwordRotationMessage
 ) {
 }

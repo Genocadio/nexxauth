@@ -1,56 +1,36 @@
 "use client";
 
 import { useState } from "react";
-import { AppWindow, Link, Pencil, Plus, RefreshCw, Settings, Trash2 } from "lucide-react";
+import { AppWindow, Plus } from "lucide-react";
 import { ClientTokenDialog } from "@/components/organisations/client-token-dialog";
 import { OrgClientDialog } from "@/components/organisations/org-client-dialog";
+import { OrgClientEffectiveDialog } from "@/components/organisations/org-client-effective-dialog";
+import { OrgClientRow } from "@/components/organisations/org-client-row";
 import { OrgClientLinksDialog } from "@/components/organisations/org-client-links-dialog";
 import { OrgClientSettingsDialog } from "@/components/organisations/org-client-settings-dialog";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { CopyButton } from "@/components/shared/copy-button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { TableSkeleton } from "@/components/shared/loading";
-import { EnabledBadge, ToneBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { useDeleteOrgClient, useRotateOrgClientToken } from "@/hooks/mutations";
 import { useOrgClients } from "@/hooks/queries";
-import { formatDate } from "@/lib/constants";
 import type { OrganisationClientResponse } from "@/types/api";
-import { CLIENT_TYPE_META, CLIENT_TYPE_TONE, type BadgeTone } from "@/types/enums";
 
 interface OrgClientsTabProps {
   platformSlug: string;
   organisationId: number;
 }
 
-function authLabel(client: OrganisationClientResponse): { label: string; tone: BadgeTone } {
-  return client.requireAuthentication
-    ? { label: "Token auth", tone: "success" }
-    : { label: "Sign-in only", tone: "secondary" };
-}
 
-function restrictionBadges(client: OrganisationClientResponse): string[] {
-  const badges: string[] = [];
-  if (!client.allowLogin) badges.push("No login");
-  if (!client.allowRegister) badges.push("No register");
-  if (client.allowedRoles.length > 0 && client.roleRestrictionMode !== "NONE") {
-    const mode = client.roleRestrictionMode === "BLOCKLIST" ? "blocked" : "allowed";
-    badges.push(`${client.allowedRoles.length} role${client.allowedRoles.length === 1 ? "" : "s"} ${mode}`);
-  }
-  const restrictedLinks = (client.links ?? []).filter((l) => l.limitSource).length;
-  if (restrictedLinks > 0) badges.push(`${restrictedLinks} restricted`);
-  return badges;
-}
 
 export function OrgClientsTab({ platformSlug, organisationId }: OrgClientsTabProps) {
   const clients = useOrgClients(organisationId);
@@ -63,6 +43,7 @@ export function OrgClientsTab({ platformSlug, organisationId }: OrgClientsTabPro
   const [linksClient, setLinksClient] = useState<OrganisationClientResponse | null>(null);
   const [deleting, setDeleting] = useState<OrganisationClientResponse | null>(null);
   const [rotating, setRotating] = useState<OrganisationClientResponse | null>(null);
+  const [effectiveClient, setEffectiveClient] = useState<OrganisationClientResponse | null>(null);
   const [token, setToken] = useState<string | null>(null);
 
   return (
@@ -93,115 +74,28 @@ export function OrgClientsTab({ platformSlug, organisationId }: OrgClientsTabPro
                   <TableHead>Client</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>Auth</TableHead>
+                  <TableHead className="hidden md:table-cell">Services</TableHead>
                   <TableHead className="hidden lg:table-cell">Origins</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="hidden md:table-cell">Created</TableHead>
-                  <TableHead className="w-32" />
+                  <TableHead className="w-40" />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {clients.data.map((client) => {
-                  const auth = authLabel(client);
-                  return (
-                    <TableRow key={client.clientKey}>
-                      <TableCell>
-                        <p className="truncate text-sm font-medium">{client.name}</p>
-                        <div className="flex items-center gap-1">
-                          <span className="truncate font-mono text-xs text-muted-foreground">
-                            {client.clientKey}
-                          </span>
-                          <CopyButton
-                            value={client.clientKey}
-                            label={`Copy client key for ${client.name}`}
-                            className="size-6"
-                          />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <ToneBadge tone={CLIENT_TYPE_TONE[client.type]}>
-                          {CLIENT_TYPE_META[client.type].label}
-                        </ToneBadge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          <ToneBadge tone={auth.tone}>{auth.label}</ToneBadge>
-                          {restrictionBadges(client).map((badge) => (
-                            <ToneBadge key={badge} tone="warning">{badge}</ToneBadge>
-                          ))}
-                        </div>
-                      </TableCell>
-                      <TableCell className="hidden max-w-[200px] text-sm text-muted-foreground lg:table-cell">
-                        {(client.links ?? []).length > 0 ? (
-                          <div className="space-y-0.5">
-                            <span className="flex items-center gap-1">
-                              <Link className="h-3 w-3" />
-                              {(client.links ?? []).length} link{(client.links ?? []).length === 1 ? "" : "s"}
-                            </span>
-                            {(client.links ?? []).some((l) => l.limitSource) && (
-                              <span className="text-[11px] text-amber-600 dark:text-amber-400">
-                                {(client.links ?? []).filter((l) => l.limitSource).length} source-restricted
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          "None"
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <EnabledBadge enabled={client.enabled} />
-                      </TableCell>
-                      <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                        {formatDate(client.createdAt)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Edit ${client.name}`}
-                            onClick={() => setEditing(client)}
-                          >
-                            <Pencil />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Links for ${client.name}`}
-                            onClick={() => setLinksClient(client)}
-                          >
-                            <Link />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Settings for ${client.name}`}
-                            onClick={() => setSettingsClient(client)}
-                          >
-                            <Settings />
-                          </Button>
-                          {client.requireAuthentication ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`Rotate token for ${client.name}`}
-                              onClick={() => setRotating(client)}
-                            >
-                              <RefreshCw />
-                            </Button>
-                          ) : null}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Delete ${client.name}`}
-                            onClick={() => setDeleting(client)}
-                          >
-                            <Trash2 />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
+                {clients.data.map((client) => (
+                  <OrgClientRow
+                    key={client.clientKey}
+                    client={client}
+                    actions={{
+                      onEdit: () => setEditing(client),
+                      onLinks: () => setLinksClient(client),
+                      onEffective: () => setEffectiveClient(client),
+                      onSettings: () => setSettingsClient(client),
+                      onRotate: () => setRotating(client),
+                      onDelete: () => setDeleting(client),
+                    }}
+                  />
+                ))}
               </TableBody>
             </Table>
           ) : (
@@ -267,6 +161,12 @@ export function OrgClientsTab({ platformSlug, organisationId }: OrgClientsTabPro
           client={settingsClient}
         />
       ) : null}
+
+      <OrgClientEffectiveDialog
+        organisationId={organisationId}
+        client={effectiveClient}
+        onClose={() => setEffectiveClient(null)}
+      />
 
       {/* Delete confirm */}
       <ConfirmDialog

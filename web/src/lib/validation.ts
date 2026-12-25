@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PLATFORM_PASSWORD, SLUG_PATTERN } from "@/lib/constants";
-import type { ClientType, UserFieldType } from "@/types/enums";
+import type { ClientService, ClientType, UserFieldType } from "@/types/enums";
 
 /**
  * Shared zod schemas. The rules mirror the backend's bean validation so the
@@ -93,6 +93,19 @@ export const updateOrganisationSchema = z.object({
   usernameCanLogin: z.boolean().optional(),
   phoneCanLogin: z.boolean().optional(),
   onboardingStep: z.number().int().min(1).max(8).optional(),
+});
+
+/** How a payment flagged for review was settled, e.g. "Refunded via MoMo ref 1234". */
+export const paymentReviewSchema = z.object({
+  note: z.string().trim().min(1, "Say how it was settled").max(200, "At most 200 characters"),
+});
+
+/** The organisation's webhook receiver: an https URL, or empty to clear it. */
+export const webhookReceiverSchema = z.object({
+  webhookUrl: z.union([
+    z.literal(""),
+    z.url({ protocol: /^https$/, message: "Enter an https:// URL" }).max(500, "At most 500 characters"),
+  ]),
 });
 
 // ---------------------------------------------------------------------------
@@ -234,5 +247,7 @@ export const orgClientFormSchema = z.object({
   type: z.enum(["WEB", "ANDROID", "IOS", "SERVER"] as const satisfies readonly ClientType[]),
   requireAuthentication: z.boolean(),
   enabled: z.boolean(),
+  /** Only SERVER clients may hold services; the dialog keeps this empty for the others. */
+  services: z.array(z.enum(["USERS", "PAYMENTS", "NOTIFICATIONS", "WEBHOOKS"] as const satisfies readonly ClientService[])),
 });
 

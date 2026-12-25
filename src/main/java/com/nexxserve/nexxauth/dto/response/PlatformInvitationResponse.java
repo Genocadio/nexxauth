@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import com.nexxserve.nexxauth.entity.InvitationStatus;
 import com.nexxserve.nexxauth.entity.Role;
 
@@ -11,7 +13,7 @@ public record PlatformInvitationResponse(
         String email,
         Role role,
         InvitationStatus status,
-        String invitedBy,
+        @Nullable String invitedBy,
         Instant expiresAt,
         Instant createdAt
 ) {

@@ -123,7 +123,7 @@ export function OrgClientSettingsDialog({
                 </p>
               </div>
               {(client.links ?? []).some((l) => l.limitSource) && (
-                <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                <p className="mt-1 text-xs text-warning">
                   {(client.links ?? []).filter((l) => l.limitSource).length} with source restriction — only requests from those origins are allowed.
                 </p>
               )}

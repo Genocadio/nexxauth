@@ -251,7 +251,7 @@ function AddressesTab({
                 <span className="truncate text-sm">{email.email}</span>
                 {email.isPrimary ? <Badge variant="secondary">Primary</Badge> : null}
                 {email.verified ? (
-                  <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
+                  <Badge variant="outline" className="border-success/40 text-success">
                     <BadgeCheck className="size-3" /> Verified
                   </Badge>
                 ) : (
@@ -355,7 +355,7 @@ function AddressesTab({
                 <span className="truncate text-sm">{phone.phone}</span>
                 {phone.isPrimary ? <Badge variant="secondary">Primary</Badge> : null}
                 {phone.verified ? (
-                  <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
+                  <Badge variant="outline" className="border-success/40 text-success">
                     <BadgeCheck className="size-3" /> Verified
                   </Badge>
                 ) : (

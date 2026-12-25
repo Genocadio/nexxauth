@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.service.notify;
 
+import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.service.monitoring.OperationsMetrics;
 import com.nexxserve.nexxauth.dto.response.NotificationDeliveryResponse;
 import com.nexxserve.nexxauth.entity.NotificationDelivery;
@@ -80,8 +81,7 @@ public class NotificationDeliveryService {
     /** Newest first, narrowed by whichever filters are given. */
     @Transactional(readOnly = true)
     public Page<NotificationDeliveryResponse> list(Organisation organisation, Filter filter, int page, int size) {
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100),
-                Sort.by(Sort.Direction.DESC, "createdAt"));
+        PageRequest pageable = PageResponse.request(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         return repository.findAll(filter.toSpecification(organisation.getId()), pageable).map(mapper::toResponse);
     }
 

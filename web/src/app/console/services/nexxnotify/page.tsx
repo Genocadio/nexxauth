@@ -132,7 +132,7 @@ export default function NexxnotifyManagementPage() {
               <Link href="/console/services" className="inline-flex items-center gap-1 hover:text-foreground"><ChevronLeft className="h-4 w-4" />Services</Link>
             </div>
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400"><Bell className="h-5 w-5" /></div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/10 text-warning"><Bell className="h-5 w-5" /></div>
               <div>
                 <h1 className="text-2xl font-semibold tracking-tight">Nexxnotify</h1>
                 <p className="text-sm text-muted-foreground">Global notification channels and provider configs (managed via Nexxauth).</p>
@@ -141,7 +141,7 @@ export default function NexxnotifyManagementPage() {
           </div>
           <div className="flex items-center gap-2">
             {checking ? <Badge variant="secondary" className="gap-1"><Loader2 className="h-3 w-3 animate-spin" />Checking service</Badge>
-              : available ? <Badge className="gap-1 bg-emerald-600 hover:bg-emerald-600"><CheckCircle2 className="h-3 w-3" />Service available</Badge>
+              : available ? <Badge className="gap-1 bg-success text-white hover:bg-success dark:text-black"><CheckCircle2 className="h-3 w-3" />Service available</Badge>
               : <Badge variant="destructive" className="gap-1"><XCircle className="h-3 w-3" />Service unavailable</Badge>}
           </div>
         </div>

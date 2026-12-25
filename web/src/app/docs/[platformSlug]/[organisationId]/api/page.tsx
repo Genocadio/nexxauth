@@ -69,7 +69,7 @@ export default function ApiReferencePage() {
           <Endpoint
             method="GET"
             path={`${basePath}/users`}
-            description="List all users"
+            description="List users a page at a time (page, size up to 100; status, search). Returns { content, page }"
             auth="SERVER client or ORGANISATION_USER_READ"
           />
           <Endpoint

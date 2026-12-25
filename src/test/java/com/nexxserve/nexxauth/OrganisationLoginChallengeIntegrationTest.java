@@ -80,14 +80,15 @@ class OrganisationLoginChallengeIntegrationTest {
                                 "identifierType", "USERNAME",
                                 "password", "passw0rd1"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.expiresInSeconds").value(300))
                 .andExpect(jsonPath("$.actions[0]").value("OTP_NEEDED"))
                 .andReturn();
 
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asString();
+                .get("actionToken").asString();
         String code = capturedCode();
 
         // solving via VERIFY mode with action token bearer issues the full session
@@ -128,11 +129,14 @@ class OrganisationLoginChallengeIntegrationTest {
                                 "identifierType", "USERNAME",
                                 "password", "passw0rd1"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.accessToken").doesNotExist())
+                .andExpect(jsonPath("$.tokenType").doesNotExist())
                 .andExpect(jsonPath("$.actions[0]").value("OTP_NEEDED"))
                 .andReturn();
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asString();
+                .get("actionToken").asString();
         String code = capturedCode();
         clearInvocations(nexxnotifyClient);
 
@@ -191,13 +195,14 @@ class OrganisationLoginChallengeIntegrationTest {
                                 "identifierType", "USERNAME",
                                 "password", "passw0rd1"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.actions[0]").value("VERIFY_EMAIL"))
                 .andReturn();
 
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asString();
+                .get("actionToken").asString();
         String code = capturedCode();
 
         MvcResult solved = mockMvc.perform(post(orgAuth + "/login")
@@ -250,7 +255,8 @@ class OrganisationLoginChallengeIntegrationTest {
                                 "email", "chgate@example.com", "password", "passw0rd1",
                                 "firstName", "C", "lastName", "G"))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.user.emailVerified").value(false))
                 .andExpect(jsonPath("$.actions[0]").value("VERIFY_EMAIL"));
@@ -403,14 +409,15 @@ class OrganisationLoginChallengeIntegrationTest {
                         .content(json(Map.of("organisationId", orgId, "identifier", "enfuser",
                                 "identifierType", "USERNAME", "password", "passw0rd1"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.expiresInSeconds").value(300))
                 .andExpect(jsonPath("$.actions[0]").value("VERIFY_EMAIL"))
                 .andReturn();
 
         String actionToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asString();
+                .get("actionToken").asString();
         String code = capturedCode();
 
         // Completing verification grants normal tokens
@@ -461,13 +468,14 @@ class OrganisationLoginChallengeIntegrationTest {
                                 "email", "gatednew@example.com", "password", "passw0rd1",
                                 "firstName", "G", "lastName", "N"))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.actionToken").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.actions[0]").value("VERIFY_EMAIL"))
                 .andReturn();
 
         String regActionToken = objectMapper.readTree(newReg.getResponse().getContentAsString())
-                .get("accessToken").asString();
+                .get("actionToken").asString();
         String code = capturedCode();
 
         // 4a. While gated by VERIFY_EMAIL, the action token can read /users/me to inspect profile/addresses,

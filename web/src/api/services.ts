@@ -1,10 +1,8 @@
+import type { Schemas } from "@/types/schema";
 import { get, post, put, del } from "@/lib/api-client";
 import { endpoints } from "@/lib/endpoints";
 
-export type NexxnotifyStatus = {
-  configured: boolean;
-  available: boolean;
-};
+export type NexxnotifyStatus = Schemas["NexxnotifyStatusResponse"];
 
 export type NotifyChannelSetting = { channel: string; enabled: boolean };
 export type NotifyProfile = {

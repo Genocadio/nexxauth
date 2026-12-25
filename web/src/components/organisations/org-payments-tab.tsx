@@ -9,6 +9,7 @@ import { PAYMENT_METHOD_LABELS, type Payment } from "@/api/nexxpay";
 import { PaymentHistory } from "@/components/payments/payment-history";
 import { NexxpayModeBanner } from "@/components/payments/nexxpay-mode-banner";
 import { OrgPaymentMethodCard } from "@/components/payments/org-payment-method-card";
+import { PaymentsNeedingReview } from "@/components/payments/payments-needing-review";
 import { TestPaymentDialog } from "@/components/payments/test-payment-dialog";
 import { usePlatformRole } from "@/hooks/queries";
 import { useOrgPaymentList, useOrgPayments } from "@/hooks/use-nexxpay";
@@ -37,11 +38,12 @@ export function OrgPaymentsTab({ organisationId }: { organisationId: number }) {
       <div>
         <h2 className="text-base font-medium">Payments</h2>
         <p className="text-sm text-muted-foreground">
-          How this tenant collects payments. Its backend creates them with a server client:{" "}
+          How this organisation collects payments. Its backend creates them with a server client:{" "}
           <code className="font-mono text-xs">POST /organisations/payments</code>.
         </p>
       </div>
       <NexxpayModeBanner enabled={data.enabled} sandbox={data.sandbox} currencies={data.currencies} />
+      <PaymentsNeedingReview organisationId={organisationId} canEdit={canEdit} />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {data.methods.map((m) => (
           <OrgPaymentMethodCard key={m.method} organisationId={organisationId} method={m} canEdit={canEdit} />
@@ -51,7 +53,7 @@ export function OrgPaymentsTab({ organisationId }: { organisationId: number }) {
         <CardHeader className="flex flex-row items-start justify-between gap-3">
           <div>
             <CardTitle className="text-base">Recent payments</CardTitle>
-            <CardDescription>The latest 20 payments for this tenant.</CardDescription>
+            <CardDescription>The latest 20 payments for this organisation.</CardDescription>
           </div>
           {canEdit && data.enabled && data.sandbox ? (
             <TestPaymentDialog organisationId={organisationId} methods={ready} currencies={data.currencies} />
@@ -102,6 +104,7 @@ function PaymentRow({ organisationId, payment: p }: { organisationId: number; pa
         <TableCell>
           <Badge variant={STATUS_VARIANT[p.status]}>{p.status.toLowerCase()}</Badge>
           {p.sandbox ? <span className="ml-1 text-xs text-muted-foreground">sandbox</span> : null}
+          {p.needsReview ? <Badge variant="outline" className="ml-1 border-warning/40 text-warning">needs review</Badge> : null}
           {p.failureReason ? <p className="mt-1 text-xs text-muted-foreground">{p.failureReason}</p> : null}
           {p.status === "PENDING" ? <p className="mt-1 text-xs text-muted-foreground">Waiting for the payer</p> : null}
         </TableCell>

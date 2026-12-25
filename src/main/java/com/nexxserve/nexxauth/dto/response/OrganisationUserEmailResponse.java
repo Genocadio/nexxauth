@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 
 public record OrganisationUserEmailResponse(
@@ -7,7 +9,7 @@ public record OrganisationUserEmailResponse(
         String email,
         boolean isPrimary,
         boolean verified,
-        Instant verifiedAt,
+        @Nullable Instant verifiedAt,
         Instant createdAt
 ) {
 }

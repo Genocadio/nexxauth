@@ -68,10 +68,15 @@ export default function LoginPage() {
         )}
         response={JSON.stringify(
           {
-            accessToken: "eyJhbGciOiJSUzI1NiIs...",
-            refreshToken: docs.auth.twoFactorEnabled ? null : "dGhpcyBpcyBhIHJlZnJl...",
-            tokenType: "Bearer",
-            expiresInSeconds: docs.auth.twoFactorEnabled ? 300 : docs.sessions.accessTokenTtlSeconds,
+            ...(docs.auth.twoFactorEnabled
+              ? { status: "ACTION_REQUIRED", actionToken: "eyJhbGciOiJSUzI1NiIs...", expiresInSeconds: 300 }
+              : {
+                  status: "AUTHENTICATED",
+                  accessToken: "eyJhbGciOiJSUzI1NiIs...",
+                  refreshToken: "dGhpcyBpcyBhIHJlZnJl...",
+                  tokenType: "Bearer",
+                  expiresInSeconds: docs.sessions.accessTokenTtlSeconds,
+                }),
             user: {
               id: 1,
               firstName: "John",

@@ -67,6 +67,22 @@ class OrganisationVerificationIntegrationTest {
     }
 
     @Test
+    void notificationServiceStatusIsATypedObject() throws Exception {
+        String boss = registerPlatform("ve-status@nexx.io", SLUGS[4]);
+        when(nexxnotifyClient.isAvailable()).thenReturn(false);
+        mockMvc.perform(get("/" + SLUGS[4] + "/services/nexxnotify/status").header("Authorization", "Bearer " + boss))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configured").value(true))
+                .andExpect(jsonPath("$.available").value(false));
+
+        // another platform's owner is not a member here
+        String stranger = registerPlatform("ve-stranger@nexx.io", SLUGS[6]);
+        mockMvc.perform(get("/" + SLUGS[4] + "/services/nexxnotify/status")
+                        .header("Authorization", "Bearer " + stranger))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void emailVerificationByOtpMarksUserVerified() throws Exception {
         String platform = "/" + SLUGS[0];
         String boss = registerPlatform("ve-boss@nexx.io", SLUGS[0]);

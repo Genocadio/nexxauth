@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.controller.organisation;
 
+import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -20,7 +21,6 @@ import com.nexxserve.nexxauth.service.organisation.OrganisationAccess;
 import com.nexxserve.nexxauth.service.payment.PaymentService;
 import com.nexxserve.nexxauth.service.platform.PlatformAccess;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -111,14 +111,14 @@ public class OrganisationPaymentController {
     @Operation(summary = "List payments", description = "Newest first. Who may call: your SERVER client "
             + "given PAYMENTS, or any platform member.")
     @GetMapping
-    public Page<PaymentResponse> list(@PathVariable String platformSlug,
+    public PageResponse<PaymentResponse> list(@PathVariable String platformSlug,
                                       @PathVariable Long organisationId,
                                       @AuthenticationPrincipal OrgActor requester,
                                       @RequestParam(required = false) PaymentStatus status,
                                       @RequestParam(defaultValue = "false") boolean needsReview,
                                       @RequestParam(defaultValue = "0") int page,
                                       @RequestParam(defaultValue = "20") int size) {
-        return payments.list(readable(platformSlug, organisationId, requester), status, needsReview, page, size);
+        return PageResponse.of(payments.list(readable(platformSlug, organisationId, requester), status, needsReview, page, size));
     }
 
     @Operation(summary = "Get a payment", description = "Who may call: your SERVER client given PAYMENTS, "

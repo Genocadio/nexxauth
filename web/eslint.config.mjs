@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated from openapi.json by `bun run generate:api`.
+    "src/types/generated/**",
   ]),
 ]);
 

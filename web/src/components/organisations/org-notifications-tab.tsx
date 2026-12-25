@@ -36,7 +36,7 @@ export function OrgNotificationsTab({ organisationId }: { organisationId: number
       <div>
         <h2 className="text-base font-medium">Notifications</h2>
         <p className="text-sm text-muted-foreground">
-          Codes and links sent to this tenant&apos;s users. Its backend can read the same list with a server
+          Codes and links sent to this organisation&apos;s users. Its backend can read the same list with a server
           client: <code className="font-mono text-xs">GET /organisations/notifications</code>.
         </p>
       </div>

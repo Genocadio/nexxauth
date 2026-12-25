@@ -140,7 +140,7 @@ export function OrgClientLinksDialog({
                   )}
 
                   {link.limitSource && link.allowCors && (
-                    <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    <p className="text-[11px] text-warning">
                       Only requests from this origin will be allowed.
                     </p>
                   )}
@@ -192,7 +192,7 @@ export function OrgClientLinksDialog({
             )}
 
             {newLimitSource && newAllowCors && (
-              <p className="text-[11px] text-amber-600 dark:text-amber-400">
+              <p className="text-[11px] text-warning">
                 When enabled, only requests from this specific origin will be allowed.
               </p>
             )}

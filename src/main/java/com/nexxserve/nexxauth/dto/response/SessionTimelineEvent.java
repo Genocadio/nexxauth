@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 
 /**
@@ -9,10 +11,10 @@ import java.time.Instant;
 public record SessionTimelineEvent(
         Instant createdAt,
         Instant expiresAt,
-        Instant revokedAt,
-        Instant evictedAt,
+        @Nullable Instant revokedAt,
+        @Nullable Instant evictedAt,
         boolean active,
-        String clientKey,
-        String hostname
+        @Nullable String clientKey,
+        @Nullable String hostname
 ) {
 }

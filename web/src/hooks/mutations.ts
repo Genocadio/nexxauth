@@ -408,6 +408,14 @@ export function useRotateOrgKey(platformSlug: string, organisationId: number) {
   });
 }
 
+export function useRevokeOrgKey(platformSlug: string, organisationId: number) {
+  return useApiMutation<OrganisationKeyResponse, string>({
+    mutationFn: (kid) => organisationsApi.revokeKey(platformSlug, organisationId, kid),
+    invalidate: [(qc) => qc.invalidateQueries({ queryKey: queryKeys.orgKeys(organisationId) })],
+    successMessage: "Signing key revoked",
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Organisation clients
 // ---------------------------------------------------------------------------

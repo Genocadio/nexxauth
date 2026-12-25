@@ -1,13 +1,13 @@
 package com.nexxserve.nexxauth.controller.platform;
 
+import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.dto.response.LogEntryResponse;
 import com.nexxserve.nexxauth.entity.LogCategory;
 import com.nexxserve.nexxauth.entity.LogLevel;
 import com.nexxserve.nexxauth.security.AuthenticatedUser;
 import com.nexxserve.nexxauth.service.audit.LogService;
 import com.nexxserve.nexxauth.service.platform.PlatformAccess;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
@@ -40,7 +40,7 @@ public class LogController {
      */
     @GetMapping("/{slug}/logs")
     @PreAuthorize("hasRole('SUPER_USER') or hasRole('READ_ONLY')")
-    public Page<LogEntryResponse> getLogs(
+    public PageResponse<LogEntryResponse> getLogs(
             @PathVariable String slug,
             @AuthenticationPrincipal AuthenticatedUser requester,
             @RequestParam(required = false) Long organisationId,
@@ -57,8 +57,9 @@ public class LogController {
         var platform = platformAccess.findPlatform(slug);
         platformAccess.requireMember(platform, requester);
 
-        Pageable pageable = PageRequest.of(page, Math.min(size, 200));
-        return logService.query(platform.getId(), organisationId, level, category, eventType, clientKey, domain, from, to, pageable);
+        Pageable pageable = PageResponse.request(page, size, Sort.unsorted());
+        return PageResponse.of(logService.query(platform.getId(), organisationId, level, category, eventType,
+                clientKey, domain, from, to, pageable));
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.controller.organisation;
 
+import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,7 +14,6 @@ import com.nexxserve.nexxauth.security.OrgActor;
 import com.nexxserve.nexxauth.service.notify.NotificationDeliveryService;
 import com.nexxserve.nexxauth.service.organisation.TenantBackendAccess;
 import com.nexxserve.nexxauth.service.verification.OrgVerificationCodes;
-import org.springframework.data.domain.Page;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,7 +45,7 @@ public class OrganisationNotificationDeliveryController {
             + "your users, newest first, with SENT, DELIVERED or FAILED and the failure reason. "
             + "Who may call: your SERVER client given NOTIFICATIONS, or any platform member.")
     @GetMapping
-    public Page<NotificationDeliveryResponse> list(@PathVariable String platformSlug,
+    public PageResponse<NotificationDeliveryResponse> list(@PathVariable String platformSlug,
                                                    @PathVariable Long organisationId,
                                                    @AuthenticationPrincipal OrgActor requester,
                                                    @RequestParam(required = false) NotificationStatus status,
@@ -57,8 +57,8 @@ public class OrganisationNotificationDeliveryController {
         Organisation organisation = readable(platformSlug, organisationId, requester);
         String normalized = recipient == null || recipient.isBlank() ? null
                 : OrgVerificationCodes.normalize(OrgVerificationCodes.detectChannel(recipient), recipient);
-        return deliveries.list(organisation,
-                new NotificationDeliveryService.Filter(status, channel, purpose, normalized), page, size);
+        return PageResponse.of(deliveries.list(organisation,
+                new NotificationDeliveryService.Filter(status, channel, purpose, normalized), page, size));
     }
 
     @Operation(summary = "Get a sent notification", description = "Who may call: your SERVER client given NOTIFICATIONS, or any platform member.")

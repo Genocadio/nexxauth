@@ -24,16 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Postgres-only concurrency check for the refresh-token rotation lock
  * (H2's {@code SELECT ... FOR UPDATE} in compatibility mode is not a faithful
- * stand-in for Postgres READ COMMITTED). Disabled unless {@code -Dpostgres.it=true}
- * so the normal H2 test suite (and CI) are unaffected.
- *
- * <p>Run with:
- * <pre>
- *   docker run -d --name nexxauth-it-pg -e POSTGRES_DB=nexxauth \
- *     -e POSTGRES_USER=nexxauth -e POSTGRES_PASSWORD=nexxauth \
- *     -p 5433:5432 postgres:18-alpine
- *   ./gradlew test --tests '*RefreshTokenConcurrencyPostgresTest' -Dpostgres.it=true
- * </pre>
+ * stand-in for Postgres READ COMMITTED). Disabled unless {@code POSTGRES_IT=true}
+ * so the normal H2 test suite (and CI) are unaffected; see {@link PostgresIt} to run it.
  *
  * <p>Verifies that two concurrent refreshes of the SAME token on real Postgres
  * do not both succeed, that reuse detection fires (the winning token's family is
@@ -47,12 +39,7 @@ class RefreshTokenConcurrencyPostgresTest {
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url",
-                () -> System.getenv().getOrDefault("POSTGRES_URL",
-                        "jdbc:postgresql://localhost:5433/nexxauth"));
-        registry.add("spring.datasource.username", () -> System.getenv().getOrDefault("POSTGRES_USER", "nexxauth"));
-        registry.add("spring.datasource.password", () -> System.getenv().getOrDefault("POSTGRES_PASSWORD", "nexxauth"));
-        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        PostgresIt.datasource(registry);
     }
 
     @Autowired

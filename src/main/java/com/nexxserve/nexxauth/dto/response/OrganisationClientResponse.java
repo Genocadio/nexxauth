@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import com.nexxserve.nexxauth.entity.ClientService;
 import com.nexxserve.nexxauth.entity.ClientType;
 import com.nexxserve.nexxauth.entity.RoleRestrictionMode;
@@ -21,13 +23,13 @@ public record OrganisationClientResponse(
         ClientType type,
         boolean requireAuthentication,
         boolean enabled,
-        Map<String, String> settings,
+        @Nullable Map<String, String> settings,
         Instant createdAt,
-        String token,
+        @Nullable String token,
         // --- session overrides (null = using org defaults) ---
-        Long accessTokenTtlSeconds,
-        Long refreshTokenTtlSeconds,
-        Integer maxSessionsPerUser,
+        @Nullable Long accessTokenTtlSeconds,
+        @Nullable Long refreshTokenTtlSeconds,
+        @Nullable Integer maxSessionsPerUser,
         // --- per-client login/register restrictions ---
         boolean allowRegister,
         boolean allowLogin,
@@ -39,10 +41,10 @@ public record OrganisationClientResponse(
         Set<String> allowedAuthMethods,
         boolean requireMfa,
         // --- adaptive / risk controls ---
-        String ipAllowlist,
-        String ipDenylist,
-        String allowedCountries,
-        String deniedCountries,
+        @Nullable String ipAllowlist,
+        @Nullable String ipDenylist,
+        @Nullable String allowedCountries,
+        @Nullable String deniedCountries,
         boolean captchaRequired,
         boolean notifyNewDevice,
         boolean notifySuspiciousLogin,

@@ -20,8 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Organisation-level authentication settings and password policy. One config
@@ -32,6 +35,9 @@ import java.util.Set;
  */
 @Service
 public class OrganisationAuthConfigService {
+
+    /** Accounts per bulk statement. */
+    private static final int SLICE = 1000;
 
     private final OrganisationAuthConfigRepository configRepository;
     private final OrganisationPasswordHistoryRepository historyRepository;
@@ -191,50 +197,46 @@ public class OrganisationAuthConfigService {
         return toResponse(saved);
     }
 
+    /**
+     * Asks every live account with an unverified email (and/or phone) to verify
+     * it at next login, and signs those accounts out so the next login applies
+     * it. Done in bulk, a slice of accounts at a time, so the organisation's
+     * size does not decide how much is loaded.
+     */
     private void enforceExistingUserVerification(Organisation organisation, boolean enforceEmail, boolean enforcePhone) {
-        List<OrganisationUser> users = userRepository.findByOrganisationIdOrderByCreatedAtAsc(organisation.getId());
-        for (OrganisationUser user : users) {
-            if (user.isDeleted()) {
-                continue;
-            }
-            boolean changed = false;
-            if (enforceEmail && user.getPrimaryEmail() != null && !user.isEmailVerified()
-                    && !user.isRequireEmailVerificationAtNextLogin()) {
-                user.setRequireEmailVerificationAtNextLogin(true);
-                changed = true;
-            }
-            if (enforcePhone && user.getPrimaryPhone() != null && !user.isPhoneVerified()
-                    && !user.isRequirePhoneVerificationAtNextLogin()) {
-                user.setRequirePhoneVerificationAtNextLogin(true);
-                changed = true;
-            }
-            if (changed) {
-                user.bumpDataHash();
-                userRepository.save(user);
-                refreshTokenService.revokeAllForUser(user.getId());
-            }
+        Long orgId = organisation.getId();
+        Instant now = Instant.now();
+        String dataHash = UUID.randomUUID().toString();
+        Set<Long> changed = new LinkedHashSet<>();
+        if (enforceEmail) {
+            List<Long> ids = userRepository.findIdsToRequireEmailVerification(orgId);
+            inSlices(ids, slice -> userRepository.requireEmailVerification(slice, dataHash, now));
+            changed.addAll(ids);
+        }
+        if (enforcePhone) {
+            List<Long> ids = userRepository.findIdsToRequirePhoneVerification(orgId);
+            inSlices(ids, slice -> userRepository.requirePhoneVerification(slice, dataHash, now));
+            changed.addAll(ids);
+        }
+        inSlices(List.copyOf(changed), refreshTokenService::revokeAllForUsers);
+    }
+
+    /** Drops the "verify at next login" obligations once verification is turned off. */
+    private void clearExistingUserVerificationObligations(Organisation organisation, boolean clearEmail, boolean clearPhone) {
+        Instant now = Instant.now();
+        String dataHash = UUID.randomUUID().toString();
+        if (clearEmail) {
+            userRepository.clearEmailVerificationRequirement(organisation.getId(), dataHash, now);
+        }
+        if (clearPhone) {
+            userRepository.clearPhoneVerificationRequirement(organisation.getId(), dataHash, now);
         }
     }
 
-    private void clearExistingUserVerificationObligations(Organisation organisation, boolean clearEmail, boolean clearPhone) {
-        List<OrganisationUser> users = userRepository.findByOrganisationIdOrderByCreatedAtAsc(organisation.getId());
-        for (OrganisationUser user : users) {
-            if (user.isDeleted()) {
-                continue;
-            }
-            boolean changed = false;
-            if (clearEmail && user.isRequireEmailVerificationAtNextLogin()) {
-                user.setRequireEmailVerificationAtNextLogin(false);
-                changed = true;
-            }
-            if (clearPhone && user.isRequirePhoneVerificationAtNextLogin()) {
-                user.setRequirePhoneVerificationAtNextLogin(false);
-                changed = true;
-            }
-            if (changed) {
-                user.bumpDataHash();
-                userRepository.save(user);
-            }
+    /** Hands {@code ids} on {@value #SLICE} at a time, keeping each statement's parameter list bounded. */
+    private static void inSlices(List<Long> ids, Consumer<List<Long>> action) {
+        for (int from = 0; from < ids.size(); from += SLICE) {
+            action.accept(ids.subList(from, Math.min(from + SLICE, ids.size())));
         }
     }
 

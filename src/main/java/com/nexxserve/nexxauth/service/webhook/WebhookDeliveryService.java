@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.service.webhook;
 
+import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.dto.response.WebhookDeliveryResponse;
 import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.WebhookDelivery;
@@ -13,6 +14,7 @@ import com.nexxserve.nexxauth.security.ratelimit.RateLimitProperties;
 import com.nexxserve.nexxauth.security.ratelimit.RateLimitService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,7 +47,7 @@ public class WebhookDeliveryService {
     /** Newest first; only those in {@code status} when it is given. */
     @Transactional(readOnly = true)
     public Page<WebhookDeliveryResponse> list(Organisation organisation, WebhookStatus status, int page, int size) {
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100));
+        PageRequest pageable = PageResponse.request(page, size, Sort.unsorted());
         Page<WebhookDelivery> found = status == null
                 ? repository.findPageByOrganisationIdOrderByCreatedAtDesc(organisation.getId(), pageable)
                 : repository.findByOrganisationIdAndStatusOrderByCreatedAtDesc(organisation.getId(), status, pageable);

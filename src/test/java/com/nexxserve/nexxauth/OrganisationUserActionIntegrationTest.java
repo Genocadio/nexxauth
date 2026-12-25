@@ -67,11 +67,13 @@ class OrganisationUserActionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.actions.length()").value(1))
                 .andExpect(jsonPath("$.actions[0]").value("CHANGE_PASSWORD"))
+                .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
+                .andExpect(jsonPath("$.accessToken").doesNotExist())
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.expiresInSeconds").value(300))
                 .andReturn();
         String gatedToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asString();
+                .get("actionToken").asString();
 
         // while the action is pending, all other org endpoints are closed
         mockMvc.perform(get(org + "/users/me").header("Authorization", bearer(gatedToken)))
@@ -93,7 +95,9 @@ class OrganisationUserActionIntegrationTest {
                         .content(json(Map.of("organisationId", orgId, "identifier", "tempuser", "identifierType", "USERNAME", "password", "new-pass-123"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.actions.length()").value(0))
+                .andExpect(jsonPath("$.status").value("AUTHENTICATED"))
                 .andExpect(jsonPath("$.refreshToken").exists())
+                .andExpect(jsonPath("$.actionToken").doesNotExist())
                 .andExpect(jsonPath("$.expiresInSeconds").value(900));
     }
 
@@ -123,7 +127,7 @@ class OrganisationUserActionIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         String gatedToken = objectMapper.readTree(login.getResponse().getContentAsString())
-                .get("accessToken").asString();
+                .get("actionToken").asString();
 
         mockMvc.perform(post(org + "/users/me/change-password")
                         .header("Authorization", bearer(gatedToken))

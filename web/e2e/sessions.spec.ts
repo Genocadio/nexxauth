@@ -73,10 +73,11 @@ async function listSessions(
       headers: { Authorization: `Bearer ${platform.session.accessToken}` },
     });
     if (res.status() !== 200) throw new Error(`list sessions failed (${res.status()}): ${await res.text()}`);
-    return (await res.json()) as Array<{
-      sessionId: string; userId: number; active: boolean;
-      ipAddress: string | null; userAgent: string | null;
-    }>;
+    // Paged: { content, page }. One page of the default size holds the few sessions a test makes.
+    const page = (await res.json()) as {
+      content: Array<{ sessionId: string; userId: number; active: boolean; ipAddress: string | null; userAgent: string | null }>;
+    };
+    return page.content;
   } finally {
     await api.dispose();
   }
@@ -163,14 +164,16 @@ test.describe("sessions tab", () => {
     await expect(authedPage.getByText("No sessions found.")).toBeVisible({ timeout: 10_000 });
   });
 
-  test("sessions tab accessible from sidebar navigation", async ({ authedPage, platform }) => {
+  test("sessions are reached through the NexxAuth service tab", async ({ authedPage, platform }) => {
     const org = await seedOrganisation(platform, { slug: uniqueSlug("sess5") });
 
     // Go to org overview
     await authedPage.goto(`/console/organisations/${org.slug}`);
     await expect(authedPage.getByRole("heading", { name: org.name })).toBeVisible({ timeout: 10_000 });
 
-    // Click Sessions in sidebar (use exact to avoid matching "Active sessions" quick link)
+    // Open the NexxAuth service, then its Sessions page (exact: the overview has an "Active sessions" link).
+    await authedPage.getByRole("link", { name: "NexxAuth", exact: true }).click();
+    await expect(authedPage).toHaveURL(/tab=users/);
     await authedPage.getByRole("link", { name: "Sessions", exact: true }).click();
     await expect(authedPage).toHaveURL(/tab=sessions/);
     await expect(authedPage.getByText("Active sessions")).toBeVisible({ timeout: 10_000 });

@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.controller.organisation;
 
+import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -10,7 +11,6 @@ import com.nexxserve.nexxauth.entity.WebhookStatus;
 import com.nexxserve.nexxauth.security.OrgActor;
 import com.nexxserve.nexxauth.service.organisation.TenantBackendAccess;
 import com.nexxserve.nexxauth.service.webhook.WebhookDeliveryService;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,13 +42,13 @@ public class OrganisationWebhookController {
     @Operation(summary = "List webhook deliveries", description = "Newest first, optionally only one status. "
             + "Who may call: your SERVER client given WEBHOOKS, or any platform member.")
     @GetMapping("/deliveries")
-    public Page<WebhookDeliveryResponse> list(@PathVariable String platformSlug,
+    public PageResponse<WebhookDeliveryResponse> list(@PathVariable String platformSlug,
                                               @PathVariable Long organisationId,
                                               @AuthenticationPrincipal OrgActor requester,
                                               @RequestParam(required = false) WebhookStatus status,
                                               @RequestParam(defaultValue = "0") int page,
                                               @RequestParam(defaultValue = "20") int size) {
-        return deliveries.list(access.readable(platformSlug, organisationId, ClientService.WEBHOOKS, requester), status, page, size);
+        return PageResponse.of(deliveries.list(access.readable(platformSlug, organisationId, ClientService.WEBHOOKS, requester), status, page, size));
     }
 
     @Operation(summary = "Get a webhook delivery", description = "Its attempts, last error and next try. "

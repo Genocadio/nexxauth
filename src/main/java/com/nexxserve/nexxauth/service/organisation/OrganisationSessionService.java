@@ -1,5 +1,9 @@
 package com.nexxserve.nexxauth.service.organisation;
 
+import com.nexxserve.nexxauth.dto.response.OrganisationSessionSummaryResponse;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import com.nexxserve.nexxauth.dto.response.PageResponse;
 import java.util.HashMap;
 import com.nexxserve.nexxauth.service.webhook.WebhookOutbox;
 import com.nexxserve.nexxauth.dto.response.OrganisationSessionResponse;
@@ -34,6 +38,9 @@ import java.util.stream.Stream;
  */
 @Service
 public class OrganisationSessionService {
+
+    /** The {@code clientKey} filter value for sessions opened without a client. */
+    static final String NO_CLIENT = "__none__";
 
     private final OrganisationRefreshTokenRepository refreshTokenRepository;
     private final OrganisationUserRepository userRepository;
@@ -71,21 +78,40 @@ public class OrganisationSessionService {
     }
 
     /**
-     * List all sessions for an organisation, optionally filtered by user id
-     * and/or client key. Pass {@code null} for any filter to skip it.
-     * Use {@code clientKey="__none__"} to match sessions with no client.
-     * Returns sessions sorted by most recently active first.
+     * A page of an organisation's sessions, optionally narrowed to one user
+     * and/or client ({@code null} skips a filter; {@code clientKey="__none__"}
+     * matches sessions opened without a client). Active sessions come first,
+     * then the most recently opened or refreshed.
      */
     @Transactional(readOnly = true)
-    public List<OrganisationSessionResponse> listSessions(Long organisationId, Long userId, String clientKey) {
-        List<OrganisationRefreshToken> tokens;
-        if (userId != null) {
-            tokens = refreshTokenRepository.findAllByOrganisationIdAndUserId(organisationId, userId);
-        } else {
-            tokens = refreshTokenRepository.findAllByOrganisationId(organisationId);
+    public PageResponse<OrganisationSessionResponse> listSessions(Long organisationId, Long userId, String clientKey,
+                                                                  int page, int size) {
+        boolean withoutClient = NO_CLIENT.equals(clientKey);
+        Page<String> ids = refreshTokenRepository.findSessionIds(organisationId, userId,
+                withoutClient ? null : clientKey, withoutClient, Instant.now(),
+                PageResponse.request(page, size, Sort.unsorted()));
+        Map<String, OrganisationSessionResponse> byId = new HashMap<>();
+        if (!ids.isEmpty()) {
+            List<OrganisationRefreshToken> tokens = refreshTokenRepository.findBySessionIds(organisationId,
+                    ids.getContent());
+            aggregateSessions(tokens, clientInfo(organisationId, tokens))
+                    .forEach(session -> byId.put(session.sessionId(), session));
         }
+        return PageResponse.of(ids.map(byId::get));
+    }
 
-        // Resolve client keys to names and types
+    /** How many sessions {@link #listSessions} would list, how many are active, and for how many users. */
+    @Transactional(readOnly = true)
+    public OrganisationSessionSummaryResponse summarise(Long organisationId, Long userId, String clientKey) {
+        boolean withoutClient = NO_CLIENT.equals(clientKey);
+        Object[] counts = refreshTokenRepository.countSessions(organisationId, userId,
+                withoutClient ? null : clientKey, withoutClient, Instant.now()).getFirst();
+        return new OrganisationSessionSummaryResponse(((Number) counts[0]).longValue(),
+                ((Number) counts[1]).longValue(), ((Number) counts[2]).longValue());
+    }
+
+    /** Names and types of the clients these tokens were issued through. */
+    private Map<String, ClientInfo> clientInfo(Long organisationId, List<OrganisationRefreshToken> tokens) {
         List<String> clientKeys = tokens.stream()
                 .map(OrganisationRefreshToken::getClientKey)
                 .filter(k -> k != null && !k.isBlank())
@@ -93,29 +119,13 @@ public class OrganisationSessionService {
                 .toList();
         Map<String, ClientInfo> clientInfoMap = new HashMap<>();
         if (!clientKeys.isEmpty()) {
-            List<OrganisationClient> clients = clientRepository.findByOrganisationIdAndClientKeyIn(organisationId, clientKeys);
-            for (OrganisationClient client : clients) {
+            for (OrganisationClient client : clientRepository.findByOrganisationIdAndClientKeyIn(organisationId,
+                    clientKeys)) {
                 clientInfoMap.put(client.getClientKey(),
                         new ClientInfo(client.getName(), client.getType() != null ? client.getType().name() : null));
             }
         }
-
-        List<OrganisationSessionResponse> sessions = aggregateSessions(tokens, clientInfoMap);
-
-        // Filter by client key if requested
-        if (clientKey != null) {
-            if ("__none__".equals(clientKey)) {
-                sessions = sessions.stream()
-                        .filter(s -> s.clientKey() == null)
-                        .toList();
-            } else {
-                sessions = sessions.stream()
-                        .filter(s -> clientKey.equals(s.clientKey()))
-                        .toList();
-            }
-        }
-
-        return sessions;
+        return clientInfoMap;
     }
 
     /**
@@ -147,10 +157,11 @@ public class OrganisationSessionService {
     /**
      * Get the token-rotation timeline for a single session. Returns all tokens
      * (including revoked/expired) ordered by creation time, so the UI can draw
-     * a chronological activity strip.
+     * a chronological activity strip. With {@code ownerOnly}, a session of
+     * anyone else is reported as not found.
      */
     @Transactional(readOnly = true)
-    public List<SessionTimelineEvent> sessionTimeline(Long organisationId, String sessionId) {
+    public List<SessionTimelineEvent> sessionTimeline(Long organisationId, String sessionId, Long ownerOnly) {
         List<OrganisationRefreshToken> tokens = refreshTokenRepository.findBySessionIdOrderByCreatedAtAsc(sessionId);
         if (tokens.isEmpty()) {
             throw ResourceNotFoundException.of("Session", sessionId);
@@ -158,7 +169,10 @@ public class OrganisationSessionService {
         // Verify the session belongs to this organisation
         boolean belongsToOrg = tokens.stream()
                 .anyMatch(t -> t.getOrganisationUser().getOrganisation().getId().equals(organisationId));
-        if (!belongsToOrg) {
+        // ...and, for a caller who may only see their own, to them (else it does not exist for them)
+        boolean visible = ownerOnly == null || tokens.stream()
+                .allMatch(t -> t.getOrganisationUser().getId().equals(ownerOnly));
+        if (!belongsToOrg || !visible) {
             throw ResourceNotFoundException.of("Session", sessionId);
         }
         return tokens.stream()

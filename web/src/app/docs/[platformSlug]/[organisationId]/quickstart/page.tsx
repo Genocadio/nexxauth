@@ -81,7 +81,7 @@ export default function QuickStartPage() {
             language="bash"
           />
           <p className="text-sm text-muted-foreground">
-            Response includes <code>accessToken</code> and <code>refreshToken</code>.
+            When <code>status</code> is <code>AUTHENTICATED</code> the response includes <code>accessToken</code> and <code>refreshToken</code>; when it is <code>ACTION_REQUIRED</code> it carries an <code>actionToken</code> for the step named in <code>actions</code>.
           </p>
         </CardContent>
       </Card>

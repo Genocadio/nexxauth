@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, Menu, ShieldCheck } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ErrorBoundary } from "@/components/shared/error-boundary";
-import { NavContent } from "@/components/layout/nav-items";
-import { OrgSwitcher } from "@/components/layout/org-switcher";
+import { NexxLogo } from "@/components/shared/nexx-logo";
+import { CommandMenu } from "@/components/layout/command-menu";
+import { MobileNav, SidebarNav } from "@/components/layout/nav-items";
+import { PlatformSwitcher } from "@/components/layout/platform-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useIsClient } from "@/hooks/use-is-client";
-import { useOrganisations } from "@/hooks/queries";
 import { authApi } from "@/api/auth";
-import { platformsOf, setPlatformUser } from "@/store/authSlice";
+import { platformSlugOf, platformsOf, setPlatformUser } from "@/store/authSlice";
 import { selectPlatformSession, useAppDispatch, useAppSelector } from "@/store/store";
 import { cn } from "@/lib/utils";
 
@@ -62,135 +62,141 @@ export function RequirePlatformAuth({ children }: { children: React.ReactNode })
   return <>{children}</>;
 }
 
-function useOrgView() {
-  const pathname = usePathname();
-  const segments = pathname.split("/");
-  const organisationSlug = segments[2] === "organisations" ? segments[3] : undefined;
-  const organisations = useOrganisations();
-  const org = organisationSlug
-    ? organisations.data?.find((o) => o.slug === organisationSlug)
-    : undefined;
-  return { isOrgView: !!organisationSlug, organisationSlug, organisationId: org?.id };
+function readCollapsed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+  } catch {
+    // Storage can be blocked (private mode, policies): start expanded.
+    return false;
+  }
+}
+
+/** Sidebar state, remembered across visits, with ⌘B to toggle it and ⌘K to open search. */
+function useShellShortcuts() {
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  const toggleCollapsed = () =>
+    setCollapsed((prev) => {
+      try {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(!prev));
+      } catch {
+        // Not remembered when storage is blocked; the toggle still works for this visit.
+      }
+      return !prev;
+    });
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey)) return;
+      const key = event.key.toLowerCase();
+      if (key === "k") setCommandOpen((open) => !open);
+      else if (key === "b") toggleCollapsed();
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return { collapsed, toggleCollapsed, commandOpen, setCommandOpen };
+}
+
+function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={label}
+      aria-expanded={!collapsed}
+      className="group/logo relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-primary transition-colors hover:bg-muted"
+    >
+      <NexxLogo className="transition-all duration-150 group-hover/logo:scale-90 group-hover/logo:opacity-0 group-focus-visible/logo:opacity-0" />
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 flex scale-90 items-center justify-center opacity-0 transition-all duration-150 group-hover/logo:scale-100 group-hover/logo:opacity-100 group-focus-visible/logo:opacity-100"
+      >
+        {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
+      </span>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute left-0 top-full z-50 mt-2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground opacity-0 shadow-md transition-opacity duration-150 group-hover/logo:opacity-100"
+      >
+        {label}
+        <kbd className="font-mono text-[10px] opacity-75">⌘B</kbd>
+      </span>
+    </button>
+  );
+}
+
+function TopBar({ collapsed, onToggle, onSearch }: { collapsed: boolean; onToggle: () => void; onSearch: () => void }) {
+  return (
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b bg-card px-4">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="hidden md:inline-flex">
+          <SidebarToggle collapsed={collapsed} onToggle={onToggle} />
+        </span>
+        <Link href="/console/organisations" className="flex shrink-0 items-center gap-2 text-primary hover:opacity-80">
+          <NexxLogo className="md:hidden" />
+          <span className="hidden text-[16px] font-semibold tracking-[-0.1px] sm:inline md:inline">Nexx</span>
+        </Link>
+        <span aria-hidden="true" className="select-none text-muted-foreground">/</span>
+        <PlatformSwitcher />
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={onSearch}
+          aria-label="Open command menu"
+          className="inline-flex min-h-9 items-center gap-2 rounded-lg border bg-muted px-2.5 text-muted-foreground transition-colors hover:text-foreground md:px-3"
+        >
+          <Search className="size-4 shrink-0" aria-hidden="true" />
+          <span className="hidden text-[13px] md:inline">Search…</span>
+          <kbd className="hidden rounded border bg-card px-1.5 py-0.5 font-mono text-[11px] md:inline">⌘K</kbd>
+        </button>
+        <ThemeToggle />
+        <UserMenu />
+      </div>
+    </header>
+  );
+}
+
+/** Shows the active platform's slug at the foot of the sidebar, as uiplan does. */
+function PlatformSlugCard() {
+  const slug = platformSlugOf(useAppSelector(selectPlatformSession));
+  if (!slug) return null;
+  return (
+    <div className="flex flex-col gap-1 overflow-hidden rounded-lg border bg-muted p-3">
+      <span className="whitespace-nowrap text-[11px] font-medium text-muted-foreground">Platform slug</span>
+      <span className="truncate font-mono text-[13px]">{slug}</span>
+    </div>
+  );
 }
 
 export function ConsoleShell({ children }: { children: React.ReactNode }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const { isOrgView, organisationSlug, organisationId } = useOrgView();
-
-  const [collapsed, setCollapsed] = useState(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
-    } catch {
-      return false;
-    }
-  });
-
-  const toggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
-      } catch {}
-      return next;
-    });
-  };
-
-  const isOrg = isOrgView;
+  const { collapsed, toggleCollapsed, commandOpen, setCommandOpen } = useShellShortcuts();
 
   return (
-    <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-      <div
-        className={cn(
-          "h-dvh lg:grid transition-[grid-template-columns] duration-300 ease-in-out",
-          collapsed ? "lg:grid-cols-[68px_1fr]" : "lg:grid-cols-[240px_1fr]",
-        )}
-      >
-        {/* ── Desktop sidebar ────────────────────────────────────────── */}
-        <aside className="hidden bg-sidebar lg:flex lg:flex-col">
-          {/* Brand / collapse trigger */}
-          <div className="flex h-14 items-center px-3">
-            <button
-              onClick={toggleCollapsed}
-              className={cn(
-                "flex items-center gap-2.5 rounded-xl transition-all duration-200 hover:bg-muted",
-                collapsed ? "h-9 w-9 justify-center" : "h-9 w-full px-2.5",
-              )}
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-sm shadow-primary/20">
-                {isOrg ? (
-                  <Building2 className="h-4 w-4" />
-                ) : (
-                  <ShieldCheck className="h-4 w-4" />
-                )}
-              </div>
-              {!collapsed && (
-                <div className="min-w-0">
-                  <span className="block text-sm font-semibold tracking-tight leading-none">Nexx</span>
-                  <span className="block text-[10px] text-muted-foreground leading-tight">Nexxserve</span>
-                </div>
-              )}
-            </button>
-          </div>
-
-          {/* Navigation */}
-          <div className="flex flex-1 flex-col overflow-y-auto px-3 py-1">
-            <NavContent
-              mode={isOrg ? "org" : "platform"}
-              organisationSlug={organisationSlug}
-              organisationId={organisationId}
-              collapsed={collapsed}
-            />
-          </div>
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <TopBar collapsed={collapsed} onToggle={toggleCollapsed} onSearch={() => setCommandOpen(true)} />
+      <div className="flex min-w-0 flex-1">
+        <aside
+          className={cn(
+            "sticky top-14 z-20 hidden h-[calc(100dvh-3.5rem)] shrink-0 flex-col justify-between border-r bg-sidebar transition-[width,padding] duration-200 md:flex",
+            collapsed ? "w-16 p-2" : "w-56 p-3",
+          )}
+        >
+          <SidebarNav collapsed={collapsed} />
+          {collapsed ? null : <PlatformSlugCard />}
         </aside>
-
-        {/* ── Main column ────────────────────────────────────────────── */}
-        <div className="flex min-w-0 flex-col lg:h-dvh lg:overflow-y-auto">
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b bg-background/80 px-4 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
-            <div className="flex min-w-0 items-center gap-2">
-              <SheetTrigger asChild className="lg:hidden">
-                <Button variant="ghost" size="icon" aria-label="Open menu">
-                  <Menu />
-                </Button>
-              </SheetTrigger>
-              <OrgSwitcher />
-            </div>
-            <div className="flex items-center gap-1">
-              <ThemeToggle />
-              <UserMenu />
-            </div>
-          </header>
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-              <ErrorBoundary>{children}</ErrorBoundary>
-            </main>
-        </div>
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 pb-24 pt-8 sm:px-6 md:pb-8">
+          <ErrorBoundary>{children}</ErrorBoundary>
+        </main>
       </div>
-
-      {/* ── Mobile navigation sheet ──────────────────────────────────── */}
-      <SheetContent side="left" className="w-72 p-0 h-dvh flex flex-col">
-        <SheetHeader className="shrink-0 border-b px-5 py-4">
-          <SheetTitle className="text-base">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-sm shadow-primary/20">
-                {isOrg ? <Building2 className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
-              </div>
-              <div>
-                <span className="block text-sm font-semibold leading-none">Nexx</span>
-                <span className="block text-[10px] text-muted-foreground leading-tight">Nexxserve</span>
-              </div>
-            </div>
-          </SheetTitle>
-        </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-3 py-2" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
-          <NavContent
-            mode={isOrg ? "org" : "platform"}
-            organisationSlug={organisationSlug}
-            organisationId={organisationId}
-            onNavigate={() => setMobileOpen(false)}
-          />
-        </div>
-      </SheetContent>
-    </Sheet>
+      <MobileNav />
+      <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} />
+    </div>
   );
 }

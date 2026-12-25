@@ -70,6 +70,13 @@ jobs:
       - name: Lint
         run: bun run lint
 
+      # Regenerates the API types from openapi.json (kept current by the
+      # backend's OpenApiSnapshotTest) and fails if the committed ones differ.
+      - name: Typecheck against the API contract
+        run: |
+          bun run typecheck
+          git diff --exit-code -- src/types/generated
+
       # Runs locally but was never wired into CI, so vitest regressions reached
       # main unnoticed.
       - name: Unit tests

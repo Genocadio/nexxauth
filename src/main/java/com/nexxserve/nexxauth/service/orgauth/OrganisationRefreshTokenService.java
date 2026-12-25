@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -203,6 +204,14 @@ public class OrganisationRefreshTokenService
         to.setIpAddress(from.getIpAddress());
         to.setUserAgent(from.getUserAgent());
         to.setHostname(from.getHostname());
+    }
+
+    /** Signs these users out everywhere, as {@link #revokeAllForUser} does for one. */
+    @Transactional
+    public void revokeAllForUsers(Collection<Long> userIds) {
+        if (!userIds.isEmpty()) {
+            refreshTokenRepository.revokeAllForUsers(userIds, Instant.now());
+        }
     }
 
     @Override

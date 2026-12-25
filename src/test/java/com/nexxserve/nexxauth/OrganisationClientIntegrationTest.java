@@ -256,7 +256,7 @@ class OrganisationClientIntegrationTest {
                         .header("X-Client-Id", server.clientKey)
                         .header("Authorization", bearer(server.token)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.content.length()").value(0));
 
         // an app's token ships in the app and is public: it grants no services,
         // so it cannot manage users the way the backend can

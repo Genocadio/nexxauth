@@ -1,31 +1,16 @@
+import type { Schemas } from "@/types/schema";
 import { get } from "@/lib/api-client";
 import { endpoints } from "@/lib/endpoints";
 
-export type NotificationStatus = "SENT" | "DELIVERED" | "FAILED";
-export type NotificationFailureCode = "SERVICE_UNAVAILABLE" | "REJECTED" | "NOT_DELIVERED";
-export type NotificationChannel = "EMAIL" | "SMS";
-export type NotificationPurpose =
-  | "EMAIL_VERIFICATION"
-  | "PHONE_VERIFICATION"
-  | "PASSWORD_RESET"
-  | "LOGIN_OTP"
-  | "TWO_FACTOR";
+export type NotificationStatus = Schemas["NotificationDeliveryResponse"]["status"];
+export type NotificationFailureCode = NonNullable<Schemas["NotificationDeliveryResponse"]["failureCode"]>;
+export type NotificationChannel = Schemas["NotificationDeliveryResponse"]["channel"];
+export type NotificationPurpose = Schemas["NotificationDeliveryResponse"]["purpose"];
 
 /** One code or link sent on a tenant's behalf. SENT: the provider accepted it (many never confirm delivery). */
-export type NotificationDelivery = {
-  id: number;
-  purpose: NotificationPurpose;
-  channel: NotificationChannel;
-  delivery: "OTP" | "LINK";
-  recipient: string;
-  status: NotificationStatus;
-  failureCode: NotificationFailureCode | null;
-  failureReason: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
+export type NotificationDelivery = Schemas["NotificationDeliveryResponse"];
 
-export type NotificationDeliveryPage = { content: NotificationDelivery[]; totalElements: number };
+export type NotificationDeliveryPage = Schemas["PageResponseNotificationDeliveryResponse"];
 
 export type NotificationFilter = { status?: NotificationStatus };
 

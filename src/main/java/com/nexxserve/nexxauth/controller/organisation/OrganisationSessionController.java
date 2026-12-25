@@ -1,5 +1,10 @@
 package com.nexxserve.nexxauth.controller.organisation;
 
+import com.nexxserve.nexxauth.security.OrgUserPrincipal;
+import com.nexxserve.nexxauth.exception.ForbiddenException;
+import com.nexxserve.nexxauth.entity.Permission;
+import com.nexxserve.nexxauth.dto.response.OrganisationSessionSummaryResponse;
+import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.dto.response.OrganisationSessionResponse;
 import com.nexxserve.nexxauth.dto.response.SessionTimelineEvent;
 import com.nexxserve.nexxauth.entity.LogCategory;
@@ -48,20 +53,23 @@ public class OrganisationSessionController {
     }
 
     /**
-     * List sessions for an organisation. Optionally filter by user id.
-     * Sessions show: IP, user-agent, creation time, last activity, expected
-     * expiry, whether active, and how many tokens in the chain.
+     * A page of the organisation's sessions, active first. Optionally filter by
+     * user id or client. Sessions show: IP, user-agent, creation time, last
+     * activity, expected expiry, whether active, and how many tokens in the chain.
      */
     @GetMapping
     @PreAuthorize("hasAnyRole('SUPER_USER','READ_ONLY') or hasAuthority('ORG_USER')")
-    public List<OrganisationSessionResponse> list(
+    public PageResponse<OrganisationSessionResponse> list(
             @PathVariable String slug,
             @PathVariable Long organisationId,
             @RequestParam(required = false) Long userId,
             @RequestParam(required = false) String clientKey,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal OrgActor requester) {
         Organisation organisation = resolve(slug, organisationId, requester);
-        return sessionService.listSessions(organisation.getId(), userId, clientKey);
+        return sessionService.listSessions(organisation.getId(), readableUser(requester, userId), clientKey,
+                page, size);
     }
 
     /**
@@ -69,6 +77,19 @@ public class OrganisationSessionController {
      * (including revoked/expired) in chronological order so the UI can draw
      * a visual activity strip.
      */
+    /** Counts for the same filters as the list, over every page. */
+    @GetMapping("/summary")
+    @PreAuthorize("hasAnyRole('SUPER_USER','READ_ONLY') or hasAuthority('ORG_USER')")
+    public OrganisationSessionSummaryResponse summary(
+            @PathVariable String slug,
+            @PathVariable Long organisationId,
+            @RequestParam(required = false) Long userId,
+            @RequestParam(required = false) String clientKey,
+            @AuthenticationPrincipal OrgActor requester) {
+        Organisation organisation = resolve(slug, organisationId, requester);
+        return sessionService.summarise(organisation.getId(), readableUser(requester, userId), clientKey);
+    }
+
     @GetMapping("/{sessionId}/timeline")
     @PreAuthorize("hasAnyRole('SUPER_USER','READ_ONLY') or hasAuthority('ORG_USER')")
     public List<SessionTimelineEvent> timeline(
@@ -77,7 +98,8 @@ public class OrganisationSessionController {
             @PathVariable String sessionId,
             @AuthenticationPrincipal OrgActor requester) {
         Organisation organisation = resolve(slug, organisationId, requester);
-        return sessionService.sessionTimeline(organisation.getId(), sessionId);
+        Long owner = canReadEveryone(requester) ? null : readableUser(requester, null);
+        return sessionService.sessionTimeline(organisation.getId(), sessionId, owner);
     }
 
     /**
@@ -117,6 +139,26 @@ public class OrganisationSessionController {
                 requester.isPlatformUser() ? "platform" : "org_user",
                 organisation.getSlug(), organisation.getId(), "userId=" + userId + " count=" + count);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Whose sessions {@code requester} may read: anyone's ({@code userId} as
+     * asked, {@code null} for all) with user-read access, otherwise only their
+     * own, as an org user. Sessions carry IP addresses and devices, so an
+     * ordinary member never sees another member's.
+     */
+    private static Long readableUser(OrgActor requester, Long userId) {
+        if (canReadEveryone(requester)) {
+            return userId;
+        }
+        if (requester instanceof OrgUserPrincipal self && (userId == null || userId.equals(self.id()))) {
+            return self.id();
+        }
+        throw new ForbiddenException("You can only see your own sessions");
+    }
+
+    private static boolean canReadEveryone(OrgActor requester) {
+        return requester.isPlatformUser() || requester.permissions().contains(Permission.ORGANISATION_USER_READ);
     }
 
     private Organisation resolve(String platformSlug, Long organisationId, OrgActor requester) {

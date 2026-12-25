@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import com.nexxserve.nexxauth.entity.Role;
 
 import java.time.Instant;
@@ -10,7 +12,7 @@ public record InvitationPreviewResponse(
         String platformSlug,
         String email,
         Role role,
-        String invitedBy,
+        @Nullable String invitedBy,
         Instant expiresAt
 ) {
 }

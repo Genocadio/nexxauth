@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import com.nexxserve.nexxauth.entity.NotificationFailureCode;
 import com.nexxserve.nexxauth.entity.NotificationStatus;
 import com.nexxserve.nexxauth.entity.VerificationChannel;
@@ -16,7 +18,7 @@ import java.time.Instant;
  */
 public record NotificationDeliveryResponse(Long id, VerificationPurpose purpose, VerificationChannel channel,
                                            VerificationDelivery delivery, String recipient,
-                                           NotificationStatus status, NotificationFailureCode failureCode,
-                                           String failureReason, Instant createdAt, Instant updatedAt,
-                                           Instant completedAt) {
+                                           NotificationStatus status, @Nullable NotificationFailureCode failureCode,
+                                           @Nullable String failureReason, Instant createdAt, Instant updatedAt,
+                                           @Nullable Instant completedAt) {
 }

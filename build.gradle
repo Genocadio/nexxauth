@@ -78,6 +78,10 @@ tasks.named('test') {
 			excludeTags 'redis'
 		}
 	}
+	// OpenApiSnapshotTest compares the spec with the console's copy, so a change
+	// to that copy must rerun the tests; UPDATE_OPENAPI rewrites it.
+	inputs.files('web/openapi.json').withPropertyName('openApiSnapshot')
+	inputs.property('updateOpenApi', providers.environmentVariable('UPDATE_OPENAPI').orElse('false'))
 }
 
 // Fixed jar name (no version in the filename) so the Dockerfile can COPY it

@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.dto.response;
 
+import org.jspecify.annotations.Nullable;
+
 import com.nexxserve.nexxauth.entity.WebhookStatus;
 
 import java.time.Instant;
@@ -10,6 +12,6 @@ import java.time.Instant;
  * single delivery.
  */
 public record WebhookDeliveryResponse(Long id, String eventId, String event, WebhookStatus status, int attempts,
-                                      String lastError, Instant lastAttemptAt, Instant nextAttemptAt,
-                                      Instant deliveredAt, Instant createdAt, String payload) {
+                                      @Nullable String lastError, @Nullable Instant lastAttemptAt, @Nullable Instant nextAttemptAt,
+                                      @Nullable Instant deliveredAt, Instant createdAt, @Nullable String payload) {
 }

@@ -1,70 +1,69 @@
-"use client";
-
-import { motion } from "framer-motion";
-import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { NexxLogo } from "@/components/shared/nexx-logo";
 
 interface AuthShellProps {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** The brand panel's text; the console's by default. */
+  aside?: { heading: string; description: string; label: string };
 }
 
-export function AuthShell({ title, subtitle, children, footer }: AuthShellProps) {
-  return (
-    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-background px-4 py-12">
-      {/* Grid backdrop */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-grid opacity-30"
-      />
-      {/* Gradient orbs */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-32 left-1/2 h-[400px] w-[600px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,color-mix(in_oklab,var(--primary)_15%,transparent),transparent_70%)] blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-32 -left-32 h-[300px] w-[300px] rounded-full bg-[radial-gradient(ellipse_at_center,color-mix(in_oklab,var(--chart-2)_10%,transparent),transparent_70%)] blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-32 -right-32 h-[300px] w-[300px] rounded-full bg-[radial-gradient(ellipse_at_center,color-mix(in_oklab,var(--chart-4)_10%,transparent),transparent_70%)] blur-3xl"
-      />
+const CONSOLE_ASIDE = {
+  heading: "Authentication infrastructure built for every organisation.",
+  description: "Manage organisations, end users, API clients, signing keys, notifications and payments from one console.",
+  label: "Nexx Console",
+};
 
-      <motion.div
-        initial={{ opacity: 0, y: 20, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-        className="relative w-full max-w-md"
-      >
-        <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ delay: 0.1, duration: 0.4, type: "spring", stiffness: 200 }}
-            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-xl shadow-primary/25 animate-pulse-glow"
-          >
-            <ShieldCheck className="h-7 w-7" />
-          </motion.div>
-          <Link href="/" className="text-lg font-semibold tracking-tight">
-            Nexx
-          </Link>
-          <p className="text-xs text-muted-foreground">Nexxserve Admin Portal</p>
+/** Sign-in, sign-up and invitation pages: a brand panel beside the form, as in the uiplan design. */
+export function AuthShell({ title, subtitle, children, footer, aside = CONSOLE_ASIDE }: AuthShellProps) {
+  return (
+    <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-2">
+      <aside className="hidden flex-col justify-between border-r bg-primary p-8 text-primary-foreground lg:flex xl:p-12 dark:bg-sidebar dark:text-foreground">
+        <Link href="/" className="inline-flex items-center gap-3 self-start transition-opacity hover:opacity-90">
+          <NexxLogo size={28} />
+          <span className="text-[16px] font-semibold tracking-tight">Nexx</span>
+        </Link>
+        <div className="flex max-w-md flex-col gap-3">
+          <p className="text-balance text-[36px] font-semibold leading-[44px] tracking-[-0.75px]">
+            {aside.heading}
+          </p>
+          <p className="text-pretty text-[14px] leading-5 opacity-70">
+            {aside.description}
+          </p>
         </div>
-        <Card className="shadow-2xl shadow-primary/5 ring-1 ring-border/50">
-          <CardHeader className="text-center">
-            <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-            {subtitle ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
-          </CardHeader>
-          <CardContent>{children}</CardContent>
-        </Card>
-        {footer ? (
-          <p className="mt-6 text-center text-sm text-muted-foreground">{footer}</p>
-        ) : null}
-      </motion.div>
+        <div className="flex items-center justify-between opacity-70">
+          <span className="text-[12px] font-medium">{aside.label}</span>
+          <span className="font-mono text-[13px]">NexxAuth API</span>
+        </div>
+      </aside>
+
+      <main className="relative flex flex-col items-center justify-center bg-card p-6 lg:p-8 dark:bg-background">
+        <div className="absolute right-4 top-4">
+          <ThemeToggle />
+        </div>
+        <div className="flex w-full max-w-md flex-col gap-6">
+          <Link href="/" className="inline-flex items-center gap-2 lg:hidden">
+            <NexxLogo className="text-primary" />
+            <span className="text-[16px] font-semibold">Nexx</span>
+          </Link>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-[24px] font-semibold leading-8 tracking-[-0.4px]">{title}</h1>
+            {subtitle ? <p className="text-[13px] text-muted-foreground">{subtitle}</p> : null}
+          </div>
+          {children}
+          {footer ? <p className="text-[13px] text-muted-foreground">{footer}</p> : null}
+        </div>
+      </main>
     </div>
   );
 }
+
+/** The brand panel for an organisation's own users, who sign in to that organisation, not the console. */
+export const ORG_PORTAL_ASIDE = {
+  heading: "Your organisation account, in one place.",
+  description: "Sign in with the account your organisation gave you to manage your profile, password and sessions.",
+  label: "Organisation portal",
+};

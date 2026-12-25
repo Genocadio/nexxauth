@@ -29,6 +29,7 @@ import { logsApi } from "@/api/logs";
 import { useLogStream } from "@/hooks/use-log-stream";
 import { useOrganisations, usePlatformSlug } from "@/hooks/queries";
 import { getErrorMessage } from "@/types/errors";
+import { PageControls } from "@/components/shared/page-controls";
 import type { LogEntryResponse, LogPage } from "@/types/api";
 
 const LEVEL_OPTIONS = ["INFO", "WARN", "ERROR"] as const;
@@ -43,12 +44,12 @@ const CATEGORY_OPTIONS = [
 ] as const;
 
 const CATEGORY_STYLES: Record<string, string> = {
-  AUTH: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  USER_MANAGEMENT: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  ORG_MANAGEMENT: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400",
-  CONFIG: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
-  SECURITY: "bg-red-500/10 text-red-600 dark:text-red-400",
-  PAYMENTS: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  AUTH: "bg-muted text-foreground",
+  USER_MANAGEMENT: "bg-muted text-foreground",
+  ORG_MANAGEMENT: "bg-muted text-foreground",
+  CONFIG: "bg-success/10 text-success",
+  SECURITY: "bg-destructive/10 text-destructive",
+  PAYMENTS: "bg-success/10 text-success",
 };
 
 const EVENT_TYPES = [
@@ -106,9 +107,9 @@ const EVENT_TYPES = [
 ] as const;
 
 const LEVEL_STYLES: Record<string, string> = {
-  INFO: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  WARN: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  ERROR: "bg-red-500/10 text-red-600 dark:text-red-400",
+  INFO: "bg-success/10 text-success",
+  WARN: "bg-warning/10 text-warning",
+  ERROR: "bg-destructive/10 text-destructive",
 };
 
 const LEVEL_ICONS: Record<string, typeof Info> = {
@@ -203,8 +204,6 @@ export default function LogsPage() {
     return [...realtimeLogs, ...historical];
   }, [realtimeLogs, historyData]);
 
-  const totalPages = historyData?.totalPages ?? 0;
-
   const activeFilterCount = [level, category, eventType, clientFilter, domainFilter, orgId, from, to]
     .filter((v) => v !== "all" && v !== "" && v !== undefined).length + (riskMode ? 1 : 0);
 
@@ -225,7 +224,7 @@ export default function LogsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Logs"
+        title="Audit log"
         description="Real-time and historical log entries across your platform and organisations."
       />
 
@@ -233,7 +232,7 @@ export default function LogsPage() {
       <FadeIn delay={0.05}>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span
-            className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-500" : "bg-muted-foreground/40"}`}
+            className={`h-2 w-2 rounded-full ${connected ? "bg-success" : "bg-muted-foreground/40"}`}
           />
           {connected ? "Live streaming" : "Connecting…"}
         </div>
@@ -416,7 +415,7 @@ export default function LogsPage() {
                 <div className="flex items-center justify-between border-b px-4 py-2">
                   <span className="text-xs font-medium text-muted-foreground">Entries</span>
                   <span className="text-xs text-muted-foreground">
-                    {historyData?.totalElements ?? allLogs.length} total
+                    {historyData?.page.totalElements ?? allLogs.length} total
                   </span>
                 </div>
                 <div className="divide-y overflow-hidden">
@@ -431,47 +430,23 @@ export default function LogsPage() {
       </FadeIn>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <FadeIn delay={0.2}>
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-muted-foreground">
-              Page {page + 1} of {totalPages}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page === 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages - 1}
-                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </FadeIn>
-      )}
+      <FadeIn delay={0.2}>
+        <PageControls page={historyData?.page} onPageChange={setPage} />
+      </FadeIn>
     </div>
   );
 }
 
 const LEVEL_BORDER: Record<string, string> = {
-  INFO: "border-l-emerald-500",
-  WARN: "border-l-amber-500",
-  ERROR: "border-l-red-500",
+  INFO: "border-l-success",
+  WARN: "border-l-warning",
+  ERROR: "border-l-destructive",
 };
 
 const LEVEL_BG: Record<string, string> = {
-  INFO: "hover:bg-emerald-500/5",
-  WARN: "hover:bg-amber-500/5",
-  ERROR: "hover:bg-red-500/5",
+  INFO: "hover:bg-success/5",
+  WARN: "hover:bg-warning/5",
+  ERROR: "hover:bg-destructive/5",
 };
 
 function LogRow({ entry }: { entry: LogEntryResponse }) {

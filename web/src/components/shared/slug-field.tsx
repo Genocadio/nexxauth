@@ -127,7 +127,7 @@ export function SlugField({
           {status === "ready" && checked ? (
             <p
               className={`flex items-center gap-1.5 text-xs font-medium ${
-                slugCheck!.candidate.available ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
+                slugCheck!.candidate.available ? "text-success" : "text-destructive"
               }`}
             >
               {slugCheck!.candidate.available ? <Check className="size-3" /> : <X className="size-3" />}
@@ -147,7 +147,7 @@ export function SlugField({
                       onClick={() => select(s.slug)}
                       className="inline-flex items-center gap-1 rounded-md border border-primary/40 px-2 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary hover:bg-primary/5"
                     >
-                      <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
+                      <Check className="size-3 text-success" />
                       {s.slug}
                     </button>
                   ))}
@@ -171,7 +171,7 @@ export function SlugField({
                     : "border-input text-muted-foreground hover:border-primary/40 hover:text-foreground"
                 }`}
               >
-                {selected ? <Check className="size-3 text-emerald-600 dark:text-emerald-400" /> : null}
+                {selected ? <Check className="size-3 text-success" /> : null}
                 {s.slug}
               </button>
             );

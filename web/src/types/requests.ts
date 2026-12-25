@@ -1,122 +1,62 @@
 /**
- * Request payload types — mirrors of the backend request DTO records under
- * com.nexxserve.nexxauth.dto.request. Optional fields are omitted from the
+ * Request payload types, taken from the generated backend schemas
+ * (`@/types/schema`). Optional fields are omitted from the
  * JSON body (JSON.stringify drops undefined) so the backend treats them as
  * "unchanged", which is the PATCH semantics every partial update relies on.
  */
 
-import type {
-  AuthType,
-  ClientType,
-  Permission,
-  Role,
-  UserFieldType,
-  UserLoginMethod,
-  VerificationChannel,
-  VerificationDelivery,
-} from "@/types/enums";
+import type { Schemas } from "@/types/schema";
 
 // ---------------------------------------------------------------------------
 // Platform auth
 // ---------------------------------------------------------------------------
 
-export interface RegisterRequest {
-  firstName: string;
-  lastName: string;
-  email: string;
-  password: string;
-  phone?: string;
-}
+export type RegisterRequest = Schemas["RegisterRequest"];
 
 /** A new platform; the signed-in account becomes its first super user. */
-export interface CreatePlatformRequest {
-  name: string;
-  /** Derived from the name when omitted; immutable afterwards. */
-  slug?: string;
-}
+export type CreatePlatformRequest = Schemas["CreatePlatformRequest"];
 
-export interface LoginRequest {
-  email: string;
-  password: string;
-}
+export type LoginRequest = Schemas["LoginRequest"];
 
-export interface RefreshTokenRequest {
-  refreshToken: string;
-}
+export type RefreshTokenRequest = Schemas["RefreshTokenRequest"];
 
-export interface LogoutRequest {
-  refreshToken: string;
-}
+export type LogoutRequest = Schemas["LogoutRequest"];
 
-export interface ChangePasswordRequest {
-  currentPassword: string;
-  newPassword: string;
-}
+export type ChangePasswordRequest = Schemas["ChangePasswordRequest"];
 
 /** Re-authentication for self-service account deletion: supply either the
  * password or a code sent to one of the user's own addresses. */
-export interface DeleteOwnAccountRequest {
-  password?: string;
-  verificationCode?: string;
-  channel?: VerificationChannel;
-}
+export type DeleteOwnAccountRequest = Schemas["DeleteOwnAccountRequest"];
 
 export interface OrgUserListParams {
   /** all | active | deactivated | deleted */
   status?: "all" | "active" | "deactivated" | "deleted";
   search?: string;
+  /** Page index, from 0. */
+  page?: number;
+  size?: number;
 }
 
-export interface UpdateProfileRequest {
-  firstName?: string;
-  lastName?: string;
-  phone?: string;
-}
+export type UpdateProfileRequest = Schemas["UpdateProfileRequest"];
 
 // ---------------------------------------------------------------------------
 // Platform & users
 // ---------------------------------------------------------------------------
 
-export interface InviteMemberRequest {
-  email: string;
-  /** READ_ONLY when omitted. */
-  role?: Role;
-}
+export type InviteMemberRequest = Schemas["InviteMemberRequest"];
 
-export interface UpdateMemberRoleRequest {
-  role: Role;
-}
+export type UpdateMemberRoleRequest = Schemas["UpdateMemberRoleRequest"];
 
 /** An invitation link's secret token, sent in the body (never in a URL). */
-export interface InvitationTokenRequest {
-  token: string;
-}
+export type InvitationTokenRequest = Schemas["InvitationTokenRequest"];
 
 // ---------------------------------------------------------------------------
 // Organisations
 // ---------------------------------------------------------------------------
 
-export interface CreateOrganisationRequest {
-  name: string;
-  slug?: string;
-  description?: string;
-}
+export type CreateOrganisationRequest = Schemas["CreateOrganisationRequest"];
 
-export interface UpdateOrganisationRequest {
-  name?: string;
-  slug?: string;
-  description?: string;
-  /** Legacy switch: true = email required + login identifier, username not. */
-  useEmailAsUsername?: boolean;
-  emailRequired?: boolean;
-  usernameRequired?: boolean;
-  phoneRequired?: boolean;
-  emailCanLogin?: boolean;
-  usernameCanLogin?: boolean;
-  phoneCanLogin?: boolean;
-  /** Onboarding wizard progress: 1..7 = step, 8 = complete. */
-  onboardingStep?: number;
-}
+export type UpdateOrganisationRequest = Schemas["UpdateOrganisationRequest"];
 
 // ---------------------------------------------------------------------------
 // Organisation auth
@@ -124,226 +64,67 @@ export interface UpdateOrganisationRequest {
 
 export type OrgIdentifierType = "USERNAME" | "EMAIL" | "PHONE";
 
-export interface OrgLoginRequest {
-  /** Email, phone, or username. Can be omitted if using an action token in the Authorization header. */
-  identifier?: string;
-  /** What kind of identifier is being sent (EMAIL, PHONE, USERNAME); required for PASSWORD and PASSWORDLESS modes. */
-  identifierType?: OrgIdentifierType;
-  /** Authentication mode: PASSWORD, PASSWORDLESS, OTP, or VERIFY. */
-  mode?: AuthType;
-  /** Legacy auth method alias; defaults to PASSWORD. */
-  authType?: AuthType;
-  /** Required when mode/authType is PASSWORD. */
-  password?: string;
-  /** Verification code for VERIFY or OTP / PASSWORDLESS login. */
-  verificationCode?: string;
-  /** Legacy alias for verificationCode. */
-  otpCode?: string;
-  /** Organisation ID — used by the portal flow when no X-Client-Id header is present. */
-  organisationId?: number;
-}
+export type OrgLoginRequest = Schemas["OrgLoginRequest"];
 
 // ---------------------------------------------------------------------------
 // Organisation users
 // ---------------------------------------------------------------------------
 
-export interface CreateOrganisationUserRequest {
-  firstName: string;
-  /** Optional; omit or pass "" for users without a last name. */
-  lastName?: string;
-  username?: string;
-  email?: string;
-  phone?: string;
-  roleIds?: number[];
-  /** Omit to create the user without auth (cannot log in until set). */
-  password?: string;
-  /** Forces the user to change this password at their next sign-in. */
-  temporaryPassword?: boolean;
-  /** Which credential the user may sign in with. Omitted without a password
-   * leaves the user a placeholder with no usable credential. */
-  loginMethod?: UserLoginMethod;
-  metadata?: Record<string, string>;
-}
+export type CreateOrganisationUserRequest = Schemas["CreateOrganisationUserRequest"];
 
-export interface UpdateOrganisationUserRequest {
-  firstName?: string;
-  lastName?: string;
-  /** Pass "" to clear; omitted to keep. */
-  username?: string;
-  /** Pass "" to clear; omitted to keep. */
-  email?: string;
-  /** Pass "" to clear; omitted to keep. */
-  phone?: string;
-  enabled?: boolean;
-  /** Replaces the whole role set; [] clears all roles. */
-  roleIds?: number[];
-  /** Resets the password. */
-  password?: string;
-  /** Force a change of the password just set, at the user's next sign-in. */
-  temporaryPassword?: boolean;
-  /** Which credential the user may sign in with. Omitted keeps the current
-   * method; set with an empty password to move a user to one-time codes
-   * instead of locking them out. */
-  loginMethod?: UserLoginMethod;
-  /** Challenge for the email to be proven at the user's next password login. */
-  requireEmailVerificationAtNextLogin?: boolean;
-  /** Challenge for the phone to be proven at the user's next password login. */
-  requirePhoneVerificationAtNextLogin?: boolean;
-  metadata?: Record<string, string>;
-}
+export type UpdateOrganisationUserRequest = Schemas["UpdateOrganisationUserRequest"];
 
 /** Deliver a verification code or link to one of a user's own addresses. */
-export interface SendUserVerificationRequest {
-  channel: VerificationChannel;
-  /** Required for EMAIL, ignored otherwise. */
-  emailId?: number;
-  /** Required for SMS, ignored otherwise. */
-  phoneId?: number;
-  delivery?: VerificationDelivery;
-}
+export type SendUserVerificationRequest = Schemas["SendUserVerificationRequest"];
 
 /** Sends the user a reset so they choose their own password. */
-export interface SendPasswordResetRequest {
-  emailId?: number;
-  phoneId?: number;
-  delivery?: VerificationDelivery;
-}
+export type SendPasswordResetRequest = Schemas["SendPasswordResetRequest"];
 
 /** Manual override of an address's verified state; no proof of ownership. */
-export interface SetAddressVerifiedRequest {
-  verified: boolean;
-}
+export type SetAddressVerifiedRequest = Schemas["SetAddressVerifiedRequest"];
 
-export interface AddUserEmailRequest {
-  email: string;
-  /** Make this the primary address; defaults to false server-side. */
-  isPrimary?: boolean;
-}
+export type AddUserEmailRequest = Schemas["AddUserEmailRequest"];
 
-export interface AddUserPhoneRequest {
-  phone: string;
-  isPrimary?: boolean;
-}
+export type AddUserPhoneRequest = Schemas["AddUserPhoneRequest"];
 
 // ---------------------------------------------------------------------------
 // Organisation roles
 // ---------------------------------------------------------------------------
 
-export interface CreateOrganisationRoleRequest {
-  name: string;
-  permissions?: Permission[];
-  /** When true, new users of the org inherit this role automatically on register. */
-  isDefault?: boolean;
-}
+export type CreateOrganisationRoleRequest = Schemas["CreateOrganisationRoleRequest"];
 
-export interface UpdateOrganisationRoleRequest {
-  name?: string;
-  permissions?: Permission[];
-  /** Toggles automatic inheritance of this role by new users. */
-  isDefault?: boolean;
-}
+export type UpdateOrganisationRoleRequest = Schemas["UpdateOrganisationRoleRequest"];
 
 // ---------------------------------------------------------------------------
 // Organisation auth config & session settings
 // ---------------------------------------------------------------------------
 
-export interface UpdateOrganisationAuthConfigRequest {
-  authType?: AuthType;
-  /** When false, password authentication is disabled for the org. */
-  passwordEnabled?: boolean;
-  passwordMinLength?: number;
-  passwordMaxLength?: number;
-  passwordExpirationDays?: number;
-  passwordHistoryCount?: number;
-  emailVerificationEnabled?: boolean;
-  phoneVerificationEnabled?: boolean;
-  passwordResetEnabled?: boolean;
-  otpLoginEnabled?: boolean;
-  twoFactorEnabled?: boolean;
-  verificationMode?: "OTP" | "LINK";
-  requireEmailVerificationOnRegister?: boolean;
-  requirePhoneVerificationOnRegister?: boolean;
-  enforceEmailVerificationForExistingUsers?: boolean;
-  enforcePhoneVerificationForExistingUsers?: boolean;
-}
+export type UpdateOrganisationAuthConfigRequest = Schemas["UpdateOrganisationAuthConfigRequest"];
 
-export interface UpdateOrganisationTemplatesRequest {
-  emailSubject?: string;
-  emailBody?: string;
-  emailHtml?: string;
-  smsBody?: string;
-}
+export type UpdateOrganisationTemplatesRequest = Schemas["UpdateOrganisationTemplatesRequest"];
 
-export interface UpdateOrganisationSessionSettingsRequest {
-  accessTokenTtlSeconds?: number;
-  refreshTokenTtlSeconds?: number;
-  maxSessionsPerUser?: number;
-}
+export type UpdateOrganisationSessionSettingsRequest = Schemas["UpdateOrganisationSessionSettingsRequest"];
 
 // ---------------------------------------------------------------------------
 // Organisation user fields
 // ---------------------------------------------------------------------------
 
-export interface CreateOrganisationUserFieldRequest {
-  key: string;
-  fieldType: UserFieldType;
-  loginEnabled?: boolean;
-  /** When true, every user must have a value for this field. */
-  required?: boolean;
-}
+export type CreateOrganisationUserFieldRequest = Schemas["CreateOrganisationUserFieldRequest"];
 
-export interface UpdateOrganisationUserFieldRequest {
-  fieldType?: UserFieldType;
-  loginEnabled?: boolean;
-  required?: boolean;
-}
+export type UpdateOrganisationUserFieldRequest = Schemas["UpdateOrganisationUserFieldRequest"];
 
 // ---------------------------------------------------------------------------
 // Organisation clients
 // ---------------------------------------------------------------------------
 
-export interface CreateOrganisationClientRequest {
-  name: string;
-  type: ClientType;
-  requireAuthentication?: boolean;
-  enabled?: boolean;
-  settings?: Record<string, string>;
-  accessTokenTtlSeconds?: number | null;
-  refreshTokenTtlSeconds?: number | null;
-  maxSessionsPerUser?: number | null;
-  allowRegister?: boolean;
-  allowLogin?: boolean;
-  allowedRoles?: string[] | null;
-  roleRestrictionMode?: "NONE" | "ALLOWLIST" | "BLOCKLIST" | null;
-}
+export type CreateOrganisationClientRequest = Schemas["CreateOrganisationClientRequest"];
 
-export interface UpdateOrganisationClientRequest {
-  name?: string;
-  requireAuthentication?: boolean;
-  enabled?: boolean;
-  settings?: Record<string, string>;
-  /** Pass a positive value to set, or -1 to clear back to org default. */
-  accessTokenTtlSeconds?: number | null;
-  refreshTokenTtlSeconds?: number | null;
-  maxSessionsPerUser?: number | null;
-  allowRegister?: boolean;
-  allowLogin?: boolean;
-  allowedRoles?: string[] | null;
-  roleRestrictionMode?: "NONE" | "ALLOWLIST" | "BLOCKLIST" | null;
-}
+export type UpdateOrganisationClientRequest = Schemas["UpdateOrganisationClientRequest"];
 
 // ---------------------------------------------------------------------------
 // Organisation client links
 // ---------------------------------------------------------------------------
 
-export interface CreateOrganisationClientLinkRequest {
-  origin: string;
-  allowCors?: boolean;
-  limitSource?: boolean;
-}
+export type CreateOrganisationClientLinkRequest = Schemas["CreateOrganisationClientLinkRequest"];
 
-export interface UpdateOrganisationClientLinkRequest {
-  origin?: string;
-  allowCors?: boolean;
-  limitSource?: boolean;
-}
+export type UpdateOrganisationClientLinkRequest = Schemas["UpdateOrganisationClientLinkRequest"];

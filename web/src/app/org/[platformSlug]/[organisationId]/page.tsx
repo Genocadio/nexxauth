@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AuthShell } from "@/components/auth/auth-shell";
+import { AuthShell, ORG_PORTAL_ASIDE } from "@/components/auth/auth-shell";
 import { OrgLoginForm } from "@/components/org/org-login-form";
 import { fetchOrgSession } from "@/lib/org-session";
 
@@ -25,6 +25,7 @@ export default async function OrgPortalPage({
 
   return (
     <AuthShell
+      aside={ORG_PORTAL_ASIDE}
       title="Organisation sign in"
       subtitle={`Sign in to organisation #${organisationId} under ${platformSlug}.`}
       footer="Your organisation was invited here by your administrator."

@@ -221,6 +221,22 @@ relative to that base. Errors always use the unified shape:
   "message": "Authentication required", "path": "/...", "requestId": "..." }
 ```
 
+**Lists come in two shapes.** A list that grows with use (users, sessions,
+payments, notification deliveries, webhook deliveries, logs) is paged: send
+`page` (from 0) and `size` (1–100; larger sizes are cut to 100) and get
+
+```json
+{ "content": [ ... ],
+  "page": { "number": 0, "size": 20, "totalElements": 134, "totalPages": 7 } }
+```
+
+A small, bounded set of settings (roles, user fields, clients, client links,
+keys, organisations, members, invitations, payment events, a session's
+timeline) is a plain JSON array.
+
+Every other response is a fixed object documented in the OpenAPI description;
+fields that do not apply are left out or set to `null`, as documented per field.
+
 ### Platform auth — `/auth`
 
 | Method & path | Auth | Description |
@@ -280,7 +296,7 @@ with a platform JWT.
 | Method & path | Auth | Description |
 |---|---|---|
 | `POST /auth/register` | public (`X-Client-Id` required for external apps) | creates an org user (password rules enforced), returns org tokens |
-| `POST /auth/login` | public (`X-Client-Id` required for external apps) | `{identifier, password}` → org tokens |
+| `POST /auth/login` | public (`X-Client-Id` required for external apps) | `{identifier, password}` → `status: AUTHENTICATED` with tokens, or `ACTION_REQUIRED` with an `actionToken` for the step in `actions` |
 | `POST /auth/refresh` | public | rotate the org refresh token |
 | `POST /auth/logout` | public | revoke the org refresh token (204) |
 
@@ -301,7 +317,8 @@ console) include `{organisationId}` in the path.
 
 | Method & path | Auth | Description |
 |---|---|---|
-| `GET /users` (`?status=&search=`) | member, or org user with `ORGANISATION_USER_READ` | org user directory, including accounts marked for deletion |
+| `GET /users` (`?status=&search=&page=&size=`) | member, or org user with `ORGANISATION_USER_READ` | org user directory, oldest first, a page at a time; `status` is `all` (default), `active`, `deactivated` or `deleted`; `search` matches names, username, any email or phone and custom field values |
+| `GET /users/summary` | member, or org user with `ORGANISATION_USER_READ` | counts by state and by unverified email/phone, across the whole organisation |
 | `GET /users/me` | org user of the org | own profile (no permission needed; platform users → 403) |
 | `POST /users/me/delete-code` | org user of the org | email/SMS code for self-delete re-authentication |
 | `DELETE /users/me` | org user of the org | mark own account for deletion — requires `password` or `verificationCode` |
@@ -314,6 +331,8 @@ console) include `{organisationId}` in the path.
 | `GET/PATCH/DELETE /roles/{roleId}` | member / super user (writes) | role CRUD |
 | `GET /auth-config` | member, or org user | org auth settings + password rules |
 | `PATCH /auth-config` | platform super user | change auth type + password rules |
+| `GET /sessions` (`?userId=&clientKey=&page=&size=`) | member, or org user | sessions, active first, a page at a time; `clientKey=__none__` for sessions opened without a client |
+| `GET /sessions/summary` (`?userId=&clientKey=`) | member, or org user | session, active-session and user counts for the same filters |
 | `GET /session-settings` | member, or org user | org session settings (token TTLs, session limit) |
 | `PATCH /session-settings` | platform super user | change access/refresh TTLs + max sessions |
 | `GET /keys` | **public** | organisation's public RSA keys (for other services to verify tokens) |

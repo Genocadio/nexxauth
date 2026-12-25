@@ -26,7 +26,7 @@ export default function NexxpayPage() {
         </Button>
         <h1 className="text-2xl font-semibold tracking-tight">Nexxpay</h1>
         <p className="text-sm text-muted-foreground">
-          Choose which payment methods your tenants can use, and whether they may use their own provider accounts.
+          Choose which payment methods your organisations can use, and whether they may use their own provider accounts.
         </p>
       </FadeIn>
 
@@ -74,13 +74,13 @@ function MethodCard({ method, canEdit }: { method: PlatformPaymentMethod; canEdi
       </CardHeader>
       <CardContent className="space-y-3">
         <label className="flex items-center justify-between gap-3 text-sm">
-          Tenants can use it
+          Organisations can use it
           <Switch checked={method.enabled} disabled={disabled || !method.offered} onCheckedChange={(v) => save({ enabled: v })} />
         </label>
         <label className="flex items-center justify-between gap-3 text-sm">
           <span>
-            Tenants may bring their own keys
-            <span className="block text-xs text-muted-foreground">Payments then run through the tenant&apos;s own provider account.</span>
+            Organisations may bring their own keys
+            <span className="block text-xs text-muted-foreground">Payments then run through the organisation&apos;s own provider account.</span>
           </span>
           <Switch checked={method.allowByok} disabled={disabled} onCheckedChange={(v) => save({ allowByok: v })} />
         </label>

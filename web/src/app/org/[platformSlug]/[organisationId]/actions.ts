@@ -45,6 +45,10 @@ export async function loginOrg(input: OrgLoginInput): Promise<OrgLoginResult> {
   const userAgent = headerStore.get("user-agent") ?? undefined;
   const result = await serverOrgLogin(platformSlug, { organisationId, identifier, password }, userAgent);
   if (!result.ok) return { ok: false, error: result.error };
+  if (result.data.status !== "AUTHENTICATED") {
+    // This page signs in with a password only; codes and address checks are finished in the tenant's own app.
+    return { ok: false, error: "This account has a sign-in step to finish first. Sign in from your app." };
+  }
 
   const cookieStore = await cookies();
   cookieStore.set(ORG_ACCESS_COOKIE, result.data.accessToken, orgCookieOptions);

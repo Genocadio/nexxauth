@@ -8,6 +8,8 @@ const keys = {
   platform: (slug?: string) => ["nexxpay", "platform", slug] as const,
   org: (slug: string | undefined, organisationId: number) => ["nexxpay", "org", slug, organisationId] as const,
   payments: (slug: string | undefined, organisationId: number) => ["nexxpay", "payments", slug, organisationId] as const,
+  needsReview: (slug: string | undefined, organisationId: number) =>
+    ["nexxpay", "payments", slug, organisationId, "needs-review"] as const,
   events: (slug: string | undefined, organisationId: number, paymentId: number) =>
     ["nexxpay", "payments", slug, organisationId, paymentId, "events"] as const,
 };
@@ -54,6 +56,27 @@ export function useOrgPaymentList(organisationId: number) {
     enabled: !!slug,
     refetchInterval: (query) =>
       query.state.data?.content.some((p) => p.status === "PENDING") ? PENDING_REFRESH_MS : false,
+  });
+}
+
+/** Payments a provider reported as successful after they had ended: money may have moved. */
+export function useOrgPaymentsNeedingReview(organisationId: number) {
+  const slug = usePlatformSlug();
+  return useQuery({
+    queryKey: keys.needsReview(slug, organisationId),
+    queryFn: () => nexxpayApi.payments(slug!, organisationId, true),
+    enabled: !!slug,
+  });
+}
+
+/** Closing a review changes the payment, its history and the review list: refresh them all. */
+export function useResolvePaymentReview(organisationId: number) {
+  const slug = usePlatformSlug();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ paymentId, note }: { paymentId: number; note: string }) =>
+      nexxpayApi.resolveReview(slug!, organisationId, paymentId, { note }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.payments(slug, organisationId) }),
   });
 }
 
