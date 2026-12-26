@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ORG_GROUPS, groupOf, orgSectionHref, type OrgSection } from "@/lib/org-sections";
 import { cn } from "@/lib/utils";
 
@@ -7,8 +11,61 @@ interface OrgSectionTabsProps {
   section: OrgSection;
 }
 
-/** Service tabs (Overview, NexxAuth, NexxNotify, NexxPay…) and, inside a service, its pages. */
-export function OrgSectionTabs({ organisationSlug, section }: OrgSectionTabsProps) {
+/**
+ * Service tabs (Overview, NexxAuth, NexxNotify, NexxPay…) and, inside a
+ * service, its pages. Phones get two pickers instead, as six tabs and their
+ * pages do not fit across a phone and a scrolled-off tab is easily missed.
+ */
+export function OrgSectionTabs(props: OrgSectionTabsProps) {
+  return (
+    <>
+      <div className="sm:hidden">
+        <OrgSectionPickers {...props} />
+      </div>
+      <div className="hidden sm:block">
+        <OrgSectionTabRows {...props} />
+      </div>
+    </>
+  );
+}
+
+function OrgSectionPickers({ organisationSlug, section }: OrgSectionTabsProps) {
+  const router = useRouter();
+  const activeGroup = groupOf(section);
+  const go = (next: string) => router.push(orgSectionHref(organisationSlug, next as OrgSection));
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <Select value={activeGroup.sections[0].id} onValueChange={go}>
+        <SelectTrigger aria-label="Service" className="w-full">
+          <SelectValue>{activeGroup.label}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {ORG_GROUPS.map((group) => (
+            <SelectItem key={group.id} value={group.sections[0].id}>
+              {group.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {activeGroup.sections.length > 1 ? (
+        <Select value={section} onValueChange={go}>
+          <SelectTrigger aria-label={`${activeGroup.label} page`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {activeGroup.sections.map((tab) => (
+              <SelectItem key={tab.id} value={tab.id}>
+                {tab.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
+    </div>
+  );
+}
+
+function OrgSectionTabRows({ organisationSlug, section }: OrgSectionTabsProps) {
   const activeGroup = groupOf(section);
   return (
     <div className="flex flex-col gap-4">

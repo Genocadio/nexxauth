@@ -22,7 +22,7 @@ import { useOrganisation } from "@/hooks/queries";
 import type { OrgSettingsTabProps } from "./types";
 
 // ---------------------------------------------------------------------------
-// Miscellaneous: Danger Zone
+// Settings › General: Danger Zone
 // ---------------------------------------------------------------------------
 
 export function DangerZoneCard({ platformSlug, organisationId }: OrgSettingsTabProps) {

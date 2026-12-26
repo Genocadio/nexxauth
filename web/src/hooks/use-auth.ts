@@ -124,7 +124,7 @@ export function useAcceptInvitation(token: string) {
     },
     onSuccess: (membership) => {
       toast.success(`You joined ${membership.name}`);
-      router.replace("/console");
+      router.replace("/console/welcome");
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });

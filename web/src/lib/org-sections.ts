@@ -2,10 +2,12 @@ import {
   AppWindow,
   BellRing,
   CreditCard,
+  FileText,
   Fingerprint,
   KeyRound,
   Layers,
   LayoutGrid,
+  LockKeyhole,
   Settings,
   ShieldCheck,
   Users,
@@ -14,9 +16,10 @@ import {
 } from "lucide-react";
 
 /**
- * An organisation's page is split by service, as in the uiplan design: each
- * `?tab=` value is one section, and each section belongs to one group. The
- * flat `?tab=` values stay the URL contract so existing links keep working.
+ * An organisation's page is split by service: each `?tab=` value is one
+ * section, and each section belongs to exactly one group, so every setting has
+ * one home. Platform-wide configuration lives under Platform services, never
+ * here. The flat `?tab=` values stay the URL contract so links keep working.
  */
 export const ORG_SECTIONS = [
   "overview",
@@ -25,7 +28,9 @@ export const ORG_SECTIONS = [
   "fields",
   "sessions",
   "keys",
+  "security",
   "notifications",
+  "templates",
   "payments",
   "clients",
   "webhooks",
@@ -60,18 +65,27 @@ export const ORG_GROUPS: OrgGroup[] = [
       { id: "fields", label: "Fields", icon: Layers },
       { id: "sessions", label: "Sessions", icon: Fingerprint },
       { id: "keys", label: "Keys", icon: KeyRound },
+      { id: "security", label: "Sign-in & security", icon: LockKeyhole },
     ],
   },
-  { id: "nexxnotify", label: "NexxNotify", icon: BellRing, sections: [{ id: "notifications", label: "Notifications", icon: BellRing }] },
-  { id: "nexxpay", label: "NexxPay", icon: CreditCard, sections: [{ id: "payments", label: "Payments", icon: CreditCard }] },
   {
-    id: "configuration",
-    label: "Clients & settings",
+    id: "nexxnotify",
+    label: "NexxNotify",
+    icon: BellRing,
+    sections: [
+      { id: "notifications", label: "Deliveries", icon: BellRing },
+      { id: "templates", label: "Templates", icon: FileText },
+    ],
+  },
+  { id: "nexxpay", label: "NexxPay", icon: CreditCard, sections: [{ id: "payments", label: "Payments", icon: CreditCard }] },
+  { id: "clients", label: "Clients", icon: AppWindow, sections: [{ id: "clients", label: "Clients", icon: AppWindow }] },
+  {
+    id: "settings",
+    label: "Settings",
     icon: Settings,
     sections: [
-      { id: "clients", label: "Clients", icon: AppWindow },
       { id: "webhooks", label: "Webhooks", icon: Webhook },
-      { id: "settings", label: "Settings", icon: Settings },
+      { id: "settings", label: "General", icon: Settings },
     ],
   },
 ];
@@ -90,6 +104,14 @@ export function groupOf(section: OrgSection): OrgGroup {
   const group = ORG_GROUPS.find((g) => g.sections.some((s) => s.id === section));
   if (!group) throw new Error(`No group holds the section "${section}"`);
   return group;
+}
+
+/** Where a section sits, outermost first: the service, then the page when the service has several. */
+export function orgSectionTrail(section: OrgSection): string[] {
+  const group = groupOf(section);
+  if (group.sections.length === 1) return [group.label];
+  const page = group.sections.find((s) => s.id === section);
+  return page ? [group.label, page.label] : [group.label];
 }
 
 export function orgSectionHref(organisationSlug: string, section: OrgSection): string {

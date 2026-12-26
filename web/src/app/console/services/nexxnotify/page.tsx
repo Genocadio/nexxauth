@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { Bell, CheckCircle2, ChevronLeft, Loader2, Mail, MessageSquare, Phone, Plus, Save, Smartphone, Trash2, XCircle } from "lucide-react";
+import { Bell, CheckCircle2, Loader2, Mail, MessageSquare, Phone, Plus, Save, Smartphone, Trash2, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { FadeIn } from "@/components/shared/fade-in";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -128,14 +128,12 @@ export default function NexxnotifyManagementPage() {
       <FadeIn>
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Link href="/console/services" className="inline-flex items-center gap-1 hover:text-foreground"><ChevronLeft className="h-4 w-4" />Services</Link>
-            </div>
+            <Breadcrumbs items={[{ label: "Platform services", href: "/console/services" }, { label: "NexxNotify" }]} />
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/10 text-warning"><Bell className="h-5 w-5" /></div>
               <div>
-                <h1 className="text-2xl font-semibold tracking-tight">Nexxnotify</h1>
-                <p className="text-sm text-muted-foreground">Global notification channels and provider configs (managed via Nexxauth).</p>
+                <h1 className="text-2xl font-semibold tracking-tight">NexxNotify</h1>
+                <p className="text-sm text-muted-foreground">Channels and providers for every organisation on this platform. Each organisation&apos;s deliveries and templates are under its own NexxNotify tab.</p>
               </div>
             </div>
           </div>

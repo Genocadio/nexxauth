@@ -20,6 +20,9 @@ import {
   User,
 } from "lucide-react";
 import { organisationsApi } from "@/api/organisations";
+import { OrgServicesSummary } from "@/components/onboarding/org-services-summary";
+import { PlatformServicesStep } from "@/components/onboarding/platform-services-step";
+import { OwnerProgress } from "@/components/setup/journey-progress";
 import { platformApi } from "@/api/platform";
 import { FormField } from "@/components/shared/form-field";
 import { SlugField } from "@/components/shared/slug-field";
@@ -36,8 +39,8 @@ import type { ClientType, UserFieldType } from "@/types/enums";
 
 /**
  * Setup wizard for an organisation that hasn't finished onboarding yet. It is
- * reached after registering a fresh platform (no org yet → step 1 creates
- * one), after creating an organisation (launched with ?org=), and is forced
+ * reached after registering a fresh platform — which first chooses the
+ * services it offers, then creates its first organisation in step 1 — after creating an organisation (launched with ?org=), and is forced
  * by the console onboarding gate whenever any organisation is incomplete.
  * Progress is persisted on the organisation (`onboardingStep` 1..7,
  * 8 = complete), so the wizard resumes exactly where the user left off.
@@ -76,6 +79,12 @@ export default function OnboardingPage() {
   // persisted onboardingStep (2 when the org was created outside the wizard).
   const step = advancedStep ?? (org ? (org.onboardingStep ?? 2) : 1);
 
+  // A fresh platform's owner first chooses its services (owner journey step
+  // 3); `?step=organisation` marks that done, so a reload keeps the place.
+  const orgCount = orgsQuery.data?.length ?? 0;
+  const firstSetup = orgCount === 0 || (orgCount === 1 && (orgsQuery.data?.[0].onboardingStep ?? 0) < 8);
+  const choosingServices = !org && orgsQuery.isSuccess && orgCount === 0 && searchParams.get("step") !== "organisation";
+
   // Completed wizard (step 8) — and fully onboarded orgs — go to the console.
   useEffect(() => {
     if (org && step >= 8) {
@@ -105,10 +114,12 @@ export default function OnboardingPage() {
           <ShieldCheck className="h-6 w-6" />
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">
-          {org ? `Set up ${org.name}` : "Set up your organisation"}
+          {choosingServices ? "Choose your services" : org ? `Set up ${org.name}` : "Set up your organisation"}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {org ? (
+          {choosingServices ? (
+            <>Which Nexx services your platform offers its organisations.</>
+          ) : org ? (
             <>
               Configuring{" "}
               <span className="font-medium text-foreground">{org.slug}</span> — you can change
@@ -123,12 +134,19 @@ export default function OnboardingPage() {
         </p>
       </div>
 
-      <StepRail current={step} />
+      {firstSetup ? (
+        <div className="flex justify-center">
+          <OwnerProgress current={choosingServices ? "Services" : "Organisation"} />
+        </div>
+      ) : null}
+      {choosingServices ? null : <StepRail current={step} />}
 
       {loading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
+      ) : choosingServices ? (
+        <PlatformServicesStep onContinue={() => router.replace(`/console/onboarding/${platformSlug}?step=organisation`)} />
       ) : step === 1 ? (
         <StepOrganisation
           platformSlug={platformSlug}
@@ -169,32 +187,40 @@ const STEPS = [
 ];
 
 function StepRail({ current }: { current: number }) {
+  const currentTitle = STEPS[current - 1]?.title;
   return (
-    <ol className="flex items-center justify-center gap-1">
-      {STEPS.map(({ title, icon: Icon }, i) => {
-        const n = i + 1;
-        const done = current > n;
-        const active = current === n;
-        return (
-          <li key={title} className="flex items-center gap-1" title={title}>
-            <span
-              className={`flex size-8 items-center justify-center rounded-full border text-xs font-medium transition-colors ${
-                done
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : active
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-input text-muted-foreground"
-              }`}
-            >
-              {done ? <Check className="size-4" /> : <Icon className="size-4" />}
-            </span>
-            {n < STEPS.length ? (
-              <span className={`h-px w-6 ${current > n ? "bg-primary" : "bg-border"}`} />
-            ) : null}
-          </li>
-        );
-      })}
-    </ol>
+    <div className="space-y-2">
+      <ol className="flex items-center justify-center gap-1" aria-label="Organisation setup steps">
+        {STEPS.map(({ title, icon: Icon }, i) => {
+          const n = i + 1;
+          const done = current > n;
+          const active = current === n;
+          return (
+            <li key={title} className="flex items-center gap-1" title={title}>
+              <span
+                className={`flex size-8 items-center justify-center rounded-full border text-xs font-medium transition-colors ${
+                  done
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : active
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-input text-muted-foreground"
+                }`}
+              >
+                {done ? <Check className="size-4" /> : <Icon className="size-4" />}
+              </span>
+              {n < STEPS.length ? (
+                <span className={`h-px w-6 ${current > n ? "bg-primary" : "bg-border"}`} />
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+      {currentTitle ? (
+        <p className="text-center text-xs text-muted-foreground">
+          Step {current} of {STEPS.length}: <span className="font-medium text-foreground">{currentTitle}</span>
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -1041,8 +1067,10 @@ function StepKeys({
           ) : null}
         </div>
 
+        <OrgServicesSummary />
+
         <div className="flex justify-end pt-2">
-          <Button onClick={() => void advance(8)}>Go to dashboard</Button>
+          <Button onClick={() => void advance(8)}>Open {org.name}</Button>
         </div>
       </CardContent>
     </Card>

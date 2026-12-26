@@ -1,5 +1,19 @@
 @AGENTS.md
 
+# Setup journeys
+
+Two fixed journeys lead into the console (`lib/setup-journey.ts`); every page
+on them shows its place with `OwnerProgress` / `InviteeProgress`
+(`components/setup/journey-progress.tsx`):
+
+- **Owner**: Account (`/register`) → Platform (`/start`) → Services
+  (`/console/onboarding/{slug}` while the platform has no organisation:
+  NexxNotify channels, NexxPay methods; `?step=organisation` marks it done) →
+  Organisation (the wizard below).
+- **Invitee**: Invitation (`/invite/{token}`) → Account (`/register` or
+  `/login` with `next=/invite/…`) → Join → Start (`/console/welcome`: role,
+  organisations, nothing to create).
+
 # Organisation onboarding wizard
 
 A fresh platform and every brand-new organisation go through a setup wizard at
@@ -20,7 +34,7 @@ client and signing keys.
 
 | Trigger | Where | Behaviour |
 |---|---|---|
-| New platform created | `hooks/use-auth.ts` `useCreatePlatform` (from `/start`, after sign-up) | redirects to `/console/onboarding/{platformSlug}` (no org yet → step 1 creates one) |
+| New platform created | `hooks/use-auth.ts` `useCreatePlatform` (from `/start`, after sign-up) | redirects to `/console/onboarding/{platformSlug}`: the platform's Services step, then step 1 creates the first org |
 | Creating an organisation | `components/organisations/organisation-dialog.tsx` | `router.push('/console/onboarding/{platformSlug}?org={slug}')` — resumes at step 2 |
 | Active org is incomplete | `components/layout/onboarding-gate.tsx` | forced redirect to `.../onboarding/{platformSlug}?org={slug}` before the page renders |
 | Any org incomplete | `app/console/organisations/page.tsx` | "Finish setting up your organisation" banner → wizard (no `?org=` → first incomplete org wins) |
@@ -54,8 +68,9 @@ organisation the user is currently working in** — it is never forced globally:
    `session-settings`.
 6. **Client** — create the first client (`WEB|ANDROID|IOS|SERVER`); the client
    id + secret (shown once) are displayed.
-7. **Keys & integration** — client id, issuer/API base and the public
-   `GET .../keys` URL; "Go to dashboard" → step 8.
+7. **Keys & integration** — client id, issuer/API base, the public
+   `GET .../keys` URL and the org's services (`OrgServicesSummary`);
+   "Open {org}" → step 8.
 
 Step 8 = complete → redirect to `/console/organisations/{org.slug}`.
 
@@ -82,10 +97,24 @@ organisation CRUD flows.
 - **Shell** (`components/layout/console-shell.tsx`): top bar (logo toggles the
   sidebar, platform switcher, ⌘K search, theme, account), a collapsible sidebar
   of platform sections (`nav-items.tsx`, ⌘B) and a bottom bar on mobile.
-- **Organisation page**: `?tab=` names one section (`users`, `sessions`,
-  `payments`…); `lib/org-sections.ts` groups sections by service — Overview,
-  NexxAuth, NexxNotify, NexxPay, Clients & settings — shown as service tabs
-  with sub-tabs. Keep `?tab=` values flat so existing links keep working.
+- **Two levels, one home per setting.** The sidebar is the *platform*:
+  Dashboard (`/console/overview`, where `/console` lands), Organisations,
+  Platform services, Platform members, Audit log.
+  Platform services (`/console/services/*`) hold only settings that apply to
+  every organisation (NexxNotify channels/providers, NexxPay methods); NexxAuth
+  has none there. Everything about one organisation lives on its page.
+- **Organisation page**: `?tab=` names one section; `lib/org-sections.ts`
+  groups sections by service and is the single source of truth for where a
+  page lives: Overview · NexxAuth (Users, Roles, Fields, Sessions with their
+  lifetimes, Keys, Sign-in & security) · NexxNotify (Deliveries, Templates) · NexxPay
+  (Payments) · Clients · Settings (Webhooks, General/danger zone). Keep `?tab=`
+  values flat so existing links keep working.
+- **Never leave the organisation from inside it**: links on an organisation's
+  page point to its own tabs (`orgSectionHref`), never to platform pages. A
+  `Breadcrumbs` trail (Organisations › org › service › page, or Platform
+  services › service) shows where you are. Phones get Service/Page pickers
+  instead of the tab rows. ⌘K (`lib/console-search.ts`) also finds pages
+  inside organisations.
 - **Theme**: monochrome tokens in `app/globals.css` (black/white primary, with
   `success`, `warning` and `destructive` for state only); Inter and Spline Sans
   Mono. Use the tokens, not Tailwind palette colours.

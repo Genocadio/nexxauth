@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { InviteeProgress, OwnerProgress } from "@/components/setup/journey-progress";
+import { isInvitationReturn } from "@/lib/setup-journey";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/shared/form-field";
@@ -59,6 +61,7 @@ function RegisterForm() {
   const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
   return (
     <AuthShell
+      progress={isInvitationReturn(next) ? <InviteeProgress current="Account" /> : <OwnerProgress current="Account" />}
       title="Create your account"
       subtitle={invitedEmail
         ? "Sign up with the email you were invited at to join the platform."

@@ -48,10 +48,16 @@ export function OrgClientsTab({ platformSlug, organisationId }: OrgClientsTabPro
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {clients.data ? `${clients.data.length} client${clients.data.length === 1 ? "" : "s"}` : "Clients"} of this organisation
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-base font-medium">
+            Clients{clients.data ? ` (${clients.data.length})` : ""}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            The apps and servers that call this organisation&apos;s APIs. A client isn&apos;t tied to one service:
+            choose under &ldquo;Services&rdquo; on each client whether it may use NexxAuth, NexxNotify or NexxPay.
+          </p>
+        </div>
         <Button size="sm" onClick={() => setCreateOpen(true)}>
           <Plus /> New client
         </Button>

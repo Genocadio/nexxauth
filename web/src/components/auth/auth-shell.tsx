@@ -7,6 +7,8 @@ interface AuthShellProps {
   subtitle?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** Where this page sits in a setup journey, shown above the title. */
+  progress?: React.ReactNode;
   /** The brand panel's text; the console's by default. */
   aside?: { heading: string; description: string; label: string };
 }
@@ -18,7 +20,7 @@ const CONSOLE_ASIDE = {
 };
 
 /** Sign-in, sign-up and invitation pages: a brand panel beside the form, as in the uiplan design. */
-export function AuthShell({ title, subtitle, children, footer, aside = CONSOLE_ASIDE }: AuthShellProps) {
+export function AuthShell({ title, subtitle, children, footer, progress, aside = CONSOLE_ASIDE }: AuthShellProps) {
   return (
     <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-2">
       <aside className="hidden flex-col justify-between border-r bg-primary p-8 text-primary-foreground lg:flex xl:p-12 dark:bg-sidebar dark:text-foreground">
@@ -49,6 +51,7 @@ export function AuthShell({ title, subtitle, children, footer, aside = CONSOLE_A
             <NexxLogo className="text-primary" />
             <span className="text-[16px] font-semibold">Nexx</span>
           </Link>
+          {progress}
           <div className="flex flex-col gap-1">
             <h1 className="text-[24px] font-semibold leading-8 tracking-[-0.4px]">{title}</h1>
             {subtitle ? <p className="text-[13px] text-muted-foreground">{subtitle}</p> : null}

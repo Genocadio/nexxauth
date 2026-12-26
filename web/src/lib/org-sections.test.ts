@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ORG_GROUPS, ORG_SECTIONS, groupOf, orgSectionHref, resolveOrgSection } from "./org-sections";
+import { ORG_GROUPS, ORG_SECTIONS, groupOf, orgSectionHref, orgSectionTrail, resolveOrgSection } from "./org-sections";
 
 describe("resolveOrgSection", () => {
   it.each([
@@ -20,12 +20,29 @@ describe("ORG_GROUPS", () => {
     expect([...placed].sort()).toEqual([...ORG_SECTIONS].sort());
   });
 
-  it("puts the auth pages under NexxAuth", () => {
-    expect(groupOf("sessions").id).toBe("nexxauth");
-    expect(groupOf("payments").id).toBe("nexxpay");
+  it.each([
+    ["sessions", "nexxauth"],
+    ["security", "nexxauth"],
+    ["notifications", "nexxnotify"],
+    ["templates", "nexxnotify"],
+    ["payments", "nexxpay"],
+    ["settings", "settings"],
+  ] as const)("puts %s under its service, %s", (section, group) => {
+    expect(groupOf(section).id).toBe(group);
   });
 });
 
 it("builds a section link from the flat tab parameter", () => {
   expect(orgSectionHref("acme", "keys")).toBe("/console/organisations/acme?tab=keys");
+});
+
+describe("orgSectionTrail", () => {
+  it.each([
+    ["overview", ["Overview"]],
+    ["payments", ["NexxPay"]],
+    ["users", ["NexxAuth", "Users"]],
+    ["templates", ["NexxNotify", "Templates"]],
+  ] as const)("names where %s sits", (section, trail) => {
+    expect(orgSectionTrail(section)).toEqual(trail);
+  });
 });

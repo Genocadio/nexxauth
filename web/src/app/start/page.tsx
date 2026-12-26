@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { OwnerProgress } from "@/components/setup/journey-progress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/shared/form-field";
@@ -39,12 +40,14 @@ export default function StartPage() {
 
   return (
     <AuthShell
+      progress={firstPlatform ? <OwnerProgress current="Platform" /> : undefined}
       title={firstPlatform ? "Create your platform" : "Create another platform"}
       subtitle="Your platform becomes the tenant that owns your organisations. You'll be its super user."
       footer={
         firstPlatform ? (
           <>
-            Invited to someone&apos;s platform? Open the invitation link you were sent.{" "}
+            Joining someone else&apos;s platform instead? Open the invitation link you were sent — there&apos;s
+            nothing to create.{" "}
             <button
               type="button"
               className="font-medium text-primary hover:underline"

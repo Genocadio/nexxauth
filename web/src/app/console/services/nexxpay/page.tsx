@@ -1,12 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
+import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { FadeIn } from "@/components/shared/fade-in";
 import { NexxpayModeBanner } from "@/components/payments/nexxpay-mode-banner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { PAYMENT_METHOD_LABELS, type PlatformPaymentMethod } from "@/api/nexxpay";
@@ -21,12 +19,11 @@ export default function NexxpayPage() {
   return (
     <div className="space-y-6">
       <FadeIn>
-        <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-          <Link href="/console/services"><ChevronLeft className="mr-1 h-4 w-4" />Services</Link>
-        </Button>
-        <h1 className="text-2xl font-semibold tracking-tight">Nexxpay</h1>
+        <Breadcrumbs items={[{ label: "Platform services", href: "/console/services" }, { label: "NexxPay" }]} />
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">NexxPay</h1>
         <p className="text-sm text-muted-foreground">
-          Choose which payment methods your organisations can use, and whether they may use their own provider accounts.
+          Which payment methods organisations on this platform can use, and whether they may use their own provider
+          accounts. Each organisation&apos;s payments are under its own NexxPay tab.
         </p>
       </FadeIn>
 

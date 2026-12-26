@@ -138,7 +138,7 @@ function TopBar({ collapsed, onToggle, onSearch }: { collapsed: boolean; onToggl
         <span className="hidden md:inline-flex">
           <SidebarToggle collapsed={collapsed} onToggle={onToggle} />
         </span>
-        <Link href="/console/organisations" className="flex shrink-0 items-center gap-2 text-primary hover:opacity-80">
+        <Link href="/console/overview" className="flex shrink-0 items-center gap-2 text-primary hover:opacity-80">
           <NexxLogo className="md:hidden" />
           <span className="hidden text-[16px] font-semibold tracking-[-0.1px] sm:inline md:inline">Nexx</span>
         </Link>

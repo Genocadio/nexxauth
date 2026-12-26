@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { InviteeProgress } from "@/components/setup/journey-progress";
+import { isInvitationReturn } from "@/lib/setup-journey";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/shared/form-field";
@@ -41,6 +43,7 @@ function LoginForm() {
 
   return (
     <AuthShell
+      progress={isInvitationReturn(next) ? <InviteeProgress current="Account" /> : undefined}
       title="Sign in to your platform"
       subtitle="Manage your platform, organisations and security policies."
       footer={

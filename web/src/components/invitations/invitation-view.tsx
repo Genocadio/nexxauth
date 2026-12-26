@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { invitationApi } from "@/api/platform";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { InviteeProgress } from "@/components/setup/journey-progress";
 import { RoleBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { useIsClient } from "@/hooks/use-is-client";
@@ -63,6 +64,7 @@ function InvitationAnswer({ token, invitation }: { token: string; invitation: In
 
   return (
     <AuthShell
+      progress={<InviteeProgress current={session ? "Join" : "Invitation"} />}
       title={`Join ${invitation.platformName}`}
       subtitle={`${invitation.invitedBy ?? "A platform admin"} invited ${invitation.email}.`}
     >

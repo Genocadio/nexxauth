@@ -15,10 +15,10 @@ export interface NavItem {
 
 /** The console's sections. An organisation's own pages are tabs on its page, not sidebar entries. */
 export const CONSOLE_NAV: NavItem[] = [
+  { href: "/console/overview", label: "Dashboard", shortLabel: "Home", icon: LayoutDashboard },
   { href: "/console/organisations", label: "Organisations", shortLabel: "Orgs", icon: Building2 },
-  { href: "/console/overview", label: "Overview", shortLabel: "Overview", icon: LayoutDashboard },
-  { href: "/console/services", label: "Services", shortLabel: "Services", icon: Boxes },
-  { href: "/console/users", label: "Members", shortLabel: "Members", icon: Users },
+  { href: "/console/services", label: "Platform services", shortLabel: "Services", icon: Boxes },
+  { href: "/console/users", label: "Platform members", shortLabel: "Members", icon: Users },
   { href: "/console/logs", label: "Audit log", shortLabel: "Audit", icon: FileText },
 ];
 
@@ -31,6 +31,7 @@ export function SidebarNav({ collapsed }: { collapsed: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Console navigation" className="flex flex-col gap-1">
+      {!collapsed ? <span className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">Platform</span> : null}
       {CONSOLE_NAV.map((item) => {
         const Icon = item.icon;
         const active = isNavActive(pathname, item.href);

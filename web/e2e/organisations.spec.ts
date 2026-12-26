@@ -103,7 +103,6 @@ test.describe("organisation management", () => {
     const org = await seedOrganisation(platform);
 
     await authedPage.goto(`/console/organisations/${org.slug}?tab=settings`);
-    await authedPage.getByRole("tab", { name: "Miscellaneous" }).click();
     await authedPage.getByRole("button", { name: "Delete organisation" }).first().click();
 
     // The action stays disabled until the exact organisation name is typed.

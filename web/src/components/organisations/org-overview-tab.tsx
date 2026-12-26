@@ -41,7 +41,9 @@ import {
   useOrgUserSummary,
 } from "@/hooks/queries";
 import { useForm } from "@/hooks/use-form";
+import { useNexxpayStatus } from "@/hooks/use-nexxpay";
 import { formatDate } from "@/lib/constants";
+import { orgSectionHref } from "@/lib/org-sections";
 import { updateOrganisationSchema } from "@/lib/validation";
 
 interface OrgOverviewTabProps {
@@ -59,6 +61,7 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
   const nexxnotify = useNexxnotifyStatus();
   const notifyAvailable = nexxnotify.data?.available === true;
   const notifyChecking = nexxnotify.isLoading;
+  const payStatus = useNexxpayStatus();
 
   const [editOpen, setEditOpen] = useState(false);
   const update = useUpdateOrganisation(platformSlug, organisationId);
@@ -76,16 +79,18 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
   if (org.isError || !org.data) return <ErrorState error={org.error ?? new Error("Organisation not found")} onRetry={() => org.refetch()} />;
 
   const data = org.data;
-  const orgBase = `/console/organisations/${data.slug}`;
+  // Every "Open" stays inside this organisation: platform-wide settings live
+  // under Platform services, reached from the sidebar.
+  const tab = (section: Parameters<typeof orgSectionHref>[1]) => orgSectionHref(data.slug, section);
 
   const services = [
     {
       id: "nexxauth",
-      name: "Nexxauth",
+      name: "NexxAuth",
       description: "Identity, authentication, users, roles, sessions, and security policies.",
       icon: ShieldCheck,
-      status: "Active" as const,
-      href: `${orgBase}?tab=users`,
+      status: "Active",
+      href: tab("users"),
       meta: [
         { label: "Users", value: String(userCount) },
         { label: "Active sessions", value: loadingSessions ? "…" : String(sessionStats.active) },
@@ -94,23 +99,25 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
     },
     {
       id: "nexxnotify",
-      name: "Nexxnotify",
-      description: "Notifications, OTP delivery, and messaging across channels. Global channel config is available only when the service is running.",
+      name: "NexxNotify",
+      description: "Codes and links sent to this organisation's users, and the templates they use.",
       icon: Bell,
-      status: (notifyChecking ? "Checking" : notifyAvailable ? "Active" : "Unavailable") as "Active" | "Unavailable" | "Checking",
-      href: notifyAvailable ? `/console/services/nexxnotify` : null,
+      status: notifyChecking ? "Checking" : notifyAvailable ? "Active" : "Unavailable",
+      href: tab("notifications"),
       meta: [],
     },
     {
       id: "nexxpay",
-      name: "Nexxpay",
-      description: "Payments, billing, and transaction management.",
+      name: "NexxPay",
+      description: "Mobile money and card payments for this organisation.",
       icon: CreditCard,
-      status: "Coming soon" as const,
-      href: null,
+      status: payStatus,
+      href: tab("payments"),
       meta: [],
     },
   ];
+
+  const activeServices = services.filter((s) => s.status === "Active" || s.status === "Sandbox").length;
 
   return (
     <div className="space-y-6">
@@ -118,12 +125,12 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
         <StatCard
           icon={Boxes}
           label="Services"
-          value={notifyAvailable ? 2 : 1}
-          sub={notifyAvailable ? "2 active · 1 coming soon" : "1 active · 1 unavailable · 1 coming soon"}
+          value={activeServices}
+          sub={`of ${services.length} services`}
         />
         <StatCard
           icon={Users}
-          label="Nexxauth users"
+          label="NexxAuth users"
           value={userCount}
           sub="in this organisation"
         />
@@ -146,13 +153,13 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Services</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Manage the Nexxserve products enabled for this organisation.
+              This organisation&apos;s view of each service. Open one to manage it here.
             </p>
           </CardHeader>
           <CardContent className="space-y-3">
             {services.map((service) => {
               const Icon = service.icon;
-              const active = service.status === "Active";
+              const active = service.status === "Active" || service.status === "Sandbox";
               return (
                 <div
                   key={service.id}
@@ -165,7 +172,7 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-medium">{service.name}</p>
-                        <Badge variant={service.status === "Active" ? "default" : service.status === "Unavailable" ? "destructive" : "secondary"}>{service.status}</Badge>
+                        <Badge variant={active ? "default" : service.status === "Unavailable" ? "destructive" : "secondary"}>{service.status}</Badge>
                       </div>
                       <p className="mt-1 text-sm text-muted-foreground">{service.description}</p>
                       {service.meta.length > 0 ? (
@@ -180,15 +187,11 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2 sm:pt-1">
-                    {service.href ? (
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={service.href}>
-                          Manage <ArrowRight className="ml-1 h-3.5 w-3.5" />
-                        </Link>
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">{service.status === "Unavailable" ? "Service unavailable" : "Not available yet"}</span>
-                    )}
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={service.href}>
+                        Open {service.name} <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
                   </div>
                 </div>
               );
@@ -216,11 +219,6 @@ export function OrgOverviewTab({ platformSlug, organisationId }: OrgOverviewTabP
             <DetailRow label="Description" value={data.description ?? "—"} />
             <DetailRow label="Login identifier" value={data.useEmailAsUsername ? "Email" : "Username"} />
             <DetailRow label="Created" value={formatDate(data.createdAt)} />
-            <div className="pt-3">
-              <Button asChild variant="ghost" size="sm" className="px-0 text-muted-foreground">
-                <Link href={`${orgBase}?tab=settings`}>Open organisation settings <ArrowRight className="ml-1 h-3.5 w-3.5" /></Link>
-              </Button>
-            </div>
           </CardContent>
         </Card>
       </div>

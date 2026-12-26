@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Boxes, CreditCard, ShieldCheck } from "lucide-react";
+import { Bell, CreditCard, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { FadeIn } from "@/components/shared/fade-in";
 import { Badge } from "@/components/ui/badge";
@@ -19,24 +19,24 @@ export default function ServicesPage() {
   const SERVICES = [
     {
       id: "nexxauth",
-      name: "Nexxauth",
-      description: "Authentication, users, roles, sessions, keys, and security policies for your organisations.",
+      name: "NexxAuth",
+      description: "Users, roles, sessions, keys and sign-in policies. It has no platform-wide settings: each organisation configures its own.",
       icon: ShieldCheck,
       status: "Active" as const,
-      href: "/console/organisations",
-      cta: "Manage organisations",
+      href: null as string | null,
+      cta: null as string | null,
       color: "text-foreground",
       disabled: false,
-      note: null as string | null,
+      note: "Configured in each organisation, under its NexxAuth tab." as string | null,
     },
     {
       id: "nexxnotify",
-      name: "Nexxnotify",
-      description: "Notifications, OTP delivery, email/SMS/WhatsApp/push messaging, and channel configuration.",
+      name: "NexxNotify",
+      description: "The channels and providers every organisation sends through: email, SMS, WhatsApp and push.",
       icon: Bell,
       status: nexxnotifyChecking ? "Checking" : nexxnotifyAvailable ? "Active" : "Unavailable",
       href: nexxnotifyAvailable ? "/console/services/nexxnotify" : null,
-      cta: nexxnotifyAvailable ? "Manage Nexxnotify" : null,
+      cta: nexxnotifyAvailable ? "Configure channels" : null,
       color: "text-foreground",
       disabled: !nexxnotifyAvailable,
       note: nexxnotifyChecking
@@ -49,12 +49,12 @@ export default function ServicesPage() {
     },
     {
       id: "nexxpay",
-      name: "Nexxpay",
-      description: "Mobile money (MTN MoMo, Airtel Money) and card payments for your organisations, managed or with their own keys.",
+      name: "NexxPay",
+      description: "Which payment methods organisations may use, and whether they may bring their own provider keys.",
       icon: CreditCard,
       status: nexxpayStatus,
       href: "/console/services/nexxpay",
-      cta: "Manage Nexxpay",
+      cta: "Configure methods",
       color: "text-foreground",
       disabled: false,
       note: null,
@@ -65,9 +65,10 @@ export default function ServicesPage() {
     <div className="space-y-6">
       <FadeIn>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Services</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Platform services</h1>
           <p className="text-sm text-muted-foreground">
-            Nexxserve products available to your organisations. Configure global service settings and open a organisation to manage service access.
+            Settings that apply to every organisation on this platform. An organisation&apos;s own users, deliveries,
+            templates and payments are managed inside that organisation.
           </p>
         </div>
       </FadeIn>
@@ -105,21 +106,6 @@ export default function ServicesPage() {
         </div>
       </FadeIn>
 
-      <FadeIn delay={0.1}>
-        <Card>
-          <CardContent className="flex items-start gap-3 p-5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Boxes className="h-4 w-4" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-sm font-medium">Organisation-level access</p>
-              <p className="text-sm text-muted-foreground">
-                Each organisation can use the services enabled for your Nexxserve workspace. Open a organisation to manage its Nexxauth setup now; Nexxnotify global channels/providers can be configured here, and Nexxpay will appear when enabled.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </FadeIn>
     </div>
   );
 }

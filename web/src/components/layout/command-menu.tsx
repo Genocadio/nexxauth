@@ -1,36 +1,37 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Building2, CornerDownLeft, Search, type LucideIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { Bell, Building2, CornerDownLeft, CreditCard, Search } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { CONSOLE_NAV } from "@/components/layout/nav-items";
 import { useOrganisations } from "@/hooks/queries";
+import { orgSlugOfPath, searchConsole, type SearchItem } from "@/lib/console-search";
 import { cn } from "@/lib/utils";
 
-interface Command {
-  id: string;
-  group: string;
-  label: string;
-  meta?: string;
-  icon: LucideIcon;
-  href: string;
-}
+/** Platform service pages, reached from Platform services rather than the sidebar. */
+const PLATFORM_SERVICE_PAGES = [
+  { href: "/console/services/nexxnotify", label: "Platform services › NexxNotify", icon: Bell },
+  { href: "/console/services/nexxpay", label: "Platform services › NexxPay", icon: CreditCard },
+];
+
+type Command = SearchItem;
 
 interface CommandMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-/** ⌘K: jump to any console page or organisation by typing part of its name. */
+/** ⌘K: jump to any console page, organisation or page inside one by typing part of its name. */
 export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const router = useRouter();
   const organisations = useOrganisations();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
 
-  const commands = useMemo<Command[]>(() => {
-    const pages = CONSOLE_NAV.map((item) => ({
+  const pathname = usePathname();
+  const fixed = useMemo<Command[]>(() => {
+    const pages = [...CONSOLE_NAV, ...PLATFORM_SERVICE_PAGES].map((item) => ({
       id: item.href,
       group: "Console",
       label: item.label,
@@ -48,10 +49,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     return [...pages, ...orgs];
   }, [organisations.data]);
 
-  const needle = query.trim().toLowerCase();
-  const matches = needle
-    ? commands.filter((c) => c.label.toLowerCase().includes(needle) || c.meta?.toLowerCase().includes(needle))
-    : commands;
+  const matches = searchConsole(fixed, organisations.data ?? [], orgSlugOfPath(pathname), query);
   const current = Math.min(selected, Math.max(matches.length - 1, 0));
 
   const close = (next: boolean) => {
