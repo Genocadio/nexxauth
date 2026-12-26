@@ -4,6 +4,7 @@ import java.util.List;
 import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.Platform;
 import com.nexxserve.nexxauth.service.notify.NexxnotifyProperties;
+import com.nexxserve.nexxauth.service.notify.NexxnotifyRelay;
 import com.nexxserve.nexxauth.service.notify.NexxnotifyTokenSigner;
 import com.nexxserve.nexxauth.service.organisation.OrganisationAccess;
 import com.nexxserve.nexxauth.service.platform.PlatformAccess;
@@ -13,7 +14,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientResponseException;
 
 import java.util.Map;
 
@@ -64,11 +64,7 @@ public class OrganisationNexxnotifyController {
                                        @PathVariable Long organisationId) {
         Organisation org = org(platformSlug, organisationId);
         ensureConfigured();
-        try {
-            return ResponseEntity.ok(restClient.get().uri(uriBuilder -> uriBuilder.path("/admin/config").queryParam("scope","tenant").queryParam("tenant_id", String.valueOf(org.getId())).build()).retrieve().body(Map.class));
-        } catch (RestClientResponseException e) {
-            return ResponseEntity.status(e.getStatusCode()).contentType(MediaType.APPLICATION_JSON).body(e.getResponseBodyAsString());
-        }
+        return NexxnotifyRelay.relay(() -> restClient.get().uri(uriBuilder -> uriBuilder.path("/admin/config").queryParam("scope","tenant").queryParam("tenant_id", String.valueOf(org.getId())).build()).retrieve().body(Map.class));
     }
 
     @PreAuthorize("@platformAccess.canManageOrganisation(#principal, #platformSlug, #organisationId)")
@@ -82,11 +78,7 @@ public class OrganisationNexxnotifyController {
         ensureConfigured();
         body.put("scope", "tenant");
         body.put("tenant_id", String.valueOf(org.getId()));
-        try {
-            return ResponseEntity.ok(restClient.put().uri("/admin/channels/{channel}", channel).body(body).retrieve().body(Map.class));
-        } catch (RestClientResponseException e) {
-            return ResponseEntity.status(e.getStatusCode()).contentType(MediaType.APPLICATION_JSON).body(e.getResponseBodyAsString());
-        }
+        return NexxnotifyRelay.relay(() -> restClient.put().uri("/admin/channels/{channel}", channel).body(body).retrieve().body(Map.class));
     }
 
     @PreAuthorize("@platformAccess.canManageOrganisation(#principal, #platformSlug, #organisationId)")
@@ -99,11 +91,7 @@ public class OrganisationNexxnotifyController {
         ensureConfigured();
         body.put("scope", "tenant");
         body.put("tenant_id", String.valueOf(org.getId()));
-        try {
-            return ResponseEntity.ok(restClient.post().uri("/admin/profiles").body(body).retrieve().body(Map.class));
-        } catch (RestClientResponseException e) {
-            return ResponseEntity.status(e.getStatusCode()).contentType(MediaType.APPLICATION_JSON).body(e.getResponseBodyAsString());
-        }
+        return NexxnotifyRelay.relay(() -> restClient.post().uri("/admin/profiles").body(body).retrieve().body(Map.class));
     }
 
     @PreAuthorize("@platformAccess.canManageOrganisation(#principal, #platformSlug, #organisationId)")
@@ -114,11 +102,7 @@ public class OrganisationNexxnotifyController {
                                            @PathVariable String id) {
         Organisation org = org(platformSlug, organisationId);
         ensureConfigured();
-        try {
-            return ResponseEntity.ok(restClient.delete().uri(uriBuilder -> uriBuilder.path("/admin/profiles/{id}").queryParam("scope","tenant").queryParam("tenant_id", String.valueOf(org.getId())).build(id)).retrieve().body(Map.class));
-        } catch (RestClientResponseException e) {
-            return ResponseEntity.status(e.getStatusCode()).contentType(MediaType.APPLICATION_JSON).body(e.getResponseBodyAsString());
-        }
+        return NexxnotifyRelay.relay(() -> restClient.delete().uri(uriBuilder -> uriBuilder.path("/admin/profiles/{id}").queryParam("scope","tenant").queryParam("tenant_id", String.valueOf(org.getId())).build(id)).retrieve().body(Map.class));
     }
 
     @PreAuthorize("@platformAccess.canManageOrganisation(#principal, #platformSlug, #organisationId)")
@@ -128,10 +112,6 @@ public class OrganisationNexxnotifyController {
                                        @PathVariable Long organisationId) {
         Organisation org = org(platformSlug, organisationId);
         ensureConfigured();
-        try {
-            return ResponseEntity.ok(restClient.get().uri("/admin/tenants/{tenantId}/policy", String.valueOf(org.getId())).retrieve().body(Map.class));
-        } catch (RestClientResponseException e) {
-            return ResponseEntity.status(e.getStatusCode()).contentType(MediaType.APPLICATION_JSON).body(e.getResponseBodyAsString());
-        }
+        return NexxnotifyRelay.relay(() -> restClient.get().uri("/admin/tenants/{tenantId}/policy", String.valueOf(org.getId())).retrieve().body(Map.class));
     }
 }
