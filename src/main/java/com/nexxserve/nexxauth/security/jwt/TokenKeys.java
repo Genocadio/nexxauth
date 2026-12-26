@@ -22,7 +22,8 @@ import java.security.GeneralSecurityException;
  *   <li>platform access tokens use the secret itself (unchanged, so existing
  *       console sessions survive the upgrade);</li>
  *   <li>organisation action tokens and login-challenge tokens use keys derived
- *       as {@code HMAC-SHA256(secret, label)} with a distinct label each.</li>
+ *       as {@code HMAC-SHA256(secret, label)} with a distinct label each;</li>
+ *   <li>system owner access tokens use their own derived key too.</li>
  * </ul>
  *
  * <p>Startup fails when the secret is shorter than 256 bits, or when the
@@ -38,10 +39,12 @@ public class TokenKeys {
     private static final int MIN_SECRET_BYTES = 32;
     private static final String ACTION_LABEL = "nexxauth/org-action-token/v1";
     private static final String CHALLENGE_LABEL = "nexxauth/org-login-challenge/v1";
+    private static final String SYSTEM_OWNER_LABEL = "nexxauth/system-owner-access/v1";
 
     private final SecretKey platformAccessKey;
     private final SecretKey actionTokenKey;
     private final SecretKey loginChallengeKey;
+    private final SecretKey systemOwnerKey;
     private final byte[] secretMaterial;
 
     public TokenKeys(JwtProperties properties, Environment environment) {
@@ -65,6 +68,7 @@ public class TokenKeys {
         this.platformAccessKey = Keys.hmacShaKeyFor(material);
         this.actionTokenKey = Keys.hmacShaKeyFor(derive(material, ACTION_LABEL));
         this.loginChallengeKey = Keys.hmacShaKeyFor(derive(material, CHALLENGE_LABEL));
+        this.systemOwnerKey = Keys.hmacShaKeyFor(derive(material, SYSTEM_OWNER_LABEL));
         this.secretMaterial = material.clone();
     }
 
@@ -87,6 +91,11 @@ public class TokenKeys {
     /** Key of organisation login-challenge tokens (2FA / verify at login). */
     public SecretKey loginChallengeKey() {
         return loginChallengeKey;
+    }
+
+    /** Key of system owner access tokens (never valid as a platform or org token). */
+    public SecretKey systemOwnerKey() {
+        return systemOwnerKey;
     }
 
     private static byte[] derive(byte[] material, String label) {

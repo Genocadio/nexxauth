@@ -1,0 +1,89 @@
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { SystemApiError, systemApi } from "@/api/system";
+import { getErrorMessage } from "@/types/errors";
+
+const KEYS = {
+  overview: ["system", "overview"] as const,
+  platforms: ["system", "platforms"] as const,
+  platform: (slug: string) => ["system", "platform", slug] as const,
+  notify: ["system", "nexxnotify"] as const,
+};
+
+function isExpired(error: unknown): boolean {
+  return error instanceof SystemApiError && error.status === 401;
+}
+
+/** Sends the owner back to sign-in as soon as any owner request finds the session over. */
+export function useReturnToSignInWhenExpired() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const expired = () => router.replace("/system/sign-in");
+    const unsubscribeQueries = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && isExpired(event.query.state.error)) expired();
+    });
+    const unsubscribeMutations = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === "updated" && isExpired(event.mutation?.state.error)) expired();
+    });
+    return () => {
+      unsubscribeQueries();
+      unsubscribeMutations();
+    };
+  }, [queryClient, router]);
+}
+
+export function useSystemMe() {
+  // Re-checked every minute, so an expired session is noticed without a click.
+  return useQuery({ queryKey: ["system", "me"], queryFn: systemApi.me, retry: false, refetchInterval: 60_000 });
+}
+
+export function useSystemOverview() {
+  return useQuery({ queryKey: KEYS.overview, queryFn: systemApi.overview });
+}
+
+export function useSystemPlatforms() {
+  return useQuery({ queryKey: KEYS.platforms, queryFn: systemApi.platforms });
+}
+
+export function useSystemPlatform(slug: string) {
+  return useQuery({ queryKey: KEYS.platform(slug), queryFn: () => systemApi.platform(slug) });
+}
+
+export function useSystemNotifyConfig() {
+  return useQuery({ queryKey: KEYS.notify, queryFn: systemApi.notifyConfig, retry: false });
+}
+
+/**
+ * A change to one platform: reloads that platform and the list afterwards,
+ * and reports the outcome. `done` is the success message.
+ */
+export function usePlatformChange<V>(slug: string, change: (vars: V) => Promise<unknown>, done: (vars: V) => string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess: async (_data, vars) => {
+      toast.success(done(vars));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: KEYS.platform(slug) }),
+        queryClient.invalidateQueries({ queryKey: KEYS.platforms }),
+      ]);
+    },
+    onError: (e) => toast.error(getErrorMessage(e)),
+  });
+}
+
+/** A change to the shared NexxNotify setup; reloads it afterwards. */
+export function useNotifyChange<V>(change: (vars: V) => Promise<unknown>, done: (vars: V) => string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess: async (_data, vars) => {
+      toast.success(done(vars));
+      await queryClient.invalidateQueries({ queryKey: KEYS.notify });
+    },
+    onError: (e) => toast.error(getErrorMessage(e)),
+  });
+}

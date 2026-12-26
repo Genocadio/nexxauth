@@ -613,165 +613,10 @@
         }
       }
     },
-    "/{platformSlug}/services/nexxnotify/admin/tenants/{tenantId}/policy" : {
-      "get" : {
-        "tags" : [ "nexxnotify-admin-controller" ],
-        "operationId" : "getTenantPolicy",
-        "parameters" : [ {
-          "name" : "platformSlug",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "tenantId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "object"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "No valid token, or an unknown or disabled client.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
+    "/{platformSlug}/services/nexxnotify/channels/{channel}" : {
       "put" : {
-        "tags" : [ "nexxnotify-admin-controller" ],
-        "operationId" : "putTenantPolicy",
-        "parameters" : [ {
-          "name" : "platformSlug",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "tenantId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "object"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "No valid token, or an unknown or disabled client.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/{platformSlug}/services/nexxnotify/admin/channels/{channel}" : {
-      "put" : {
-        "tags" : [ "nexxnotify-admin-controller" ],
-        "operationId" : "putChannel",
+        "tags" : [ "platform-services-controller" ],
+        "operationId" : "setChannel",
         "parameters" : [ {
           "name" : "platformSlug",
           "in" : "path",
@@ -784,15 +629,15 @@
           "in" : "path",
           "required" : true,
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "WHATSAPP", "PUSH" ]
           }
         } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
+                "$ref" : "#/components/schemas/EnabledRequest"
               }
             }
           },
@@ -804,7 +649,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "object"
+                  "$ref" : "#/components/schemas/PlatformServicesResponse"
                 }
               }
             }
@@ -1119,7 +964,7 @@
     "/{platformSlug}/organisations/{organisationId}/nexxnotify/channels/{channel}" : {
       "put" : {
         "tags" : [ "organisation-nexxnotify-controller" ],
-        "operationId" : "putChannel_1",
+        "operationId" : "putChannel",
         "parameters" : [ {
           "name" : "platformSlug",
           "in" : "path",
@@ -1164,6 +1009,413 @@
                 }
               }
             }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/services/nexxnotify/channels/{channel}" : {
+      "put" : {
+        "tags" : [ "system-nexxnotify-controller" ],
+        "operationId" : "setChannel_1",
+        "parameters" : [ {
+          "name" : "channel",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "WHATSAPP", "PUSH" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnabledRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/platforms/{slug}/services/{service}" : {
+      "put" : {
+        "tags" : [ "system-platform-controller" ],
+        "operationId" : "setService",
+        "parameters" : [ {
+          "name" : "slug",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "service",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NEXXNOTIFY", "NEXXPAY" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnabledRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformServicesResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/platforms/{slug}/orgs/{organisationId}/clients/{clientId}" : {
+      "put" : {
+        "tags" : [ "system-platform-controller" ],
+        "operationId" : "setClientEnabled",
+        "parameters" : [ {
+          "name" : "slug",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "organisationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "clientId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnabledRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/platforms/{slug}/notify-channels/{channel}" : {
+      "put" : {
+        "tags" : [ "system-platform-controller" ],
+        "operationId" : "setChannelAccess",
+        "parameters" : [ {
+          "name" : "slug",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "channel",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "WHATSAPP", "PUSH" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChannelAccessRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformServicesResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/platforms/{slug}/members/{userId}" : {
+      "put" : {
+        "tags" : [ "system-platform-controller" ],
+        "operationId" : "setMemberEnabled",
+        "parameters" : [ {
+          "name" : "slug",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnabledRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           },
           "400" : {
             "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
@@ -4166,160 +4418,6 @@
         }
       }
     },
-    "/{platformSlug}/services/nexxnotify/admin/test-send" : {
-      "post" : {
-        "tags" : [ "nexxnotify-admin-controller" ],
-        "operationId" : "testSend",
-        "parameters" : [ {
-          "name" : "platformSlug",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "object"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "No valid token, or an unknown or disabled client.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/{platformSlug}/services/nexxnotify/admin/profiles" : {
-      "post" : {
-        "tags" : [ "nexxnotify-admin-controller" ],
-        "operationId" : "upsertProfile",
-        "parameters" : [ {
-          "name" : "platformSlug",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "object"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "No valid token, or an unknown or disabled client.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/{platformSlug}/organisations/{organisationId}/webhooks/test" : {
       "post" : {
         "tags" : [ "Webhooks" ],
@@ -4850,7 +4948,7 @@
     "/{platformSlug}/organisations/{organisationId}/nexxnotify/profiles" : {
       "post" : {
         "tags" : [ "organisation-nexxnotify-controller" ],
-        "operationId" : "upsertProfile_1",
+        "operationId" : "upsertProfile",
         "parameters" : [ {
           "name" : "platformSlug",
           "in" : "path",
@@ -4885,6 +4983,413 @@
               "*/*" : {
                 "schema" : {
                   "type" : "object"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/sign-in" : {
+      "post" : {
+        "tags" : [ "system-auth-controller" ],
+        "operationId" : "signIn",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SystemSignInRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SystemSessionResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/setup" : {
+      "post" : {
+        "tags" : [ "system-auth-controller" ],
+        "operationId" : "setUp",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SystemSetupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SystemSessionResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/services/nexxnotify/test-send" : {
+      "post" : {
+        "tags" : [ "system-nexxnotify-controller" ],
+        "operationId" : "testSend",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NotifyTestSendRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/services/nexxnotify/profiles" : {
+      "post" : {
+        "tags" : [ "system-nexxnotify-controller" ],
+        "operationId" : "saveProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NotifyProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/platforms/{slug}/orgs/{organisationId}/rotate-key" : {
+      "post" : {
+        "tags" : [ "system-platform-controller" ],
+        "operationId" : "rotateKey",
+        "parameters" : [ {
+          "name" : "slug",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "organisationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/me/password" : {
+      "post" : {
+        "tags" : [ "system-auth-controller" ],
+        "operationId" : "changePassword_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SystemPasswordChangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SystemSessionResponse"
                 }
               }
             }
@@ -5413,7 +5918,7 @@
     "/auth/me/password" : {
       "post" : {
         "tags" : [ "auth-controller" ],
-        "operationId" : "changePassword_1",
+        "operationId" : "changePassword_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9307,6 +9812,72 @@
         }
       }
     },
+    "/{platformSlug}/services" : {
+      "get" : {
+        "tags" : [ "platform-services-controller" ],
+        "operationId" : "services",
+        "parameters" : [ {
+          "name" : "platformSlug",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformServicesResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/{platformSlug}/services/nexxpay/config" : {
       "get" : {
         "tags" : [ "nexxpay-admin-controller" ],
@@ -9392,87 +9963,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/NexxnotifyStatusResponse"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "No valid token, or an unknown or disabled client.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/{platformSlug}/services/nexxnotify/admin/config" : {
-      "get" : {
-        "tags" : [ "nexxnotify-admin-controller" ],
-        "operationId" : "getConfig",
-        "parameters" : [ {
-          "name" : "platformSlug",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "scope",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "default" : "global"
-          }
-        }, {
-          "name" : "tenant_id",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "object"
                 }
               }
             }
@@ -10237,7 +10727,7 @@
     "/{platformSlug}/organisations/{organisationId}/nexxnotify/config" : {
       "get" : {
         "tags" : [ "organisation-nexxnotify-controller" ],
-        "operationId" : "getConfig_1",
+        "operationId" : "getConfig",
         "parameters" : [ {
           "name" : "platformSlug",
           "in" : "path",
@@ -10261,6 +10751,310 @@
               "*/*" : {
                 "schema" : {
                   "type" : "object"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/services/nexxnotify/config" : {
+      "get" : {
+        "tags" : [ "system-nexxnotify-controller" ],
+        "operationId" : "config_2",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/platforms" : {
+      "get" : {
+        "tags" : [ "system-platform-controller" ],
+        "operationId" : "list_13",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SystemPlatformSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/platforms/{slug}" : {
+      "get" : {
+        "tags" : [ "system-platform-controller" ],
+        "operationId" : "detail",
+        "parameters" : [ {
+          "name" : "slug",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SystemPlatformDetail"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/overview" : {
+      "get" : {
+        "tags" : [ "system-platform-controller" ],
+        "operationId" : "overview",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SystemOverviewResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/me" : {
+      "get" : {
+        "tags" : [ "system-auth-controller" ],
+        "operationId" : "me_2",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
                 }
               }
             }
@@ -10999,9 +11793,9 @@
         }
       }
     },
-    "/{platformSlug}/services/nexxnotify/admin/profiles/{id}" : {
+    "/{platformSlug}/organisations/{organisationId}/nexxnotify/profiles/{id}" : {
       "delete" : {
-        "tags" : [ "nexxnotify-admin-controller" ],
+        "tags" : [ "organisation-nexxnotify-controller" ],
         "operationId" : "deleteProfile",
         "parameters" : [ {
           "name" : "platformSlug",
@@ -11011,24 +11805,17 @@
             "type" : "string"
           }
         }, {
-          "name" : "id",
+          "name" : "organisationId",
           "in" : "path",
           "required" : true,
           "schema" : {
-            "type" : "string"
+            "type" : "integer",
+            "format" : "int64"
           }
         }, {
-          "name" : "scope",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "default" : "global"
-          }
-        }, {
-          "name" : "tenant_id",
-          "in" : "query",
-          "required" : false,
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
           "schema" : {
             "type" : "string"
           }
@@ -11087,26 +11874,11 @@
         }
       }
     },
-    "/{platformSlug}/organisations/{organisationId}/nexxnotify/profiles/{id}" : {
+    "/system/services/nexxnotify/profiles/{id}" : {
       "delete" : {
-        "tags" : [ "organisation-nexxnotify-controller" ],
+        "tags" : [ "system-nexxnotify-controller" ],
         "operationId" : "deleteProfile_1",
         "parameters" : [ {
-          "name" : "platformSlug",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "organisationId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        }, {
           "name" : "id",
           "in" : "path",
           "required" : true,
@@ -11452,6 +12224,52 @@
         },
         "required" : [ "allowByok", "enabled", "method", "offered" ]
       },
+      "EnabledRequest" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled" ]
+      },
+      "PlatformNotifyChannelResponse" : {
+        "type" : "object",
+        "properties" : {
+          "channel" : {
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "WHATSAPP", "PUSH" ]
+          },
+          "allowed" : {
+            "type" : "boolean"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "usable" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "allowed", "channel", "enabled", "usable" ]
+      },
+      "PlatformServicesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "nexxnotifyEnabled" : {
+            "type" : "boolean"
+          },
+          "nexxpayEnabled" : {
+            "type" : "boolean"
+          },
+          "notifyChannels" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlatformNotifyChannelResponse"
+            }
+          }
+        },
+        "required" : [ "nexxnotifyEnabled", "nexxpayEnabled", "notifyChannels" ]
+      },
       "UpdateOrganisationPaymentMethodRequest" : {
         "type" : "object",
         "properties" : {
@@ -11510,6 +12328,15 @@
           }
         },
         "required" : [ "credentials" ]
+      },
+      "ChannelAccessRequest" : {
+        "type" : "object",
+        "properties" : {
+          "allowed" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "allowed" ]
       },
       "CreateOrganisationRequest" : {
         "type" : "object",
@@ -12675,6 +13502,132 @@
           }
         },
         "required" : [ "note" ]
+      },
+      "SystemSignInRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "minLength" : 1
+          },
+          "password" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email", "password" ]
+      },
+      "SystemSessionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "email" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "accessToken", "email", "expiresIn" ]
+      },
+      "SystemSetupRequest" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "password" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 12
+          }
+        },
+        "required" : [ "password", "token" ]
+      },
+      "NotifyTestSendRequest" : {
+        "type" : "object",
+        "properties" : {
+          "channel" : {
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "WHATSAPP", "PUSH" ]
+          },
+          "to" : {
+            "type" : "string",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "subject" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "body" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "channel", "to" ]
+      },
+      "NotifyProfileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "channel" : {
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "WHATSAPP", "PUSH" ]
+          },
+          "provider" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[a-z0-9_-]{1,40}"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "config" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "isDefault" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "channel", "config", "name", "provider" ]
+      },
+      "SystemPasswordChangeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "currentPassword" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 0
+          },
+          "newPassword" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 12
+          }
+        },
+        "required" : [ "currentPassword", "newPassword" ]
       },
       "CreatePlatformRequest" : {
         "type" : "object",
@@ -14328,6 +15281,183 @@
           }
         },
         "required" : [ "currencies", "enabled", "methods", "sandbox" ]
+      },
+      "SystemPlatformSummary" : {
+        "type" : "object",
+        "properties" : {
+          "slug" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "organisations" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "members" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "organisationUsers" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clients" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nexxnotifyEnabled" : {
+            "type" : "boolean"
+          },
+          "nexxpayEnabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "clients", "createdAt", "members", "name", "nexxnotifyEnabled", "nexxpayEnabled", "organisationUsers", "organisations", "slug" ]
+      },
+      "SystemClientSummary" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "WEB", "ANDROID", "IOS", "SERVER" ]
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled", "id", "name", "type" ]
+      },
+      "SystemOrganisationSummary" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "users" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clients" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SystemClientSummary"
+            }
+          }
+        },
+        "required" : [ "clients", "id", "name", "slug", "users" ]
+      },
+      "SystemPlatformDetail" : {
+        "type" : "object",
+        "properties" : {
+          "summary" : {
+            "$ref" : "#/components/schemas/SystemPlatformSummary"
+          },
+          "services" : {
+            "$ref" : "#/components/schemas/PlatformServicesResponse"
+          },
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SystemPlatformMember"
+            }
+          },
+          "organisations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SystemOrganisationSummary"
+            }
+          }
+        },
+        "required" : [ "members", "organisations", "services", "summary" ]
+      },
+      "SystemPlatformMember" : {
+        "type" : "object",
+        "properties" : {
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "firstName" : {
+            "type" : [ "string", "null" ]
+          },
+          "lastName" : {
+            "type" : [ "string", "null" ]
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "SUPER_USER", "READ_ONLY" ]
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "email", "enabled", "firstName", "lastName", "role", "userId" ]
+      },
+      "SystemOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "platforms" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "organisations" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "platformUsers" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "organisationUsers" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clients" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "notificationsLast24h" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "paymentsLast24h" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "nexxnotifyConfigured" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "clients", "nexxnotifyConfigured", "notificationsLast24h", "organisationUsers", "organisations", "paymentsLast24h", "platformUsers", "platforms" ]
       },
       "SlugCandidate" : {
         "type" : "object",

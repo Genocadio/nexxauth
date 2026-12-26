@@ -12,6 +12,7 @@ import com.nexxserve.nexxauth.repository.PlatformUserRepository;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.service.audit.LogService;
 import com.nexxserve.nexxauth.util.Slugs;
+import com.nexxserve.nexxauth.security.system.SystemJwtAuthenticationFilter;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -57,10 +58,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.logService = logService;
     }
 
-    /** Actuator calls carry no platform token (a metrics scrape sends its own bearer secret). */
+    /** Actuator calls carry no platform token (a metrics scrape sends its own bearer secret),
+     * and the system owner API accepts only owner tokens. */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getRequestURI().startsWith(request.getContextPath() + "/actuator/");
+        return request.getRequestURI().startsWith(request.getContextPath() + "/actuator/")
+                || SystemJwtAuthenticationFilter.isSystemPath(request);
     }
 
     @Override

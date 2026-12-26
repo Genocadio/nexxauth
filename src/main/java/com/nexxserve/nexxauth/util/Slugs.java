@@ -18,7 +18,7 @@ public final class Slugs {
     /** Root paths of the API that are not platforms ({@code /auth},
      * {@code /platforms}, ...): no platform may take one as its slug. */
     private static final Set<String> RESERVED_PLATFORM_SLUGS = Set.of(
-            "auth", "platforms", "invitations", "slug-suggestions", "health", "users", "error", "actuator", "v3", "integrations");
+            "auth", "platforms", "invitations", "slug-suggestions", "health", "users", "error", "actuator", "v3", "integrations", "system");
 
     private Slugs() {
     }

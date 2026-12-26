@@ -40,11 +40,8 @@ export const endpoints = {
 
   services: (platformSlug: string) => ({
     nexxnotifyStatus: `${API_BASE_URL}/${platformSlug}/services/nexxnotify/status`,
-    nexxnotifyAdminConfig: `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/config`,
-    nexxnotifyAdminChannel: (channel: string) => `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/channels/${channel}`,
-    nexxnotifyAdminProfiles: `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/profiles`,
-    nexxnotifyAdminProfile: (id: string) => `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/profiles/${id}`,
-    nexxnotifyTenantPolicy: (tenantId: string) => `${API_BASE_URL}/${platformSlug}/services/nexxnotify/admin/tenants/${tenantId}/policy`,
+    overview: `${API_BASE_URL}/${platformSlug}/services`,
+    notifyChannel: (channel: string) => `${API_BASE_URL}/${platformSlug}/services/nexxnotify/channels/${channel}`,
     nexxpayConfig: `${API_BASE_URL}/${platformSlug}/services/nexxpay/config`,
     nexxpayMethod: (method: string) => `${API_BASE_URL}/${platformSlug}/services/nexxpay/methods/${method}`,
   }),

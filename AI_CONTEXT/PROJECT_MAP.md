@@ -16,7 +16,7 @@
 ## Frontend Console (`web/`)
 | Path | Responsibility | Key Files |
 |---|---|---|
-| `web/src/app/` | Next.js 16 App Router pages | `/login`, `/register`, `/start`, `/invite/[token]`, `/console/*` (`overview`, `organisations`, `onboarding/[platformSlug]`, `services`, `users`, `logs`, `profile`, `welcome`), `/org/[platformSlug]`, `/docs/[platformSlug]` |
+| `web/src/app/` | Next.js 16 App Router pages | `/login`, `/register`, `/start`, `/invite/[token]`, `/console/*` (`overview`, `organisations`, `onboarding/[platformSlug]`, `services`, `users`, `logs`, `profile`, `welcome`), `/org/[platformSlug]`, `/docs/[platformSlug]`, `/system/*` (owner: `sign-in`, `setup`, platforms, `nexxnotify`, `api/*`) |
 | `web/src/components/` | UI components by domain | `layout/` (`console-shell.tsx`, `onboarding-gate.tsx`, `nav-items.tsx`), `auth/`, `landing/`, `org/`, `organisations/`, `payments/`, `setup/`, `shared/`, `ui/` |
 | `web/src/api/`, `hooks/`, `store/` | API client, React Query hooks, Redux Toolkit state | `hooks/use-auth.ts`, `store/` |
 | `web/src/lib/` | Pure domain/navigation/validation helpers | `setup-journey.ts`, `org-sections.ts`, `console-search.ts`, `validation.ts` |

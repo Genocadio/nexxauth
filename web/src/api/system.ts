@@ -1,0 +1,94 @@
+import type { Schemas } from "@/types/schema";
+import { notifyApiName, type NotifyChannel } from "@/lib/notify-channels";
+
+export type SystemOverview = Schemas["SystemOverviewResponse"];
+export type SystemPlatform = Schemas["SystemPlatformSummary"];
+export type SystemPlatformDetail = Schemas["SystemPlatformDetail"];
+export type PlatformServices = Schemas["PlatformServicesResponse"];
+export type PlatformServiceName = "NEXXNOTIFY" | "NEXXPAY";
+
+/** A NexxNotify provider account, as NexxNotify returns it (secrets masked). */
+export type NotifyProfile = {
+  id: string;
+  scope: "global" | "tenant";
+  tenant_id?: string | null;
+  channel: "email" | "sms" | "whatsapp" | "push";
+  provider: string;
+  name: string;
+  config: Record<string, string>;
+  enabled: boolean;
+  is_default: boolean;
+};
+export type NotifyProviderCatalog = { id: string; name: string; channels: string[]; fields: string[] };
+export type NotifyConfigSnapshot = {
+  channels: { channel: string; enabled: boolean }[];
+  profiles: NotifyProfile[];
+  provider_catalog: NotifyProviderCatalog[];
+};
+
+/** Raised for any refused owner API call; 401 means the session is over (the console frame then returns to sign-in). */
+export class SystemApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+/**
+ * The system owner API, through the console's own /system/api routes: the
+ * session token stays in an httpOnly cookie and never reaches this code.
+ */
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/system/api${path}`, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: "same-origin",
+  });
+  const text = await res.text();
+  const data: unknown = text ? JSON.parse(text) : undefined;
+  if (!res.ok) {
+    const message = (data as { message?: string; error?: string } | undefined);
+    throw new SystemApiError(message?.message ?? message?.error ?? `Request failed (${res.status})`, res.status);
+  }
+  return data as T;
+}
+
+export const systemApi = {
+  signIn: (email: string, password: string) => call<{ email: string }>("POST", "/sign-in", { email, password }),
+  setUp: (token: string, password: string) => call<{ email: string }>("POST", "/setup", { token, password }),
+  signOut: () => call<void>("POST", "/sign-out"),
+  me: () => call<{ email: string }>("GET", "/me"),
+
+  overview: () => call<SystemOverview>("GET", "/overview"),
+  platforms: () => call<SystemPlatform[]>("GET", "/platforms"),
+  platform: (slug: string) => call<SystemPlatformDetail>("GET", `/platforms/${encodeURIComponent(slug)}`),
+  setService: (slug: string, service: PlatformServiceName, enabled: boolean) =>
+    call<PlatformServices>("PUT", `/platforms/${encodeURIComponent(slug)}/services/${service}`, { enabled }),
+  setChannelAccess: (slug: string, channel: NotifyChannel, allowed: boolean) =>
+    call<PlatformServices>("PUT", `/platforms/${encodeURIComponent(slug)}/notify-channels/${channel}`, { allowed }),
+  setMemberEnabled: (slug: string, userId: number, enabled: boolean) =>
+    call<void>("PUT", `/platforms/${encodeURIComponent(slug)}/members/${userId}`, { enabled }),
+  setClientEnabled: (slug: string, orgId: number, clientId: number, enabled: boolean) =>
+    call<void>("PUT", `/platforms/${encodeURIComponent(slug)}/orgs/${orgId}/clients/${clientId}`, { enabled }),
+  rotateKey: (slug: string, orgId: number) =>
+    call<void>("POST", `/platforms/${encodeURIComponent(slug)}/orgs/${orgId}/rotate-key`),
+
+  notifyConfig: () => call<NotifyConfigSnapshot>("GET", "/services/nexxnotify/config"),
+  setNotifyChannel: (channel: NotifyChannel, enabled: boolean) =>
+    call<unknown>("PUT", `/services/nexxnotify/channels/${channel}`, { enabled }),
+  saveNotifyProfile: (profile: NotifyProfile) =>
+    call<unknown>("POST", "/services/nexxnotify/profiles", {
+      id: profile.id || undefined,
+      channel: profile.channel.toUpperCase(),
+      provider: profile.provider,
+      name: profile.name,
+      config: profile.config,
+      enabled: profile.enabled,
+      isDefault: profile.is_default,
+    }),
+  deleteNotifyProfile: (id: string) => call<unknown>("DELETE", `/services/nexxnotify/profiles/${encodeURIComponent(id)}`),
+  testSend: (channel: NotifyChannel, to: string) =>
+    call<{ status: string; error?: string }>("POST", "/services/nexxnotify/test-send", {
+      channel, to, subject: "NexxNotify test", body: `NexxNotify ${notifyApiName(channel)} test`,
+    }),
+};

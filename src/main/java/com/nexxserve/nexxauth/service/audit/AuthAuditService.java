@@ -58,6 +58,19 @@ public class AuthAuditService {
     public static final String PLATFORM_TOKEN_REUSE = "PLATFORM_TOKEN_REUSE";
     public static final String PLATFORM_DISABLED = "PLATFORM_DISABLED";
 
+    /** System owner events. */
+    public static final String SYSTEM_OWNER_SIGN_IN = "SYSTEM_OWNER_SIGN_IN";
+    public static final String SYSTEM_OWNER_SIGN_IN_FAILURE = "SYSTEM_OWNER_SIGN_IN_FAILURE";
+    public static final String SYSTEM_OWNER_SETUP = "SYSTEM_OWNER_SETUP";
+    public static final String SYSTEM_OWNER_PASSWORD_CHANGED = "SYSTEM_OWNER_PASSWORD_CHANGED";
+    public static final String SYSTEM_SERVICE_CHANGED = "SYSTEM_SERVICE_CHANGED";
+    public static final String SYSTEM_NOTIFY_CHANNEL_CHANGED = "SYSTEM_NOTIFY_CHANNEL_CHANGED";
+    public static final String SYSTEM_PLATFORM_USER_CHANGED = "SYSTEM_PLATFORM_USER_CHANGED";
+    public static final String SYSTEM_CLIENT_CHANGED = "SYSTEM_CLIENT_CHANGED";
+    public static final String SYSTEM_KEY_ROTATED = "SYSTEM_KEY_ROTATED";
+    public static final String SYSTEM_NEXXNOTIFY_CHANGED = "SYSTEM_NEXXNOTIFY_CHANGED";
+    public static final String NOTIFY_CHANNEL_CHANGED = "NOTIFY_CHANNEL_CHANGED";
+
     /** Organisation auth events. */
     public static final String ORG_REGISTER = "ORG_REGISTER";
     public static final String ORG_REGISTER_FAILURE = "ORG_REGISTER_FAILURE";

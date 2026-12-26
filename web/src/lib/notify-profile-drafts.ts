@@ -1,4 +1,4 @@
-import type { NotifyProfile } from "@/api/services";
+import type { NotifyProfile } from "@/api/system";
 
 /**
  * Unsaved changes to Nexxnotify provider configs, kept apart from the configs

@@ -36,6 +36,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final String REFRESH_PATH = "/auth/refresh";
     private static final String SUGGESTIONS_PATH = "/slug-suggestions";
     private static final String CREATE_PLATFORM_PATH = "/platforms";
+    /** System owner sign-in and first-password setup (one-time token). */
+    private static final String SYSTEM_SIGN_IN_PATH = "/system/sign-in";
+    private static final String SYSTEM_SETUP_PATH = "/system/setup";
     /** Invitation links: opening and answering one checks its secret token. */
     private static final Pattern INVITATION_TOKEN_PATH =
             Pattern.compile("^/invitations/(preview|accept|decline)$");
@@ -97,7 +100,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private RateLimitProperties.Limit limitFor(String path) {
-        if (LOGIN_PATH.equals(path) || isOrgAuth(path, "login")) {
+        if (LOGIN_PATH.equals(path) || isOrgAuth(path, "login") || SYSTEM_SIGN_IN_PATH.equals(path)) {
             return properties.getLogin();
         }
         if (REGISTER_PATH.equals(path) || isOrgAuth(path, "register")) {
@@ -112,7 +115,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (CREATE_PLATFORM_PATH.equals(path)) {
             return properties.getRegister();
         }
-        if (INVITATION_TOKEN_PATH.matcher(path).matches()) {
+        if (SYSTEM_SETUP_PATH.equals(path) || INVITATION_TOKEN_PATH.matcher(path).matches()) {
             return properties.getVerificationVerify();
         }
         if (INVITATION_SEND_PATH.matcher(path).matches()) {

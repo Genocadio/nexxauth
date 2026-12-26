@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NotifyProfile } from "@/api/services";
+import type { NotifyProfile } from "@/api/system";
 import {
   NO_DRAFTS,
   addDraftProfile,

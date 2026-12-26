@@ -67,26 +67,15 @@ export function useNexxnotifyStatus() {
   });
 }
 
-export function useNexxnotifyConfig(params?: { scope?: "global" | "tenant"; tenant_id?: string }) {
+/** The services the system owner left on for this platform, and its NexxNotify channels. */
+export function usePlatformServices() {
   const platformSlug = usePlatformSlug();
   return useQuery({
-    queryKey: ["services", "nexxnotify", "config", platformSlug, params?.scope ?? "global", params?.tenant_id ?? ""],
-    queryFn: () => servicesApi.getNexxnotifyConfig(platformSlug!, params),
-    enabled: !!platformSlug && (params?.scope !== "tenant" || Boolean(params?.tenant_id)),
-    retry: false,
+    queryKey: ["services", "platform", platformSlug],
+    queryFn: () => servicesApi.platformServices(platformSlug!),
+    enabled: !!platformSlug,
   });
 }
-
-export function useNexxnotifyTenantPolicy(tenantId: string | undefined) {
-  const platformSlug = usePlatformSlug();
-  return useQuery({
-    queryKey: ["services", "nexxnotify", "tenant-policy", platformSlug, tenantId ?? ""],
-    queryFn: () => servicesApi.getTenantNotifyPolicy(platformSlug!, tenantId!),
-    enabled: !!platformSlug && !!tenantId,
-    retry: false,
-  });
-}
-
 
 export function useOrganisations() {
   const slug = usePlatformSlug();

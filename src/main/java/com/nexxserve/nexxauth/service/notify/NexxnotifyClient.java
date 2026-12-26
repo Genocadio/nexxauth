@@ -25,6 +25,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Map;
+import com.nexxserve.nexxauth.entity.NotifyChannel;
+import com.nexxserve.nexxauth.service.platform.PlatformServicePolicy;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
@@ -57,6 +59,7 @@ public class NexxnotifyClient {
     private volatile boolean lastHealthOk = false;
     private final AtomicBoolean healthCheckRunning = new AtomicBoolean();
     private final Semaphore sendSlots;
+    private PlatformServicePolicy servicePolicy;
     private final OperationsMetrics metrics;
 
     public NexxnotifyClient(RestClient.Builder builder, NexxnotifyProperties properties) {
@@ -211,11 +214,30 @@ public class NexxnotifyClient {
             throw new NotificationSendException(NotificationFailureCode.SERVICE_UNAVAILABLE,
                     "The verification service is not configured; this feature is unavailable");
         }
+        requireChannelOpen(organisation, channel);
         acquireSendSlot();
         try {
             return send(organisation, delivery, channel, identifier, variables);
         } finally {
             sendSlots.release();
+        }
+    }
+
+    /** Set by Spring; unit tests that build the client by hand leave every channel open. */
+    @Autowired(required = false)
+    void setServicePolicy(PlatformServicePolicy servicePolicy) {
+        this.servicePolicy = servicePolicy;
+    }
+
+    /** Refuses a send the system owner or the platform has switched off. */
+    private void requireChannelOpen(Organisation organisation, VerificationChannel channel) {
+        if (servicePolicy == null || organisation == null || organisation.getPlatform() == null) {
+            return;
+        }
+        NotifyChannel notifyChannel = NotifyChannel.of(channel);
+        if (!servicePolicy.channelUsable(organisation.getPlatform().getId(), notifyChannel)) {
+            throw new NotificationSendException(NotificationFailureCode.SERVICE_UNAVAILABLE,
+                    "Sending by " + notifyChannel.apiName() + " is turned off for this platform");
         }
     }
 

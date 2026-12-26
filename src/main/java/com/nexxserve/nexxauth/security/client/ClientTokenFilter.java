@@ -23,6 +23,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import com.nexxserve.nexxauth.security.system.SystemJwtAuthenticationFilter;
 import java.util.regex.Pattern;
 
 /**
@@ -82,6 +83,12 @@ public class ClientTokenFilter extends OncePerRequestFilter {
         this.clientCache = clientCache;
         this.errorResponseWriter = errorResponseWriter;
         this.logService = logService;
+    }
+
+    /** Client tokens never apply to the system owner API. */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return SystemJwtAuthenticationFilter.isSystemPath(request);
     }
 
     @Override

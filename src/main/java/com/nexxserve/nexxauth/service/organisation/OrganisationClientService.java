@@ -90,6 +90,21 @@ public class OrganisationClientService {
         }
     }
 
+    /** The system owner switching a client of {@code organisation} on or off.
+     * The cached entry is dropped on commit, so a disabled client stops at once. */
+    @Transactional
+    public OrganisationClient setEnabled(Organisation organisation, Long clientId, boolean enabled) {
+        OrganisationClient client = clientRepository.findById(clientId)
+                .filter(c -> c.getOrganisation().getId().equals(organisation.getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Client not found"));
+        client.setEnabled(enabled);
+        clientRepository.save(client);
+        if (client.getClientKey() != null) {
+            invalidateClientCacheAfterCommit(client.getClientKey());
+        }
+        return client;
+    }
+
     @Transactional(readOnly = true)
     public List<OrganisationClientResponse> list(String platformSlug, Long organisationId, OrgActor requester) {
         Organisation organisation = resolve(platformSlug, organisationId, requester, false);

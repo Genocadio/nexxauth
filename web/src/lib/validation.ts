@@ -33,6 +33,14 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+/** The system owner's first password, chosen through the one-time setup link. */
+export const systemSetupSchema = z
+  .object({
+    password: z.string().min(12, "Use at least 12 characters").max(72, "Use at most 72 characters"),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { message: "The passwords do not match", path: ["confirm"] });
+
 export const registerSchema = z.object({
   firstName: requiredName(100, "First name"),
   lastName: requiredName(100, "Last name"),

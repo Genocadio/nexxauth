@@ -1,127 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Bell, CheckCircle2, Loader2, Mail, MessageSquare, Phone, Plus, Save, Smartphone, Trash2, XCircle } from "lucide-react";
-import { toast } from "sonner";
+import { Bell, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { FadeIn } from "@/components/shared/fade-in";
+import { NotifyChannelSwitches } from "@/components/services/notify-channel-switches";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { useNexxnotifyConfig, useNexxnotifyStatus } from "@/hooks/queries";
-import { servicesApi, type NotifyProfile } from "@/api/services";
-import { usePlatformSlug } from "@/hooks/queries";
-import { getErrorMessage } from "@/types/errors";
-import {
-  NO_DRAFTS,
-  addDraftProfile,
-  editProfile,
-  forgetDraft,
-  shownProfiles,
-  type ProfileDrafts,
-  type ShownProfile,
-} from "@/lib/notify-profile-drafts";
+import { useNexxnotifyStatus } from "@/hooks/queries";
 
-type Channel = "email" | "sms" | "whatsapp" | "push";
-const CHANNEL_META: Record<Channel, { label: string; icon: typeof Mail; description: string }> = {
-  email: { label: "Email", icon: Mail, description: "Transactional emails, OTPs, and verification links." },
-  sms: { label: "SMS", icon: Phone, description: "Text messages and OTP delivery." },
-  whatsapp: { label: "WhatsApp", icon: MessageSquare, description: "WhatsApp messages and templates." },
-  push: { label: "Push (FCM)", icon: Smartphone, description: "Mobile/web push notifications." },
-};
-
-function newProfile(channel: Channel, provider: string): NotifyProfile {
-  return { id: "", scope: "global", tenant_id: null, channel, provider, name: `${provider} ${channel}`, config: {}, enabled: true, is_default: false };
-}
-
-export default function NexxnotifyManagementPage() {
-  const platformSlug = usePlatformSlug();
+/**
+ * NexxNotify for this platform: whether the service is reachable, and which
+ * channels its organisations may send through. Providers (email and SMS
+ * accounts) are set up once for everyone by the system owner.
+ */
+export default function NexxnotifyPlatformPage() {
   const status = useNexxnotifyStatus();
-  const cfgQuery = useNexxnotifyConfig({ scope: "global" });
-  const [drafts, setDrafts] = useState<ProfileDrafts>(NO_DRAFTS);
-  const [nextDraftId, setNextDraftId] = useState(1);
-  const [saving, setSaving] = useState<string | null>(null);
-  const config = cfgQuery.data;
-  const serverProfiles = useMemo(() => config?.profiles ?? [], [config]);
-
-  const configured = status.data?.configured ?? false;
   const available = status.data?.available ?? false;
-  const checking = status.isLoading;
-
-  const profilesByChannel = useMemo(() => {
-    const map: Record<Channel, ShownProfile[]> = { email: [], sms: [], whatsapp: [], push: [] };
-    for (const shown of shownProfiles(serverProfiles, drafts)) map[shown.profile.channel]?.push(shown);
-    return map;
-  }, [serverProfiles, drafts]);
-
-  const catalogById = useMemo(() => Object.fromEntries((config?.provider_catalog ?? []).map((p) => [p.id, p])), [config]);
-
-  const setChannelEnabled = async (channel: Channel, enabled: boolean) => {
-    if (!platformSlug) return;
-    setSaving(`channel:${channel}`);
-    try {
-      await servicesApi.putNexxnotifyChannel(platformSlug, channel, { scope: "global", enabled });
-      await cfgQuery.refetch();
-      toast.success(`${CHANNEL_META[channel].label} ${enabled ? "enabled" : "disabled"}`);
-    } catch (e) { toast.error(getErrorMessage(e)); }
-    finally { setSaving(null); }
-  };
-
-  const updateProfile = (key: string, updater: (p: NotifyProfile) => NotifyProfile) => {
-    setDrafts((d) => editProfile(d, serverProfiles, key, updater));
-  };
-
-  const addProfile = (channel: Channel) => {
-    const options = (config?.provider_catalog ?? []).filter((p) => p.channels.includes(channel));
-    const provider = options[0]?.id ?? "smtp";
-    setDrafts((d) => addDraftProfile(d, `new:${nextDraftId}`, newProfile(channel, provider)));
-    setNextDraftId((n) => n + 1);
-  };
-
-  // Saving or deleting one config drops only its own draft; the reload that
-  // follows leaves every other unsaved edit in place.
-  const saveProfile = async ({ key, profile }: ShownProfile) => {
-    if (!platformSlug) return;
-    setSaving(`profile:${key}`);
-    try {
-      await servicesApi.upsertNexxnotifyProfile(platformSlug, { ...profile, scope: "global", tenant_id: null });
-      await cfgQuery.refetch();
-      setDrafts((d) => forgetDraft(d, key));
-      toast.success("Provider config saved");
-    } catch (e) { toast.error(getErrorMessage(e)); }
-    finally { setSaving(null); }
-  };
-
-  const removeProfile = async ({ key, profile, saved }: ShownProfile) => {
-    if (!platformSlug) return;
-    if (!saved) { setDrafts((d) => forgetDraft(d, key)); return; }
-    setSaving(`delete:${key}`);
-    try {
-      await servicesApi.deleteNexxnotifyProfile(platformSlug, profile.id, { scope: "global" });
-      await cfgQuery.refetch();
-      setDrafts((d) => forgetDraft(d, key));
-      toast.success("Provider config removed");
-    } catch (e) { toast.error(getErrorMessage(e)); }
-    finally { setSaving(null); }
-  };
-
-  const testSend = async (channel: Channel) => {
-    if (!platformSlug) return;
-    const to = window.prompt(`Enter ${channel} test destination (email/phone/token):`);
-    if (!to) return;
-    setSaving(`test:${channel}`);
-    try {
-      const base = (await import("@/lib/endpoints")).endpoints.services(platformSlug).nexxnotifyAdminProfiles.replace(/\/profiles$/, "/test-send");
-      const { post } = await import("@/lib/api-client");
-      const res = await post<{ status: string; error?: string }>(base, { channel, to, body: `Nexxnotify ${channel} test`, subject: "Nexxnotify test" }, "platform");
-      if (res.status === "sent") toast.success(`${channel} test sent`);
-      else toast.error(res.error || `Test failed (${res.status})`);
-    } catch (e) { toast.error(getErrorMessage(e)); }
-    finally { setSaving(null); }
-  };
 
   return (
     <div className="space-y-6">
@@ -130,124 +24,39 @@ export default function NexxnotifyManagementPage() {
           <div className="space-y-1">
             <Breadcrumbs items={[{ label: "Platform services", href: "/console/services" }, { label: "NexxNotify" }]} />
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/10 text-warning"><Bell className="h-5 w-5" /></div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/10 text-warning">
+                <Bell className="h-5 w-5" aria-hidden="true" />
+              </div>
               <div>
                 <h1 className="text-2xl font-semibold tracking-tight">NexxNotify</h1>
-                <p className="text-sm text-muted-foreground">Channels and providers for every organisation on this platform. Each organisation&apos;s deliveries and templates are under its own NexxNotify tab.</p>
+                <p className="text-sm text-muted-foreground">
+                  Channels your organisations may send through. Each organisation&apos;s deliveries and templates are under its own NexxNotify tab.
+                </p>
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            {checking ? <Badge variant="secondary" className="gap-1"><Loader2 className="h-3 w-3 animate-spin" />Checking service</Badge>
-              : available ? <Badge className="gap-1 bg-success text-white hover:bg-success dark:text-black"><CheckCircle2 className="h-3 w-3" />Service available</Badge>
-              : <Badge variant="destructive" className="gap-1"><XCircle className="h-3 w-3" />Service unavailable</Badge>}
-          </div>
+          {status.isLoading ? (
+            <Badge variant="secondary" className="gap-1"><Loader2 className="h-3 w-3 animate-spin" />Checking</Badge>
+          ) : available ? (
+            <Badge className="gap-1 bg-success text-white hover:bg-success dark:text-black"><CheckCircle2 className="h-3 w-3" />Service available</Badge>
+          ) : (
+            <Badge variant="destructive" className="gap-1"><XCircle className="h-3 w-3" />Service unavailable</Badge>
+          )}
         </div>
       </FadeIn>
 
-      {checking ? (
-        <Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Checking Nexxnotify service status...</CardContent></Card>
-      ) : !configured || !available ? (
-        <Card className="border-destructive/30"><CardContent className="flex items-start gap-3 p-6">
-          <XCircle className="mt-0.5 h-5 w-5 text-destructive" />
-          <div className="space-y-1">
-            <p className="text-sm font-medium">{!configured ? "Nexxnotify is not configured" : "Nexxnotify service is unavailable"}</p>
-            <p className="text-sm text-muted-foreground">
-              {!configured
-                ? "Configure Nexxauth backend env (NEXXNOTIFY_URL, NEXXNOTIFY_API_KEY, NEXXNOTIFY_PRIVATE_KEY) to connect Nexxauth to Nexxnotify. No other env is needed in Nexxauth."
-                : "Nexxauth cannot reach Nexxnotify. Notification features are blocked until the service is healthy."}
-            </p>
-            <Button variant="outline" size="sm" className="mt-2" onClick={() => status.refetch()} disabled={status.isFetching}>{status.isFetching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Retry check</Button>
-          </div>
-        </CardContent></Card>
-      ) : cfgQuery.isLoading || !config ? (
-        <Card><CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading Nexxnotify config...</CardContent></Card>
-      ) : (
-        <>
-          <Card>
-            <CardHeader><CardTitle className="text-base">Channel availability</CardTitle><CardDescription>Enable/disable channels globally. Provider credentials are stored in Nexxnotify DB and managed here (UI → Nexxauth → Nexxnotify).</CardDescription></CardHeader>
-            <CardContent className="grid gap-3 md:grid-cols-2">
-              {(Object.keys(CHANNEL_META) as Channel[]).map((ch) => {
-                const meta = CHANNEL_META[ch]; const Icon = meta.icon;
-                const enabled = config.channels.find((c) => c.channel === ch)?.enabled ?? (ch === "email");
-                return (
-                  <div key={ch} className="flex items-start justify-between gap-4 rounded-lg border p-3">
-                    <div className="flex items-start gap-3">
-                      <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Icon className="h-4 w-4" /></div>
-                      <div><p className="text-sm font-medium">{meta.label}</p><p className="text-xs text-muted-foreground">{meta.description}</p></div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => testSend(ch)} disabled={saving === `test:${ch}` || !enabled}>{saving === `test:${ch}` ? <Loader2 className="h-4 w-4 animate-spin" /> : "Test"}</Button>
-                      <Switch checked={enabled} onCheckedChange={(v) => setChannelEnabled(ch, v)} disabled={saving === `channel:${ch}`} />
-                    </div>
-                  </div>
-                );
-              })}
-            </CardContent>
-          </Card>
-
-          {(Object.keys(CHANNEL_META) as Channel[]).map((ch) => {
-            const meta = CHANNEL_META[ch]; const Icon = meta.icon;
-            const options = (config.provider_catalog ?? []).filter((p) => p.channels.includes(ch));
-            const profiles = profilesByChannel[ch];
-            return (
-              <Card key={ch}>
-                <CardHeader className="flex-row items-start justify-between space-y-0">
-                  <div>
-                    <CardTitle className="text-base flex items-center gap-2"><Icon className="h-4 w-4" />{meta.label} provider configs</CardTitle>
-                    <CardDescription>Set one or more provider configs for {meta.label.toLowerCase()} and mark a default. Tenants can use their own if allowed.</CardDescription>
-                  </div>
-                  <Button variant="outline" size="sm" onClick={() => addProfile(ch)}><Plus className="mr-2 h-4 w-4" />Add config</Button>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {profiles.length === 0 ? <p className="text-sm text-muted-foreground">No {meta.label.toLowerCase()} provider config yet. Global env/defaults will be used if configured.</p> : null}
-                  {profiles.map((shown) => {
-                    const { key, profile: p } = shown;
-                    const catalog = catalogById[p.provider];
-                    return (
-                      <div key={key} className="rounded-lg border p-4 space-y-3">
-                        <div className="grid gap-3 md:grid-cols-4">
-                          <div className="space-y-1">
-                            <Label>Name</Label>
-                            <Input value={p.name} onChange={(e) => updateProfile(key, (x) => ({ ...x, name: e.target.value }))} />
-                          </div>
-                          <div className="space-y-1">
-                            <Label>Provider</Label>
-                            <select className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm" value={p.provider} onChange={(e) => updateProfile(key, (x) => ({ ...x, provider: e.target.value, config: {} }))}>
-                              {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                            </select>
-                          </div>
-                          <div className="flex items-end gap-4">
-                            <label className="flex items-center gap-2 text-sm"><Switch checked={p.enabled} onCheckedChange={(v) => updateProfile(key, (x) => ({ ...x, enabled: v }))} />Enabled</label>
-                            <label className="flex items-center gap-2 text-sm"><Switch checked={p.is_default} onCheckedChange={(v) => updateProfile(key, (x) => ({ ...x, is_default: v }))} />Default</label>
-                          </div>
-                          <div className="flex items-end justify-end gap-2">
-                            <Button variant="outline" size="sm" onClick={() => saveProfile(shown)} disabled={saving === `profile:${key}`}>{saving === `profile:${key}` ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save</Button>
-                            <Button variant="ghost" size="sm" onClick={() => removeProfile(shown)} disabled={saving === `delete:${key}`}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                          </div>
-                        </div>
-                        <div className="grid gap-3 md:grid-cols-2">
-                          {(catalog?.fields ?? []).map((field) => (
-                            <div key={field} className="space-y-1">
-                              <Label>{field}</Label>
-                              <Input
-                                type={/password|secret|token|key|credentials/.test(field) ? "password" : "text"}
-                                value={p.config?.[field] ?? ""}
-                                placeholder={/password|secret|token|key|credentials/.test(field) ? "Leave unchanged to keep existing secret" : ""}
-                                onChange={(e) => updateProfile(key, (x) => ({ ...x, config: { ...(x.config ?? {}), [field]: e.target.value } }))}
-                              />
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </>
-      )}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Channels</CardTitle>
+          <CardDescription>
+            Turn a channel off to stop every organisation on this platform sending through it. Channels marked
+            &ldquo;Not allowed&rdquo; are withheld by the system owner, who also sets up the email and SMS providers.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <NotifyChannelSwitches />
+        </CardContent>
+      </Card>
     </div>
   );
 }

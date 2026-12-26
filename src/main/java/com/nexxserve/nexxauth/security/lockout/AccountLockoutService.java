@@ -95,6 +95,24 @@ public class AccountLockoutService {
         store.clear(platformKey(platformUserId));
     }
 
+    // --- system owners: same limits, own key space ---------------------------
+
+    public boolean isSystemOwnerLocked(Long ownerId) {
+        return store.lockedUntil(systemOwnerKey(ownerId), Instant.now()).isPresent();
+    }
+
+    public boolean recordSystemOwnerFailure(Long ownerId) {
+        return increment(systemOwnerKey(ownerId));
+    }
+
+    public void clearSystemOwnerFailures(Long ownerId) {
+        store.clear(systemOwnerKey(ownerId));
+    }
+
+    static String systemOwnerKey(Long ownerId) {
+        return "s:" + ownerId;
+    }
+
     static String platformKey(Long platformUserId) {
         return "p:" + platformUserId;
     }

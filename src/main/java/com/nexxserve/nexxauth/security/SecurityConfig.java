@@ -16,6 +16,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import com.nexxserve.nexxauth.security.system.SystemJwtAuthenticationFilter;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -39,6 +40,7 @@ public class SecurityConfig {
                                                    OrgJwtAuthenticationFilter orgJwtFilter,
                                                    ClientTokenFilter clientTokenFilter,
                                                    OrganisationIdFilter orgIdFilter,
+                                                   SystemJwtAuthenticationFilter systemFilter,
                                                    CorsConfigurationSource corsConfigurationSource,
                                                    ErrorResponseWriter errorResponseWriter,
                                                    LogService logService,
@@ -55,6 +57,10 @@ public class SecurityConfig {
                         // Unauthenticated health probe for uptime monitoring (separate from actuator).
                         .requestMatchers("/health").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        // System owner API: its own sign-in and one-time setup are open;
+                        // everything else needs an owner token (SystemJwtAuthenticationFilter).
+                        .requestMatchers(HttpMethod.POST, "/system/sign-in", "/system/setup").permitAll()
+                        .requestMatchers("/system/**").hasRole("SYSTEM_OWNER")
                         // Metrics for the operator's scraper only (METRICS_SCRAPE_TOKEN).
                         .requestMatchers(HttpMethod.GET, "/actuator/prometheus").access(metricsScrape)
                         // The OpenAPI description of this API (API_DOCS_ENABLED=false turns it off).
@@ -116,6 +122,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/*/**").hasAnyRole("SUPER_USER", "READ_ONLY")
                         .requestMatchers("/*/**").hasRole("SUPER_USER")
                         .anyRequest().authenticated())
+                .addFilterBefore(systemFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(orgIdFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(orgJwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)

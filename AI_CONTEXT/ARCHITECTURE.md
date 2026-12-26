@@ -4,7 +4,8 @@
 ```text
 HTTP Request
   → RequestIdFilter             (X-Request-Id → MDC + response echo)
-  → RateLimitFilter             (Bucket4j per-IP on POST /auth/login|register|refresh; 429 + Retry-After)
+  → RateLimitFilter             (Bucket4j per-IP on POST /auth/login|register|refresh, /system/sign-in|setup; 429 + Retry-After)
+  → SystemJwtAuthenticationFilter (only /system/**; owner token, DB re-check of enabled + password version)
   → OrgJwtAuthenticationFilter  (only /*/organisations/...; RS256 via per-org kid, DB user/roles re-check)
   → JwtAuthenticationFilter     (HS256 platform token, DB account + platform membership ROLE_* re-check)
   → SecurityConfig              (URL authorization)
@@ -12,10 +13,12 @@ HTTP Request
   → Service (tx + re-checks) → Repository → PostgreSQL (Flyway)
 ```
 
-## 2. Two Isolated Auth Stacks
+## 2. Three Isolated Auth Stacks
 - **Platform**: `/auth/*`, global email identifier, HS256 shared secret, `SUPER_USER` / `READ_ONLY` membership per platform, fixed password policy (8–72) & TTLs (15m / 7d). Platform tokens act as admin on org routes.
 - **Organisation**: `/*/organisations/{slug}/auth/*`, org-scoped identifier (username/email/phone), per-org RS256 keypair (`kid`, rotatable), org roles→permissions, per-org `auth-config` & `session-settings`, separate `org-*` rate-limit buckets. Org tokens are **always 401** on platform routes.
-- Both stacks use rotating refresh tokens with reuse/theft detection.
+- **System owner** (`security/system/`, `service/system/`): above every platform; never registers. Created at startup from `NEXXAUTH_SYSTEM_OWNER_EMAIL` with no password; the log shows a one-time `/system/setup#token=` link (SHA-256 stored, 24h). `/system/**` only, own derived HS256 key + `aud`/`type`/`pv` claims, 30-min token, no refresh; platform/client filters skip `/system/`, and an owner token is 401 everywhere else. Every owner change is written to the affected platform's audit log.
+- Platform and organisation stacks use rotating refresh tokens with reuse/theft detection.
+- **Service switches** (`PlatformServicePolicy`): the owner turns NEXXNOTIFY/NEXXPAY on or off per platform and allows NexxNotify channels; platforms switch allowed channels (`/{slug}/services`). No row = on. Enforced in `NexxnotifyClient.sendForOrganisation` and `PaymentService.create`. NexxNotify's global providers/channels are owner-only (`NexxnotifyAdminApi`, `/system/services/nexxnotify`).
 
 ## 3. NexxNotify Integration (`docs/NEXXNOTIFY_DELIVERY_STATUS.md`)
 - Push: `POST /integrations/nexxnotify/delivery-status` updates `NotificationDelivery` (`SENT` → `DELIVERED` | `FAILED`).
@@ -45,6 +48,7 @@ HTTP Request
   - Platform sidebar: Dashboard (`/console/overview`), Organisations, Platform services (`/console/services/*` — cross-org NexxNotify/NexxPay only; NexxAuth has none here), Platform members, Audit log.
   - Organisation page: flat `?tab=` query param routed via `lib/org-sections.ts` (Overview · NexxAuth: Users, Roles, Fields, Sessions, Keys, Sign-in & security · NexxNotify: Deliveries, Templates · NexxPay: Payments · Clients · Settings: Webhooks, General).
   - Never leave the organisation from inside it (use `orgSectionHref`); `Breadcrumbs` shows hierarchy; phones use Service/Page pickers.
+- **System owner console** (`/system`, `app/system/`, `components/system/`): separate shell; the token lives only in an httpOnly SameSite=Strict cookie (`lib/system-session.ts`) and every call goes through `/system/api/*` route handlers (same-origin check on writes). `proxy.ts` gates `/system` pages on the cookie.
 - **Theme**: Monochrome tokens in `web/src/app/globals.css` (`success`/`warning`/`destructive` for state only; Inter + Spline Sans Mono). Use CSS tokens, not Tailwind palette colours.
 
 ## 6. OpenAPI Type Pipeline

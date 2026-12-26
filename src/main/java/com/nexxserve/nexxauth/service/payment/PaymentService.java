@@ -1,5 +1,7 @@
 package com.nexxserve.nexxauth.service.payment;
 
+import com.nexxserve.nexxauth.entity.PlatformService;
+import com.nexxserve.nexxauth.service.platform.PlatformServicePolicy;
 import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.dto.request.CreatePaymentRequest;
 import com.nexxserve.nexxauth.dto.response.PaymentEventResponse;
@@ -64,11 +66,13 @@ public class PaymentService {
     private final RateLimitProperties rateLimitProperties;
     private final PaymentMapper mapper;
     private final AuthAuditService audit;
+    private final PlatformServicePolicy servicePolicy;
 
     public PaymentService(PaymentRepository repository, PaymentEventRepository events, PaymentTracker tracker,
                           OrganisationPaymentMethodService methods, PaymentGateway gateway,
                           NexxpayProperties properties, RateLimitService rateLimits,
-                          RateLimitProperties rateLimitProperties, PaymentMapper mapper, AuthAuditService audit) {
+                          RateLimitProperties rateLimitProperties, PaymentMapper mapper, AuthAuditService audit,
+                          PlatformServicePolicy servicePolicy) {
         this.repository = repository;
         this.events = events;
         this.tracker = tracker;
@@ -79,6 +83,7 @@ public class PaymentService {
         this.rateLimitProperties = rateLimitProperties;
         this.mapper = mapper;
         this.audit = audit;
+        this.servicePolicy = servicePolicy;
     }
 
     /** The payment, and whether this call created it (false: an idempotent repeat). */
@@ -89,6 +94,10 @@ public class PaymentService {
                           String requestedBy) {
         if (!properties.enabled()) {
             throw new ServiceUnavailableException("NexxPay is coming soon");
+        }
+        if (organisation.getPlatform() != null
+                && !servicePolicy.serviceEnabled(organisation.getPlatform().getId(), PlatformService.NEXXPAY)) {
+            throw new ServiceUnavailableException("NexxPay is turned off for this platform");
         }
         String key = validKey(idempotencyKey);
         if (key != null) {
