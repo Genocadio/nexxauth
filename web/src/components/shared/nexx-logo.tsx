@@ -1,9 +1,41 @@
-/** The Nexx mark: an N in a rounded square, drawn in the current text colour. */
+import { cn } from "@/lib/utils";
+import { NEXX_LOGO_PATHS, NEXX_LOGO_VIEWBOX } from "./nexx-logo-paths";
+
+/** The Nexxserve emblem, drawn in the current text colour: white on black, black on white. */
 export function NexxLogo({ size = 24, className }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" className={className}>
-      <rect x="2" y="2" width="24" height="24" rx="6" stroke="currentColor" strokeWidth="2" />
-      <path d="M9 19V9L19 19V9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <svg
+      width={size}
+      height={size}
+      viewBox={NEXX_LOGO_VIEWBOX}
+      fill="currentColor"
+      aria-hidden="true"
+      className={cn("shrink-0", className)}
+    >
+      {NEXX_LOGO_PATHS.map((d) => (
+        <path key={d.slice(0, 16)} d={d} />
+      ))}
     </svg>
+  );
+}
+
+/** The emblem and the "Nexx" name; with `byline`, also "by Nexxserve" beneath. */
+export function NexxBrand({
+  size = 24,
+  byline = false,
+  className,
+}: {
+  size?: number;
+  byline?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={cn("inline-flex items-center gap-2.5", className)}>
+      <NexxLogo size={size} />
+      <span className="flex flex-col leading-none">
+        <span className="text-[16px] font-semibold tracking-tight">Nexx</span>
+        {byline ? <span className="mt-1 text-[11px] opacity-60">by Nexxserve</span> : null}
+      </span>
+    </span>
   );
 }

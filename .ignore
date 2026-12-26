@@ -1,0 +1,65 @@
+# Agent context filter — read by ripgrep (Claude Code, OpenCode, Freebuff search)
+# Complements .gitignore by hiding tracked/untracked heavy, generated, and lock files.
+
+# --- Build, Cache & Dependencies ---
+build/
+.gradle/
+web/.next/
+web/node_modules/
+web/out/
+web/dist/
+web/coverage/
+web/test-results/
+web/playwright-report/
+**/node_modules/
+**/.next/
+**/.cache/
+**/.turbo/
+
+# --- IDE, VCS & Reference Prototype ---
+.git/
+.idea/
+.vscode/
+.freebuff/
+uiplan/
+**/.DS_Store
+
+# --- Lockfiles & Build Info ---
+**/*.lock
+web/bun.lock
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+web/tsconfig.tsbuildinfo
+**/*.tsbuildinfo
+
+# --- Large Generated Specs & Types (do not dump into context) ---
+web/openapi.json
+web/src/types/generated/
+**/*.min.js
+**/*.min.css
+**/*.map
+
+# --- Binary / Heavy Assets ---
+**/*.png
+**/*.jpg
+**/*.jpeg
+**/*.webp
+**/*.gif
+**/*.ico
+**/*.pdf
+**/*.zip
+**/*.jar
+**/*.ttf
+**/*.woff
+**/*.woff2
+
+# --- Secrets ---
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.prod.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks

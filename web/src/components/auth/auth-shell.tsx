@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { NexxLogo } from "@/components/shared/nexx-logo";
+import { NexxBrand } from "@/components/shared/nexx-logo";
 
 interface AuthShellProps {
   title: string;
@@ -24,9 +24,8 @@ export function AuthShell({ title, subtitle, children, footer, progress, aside =
   return (
     <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-2">
       <aside className="hidden flex-col justify-between border-r bg-primary p-8 text-primary-foreground lg:flex xl:p-12 dark:bg-sidebar dark:text-foreground">
-        <Link href="/" className="inline-flex items-center gap-3 self-start transition-opacity hover:opacity-90">
-          <NexxLogo size={28} />
-          <span className="text-[16px] font-semibold tracking-tight">Nexx</span>
+        <Link href="/" className="self-start transition-opacity hover:opacity-90">
+          <NexxBrand size={28} />
         </Link>
         <div className="flex max-w-md flex-col gap-3">
           <p className="text-balance text-[36px] font-semibold leading-[44px] tracking-[-0.75px]">
@@ -47,9 +46,8 @@ export function AuthShell({ title, subtitle, children, footer, progress, aside =
           <ThemeToggle />
         </div>
         <div className="flex w-full max-w-md flex-col gap-6">
-          <Link href="/" className="inline-flex items-center gap-2 lg:hidden">
-            <NexxLogo className="text-primary" />
-            <span className="text-[16px] font-semibold">Nexx</span>
+          <Link href="/" className="w-fit text-primary lg:hidden">
+            <NexxBrand />
           </Link>
           {progress}
           <div className="flex flex-col gap-1">
