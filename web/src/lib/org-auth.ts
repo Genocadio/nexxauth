@@ -8,6 +8,7 @@
  * only safe in the Node runtime.
  */
 
+import { resolveBackendOrigin } from "@/lib/backend-origin";
 import { decodeJwtPayload } from "@/lib/jwt";
 import type {
   OrganisationUserResponse,
@@ -40,10 +41,9 @@ export const orgCookieOptions = {
 
 /**
  * Absolute base URL of the backend for server-side calls (browser requests go
- * through the same-origin /api/v1 proxy instead). Override API_SERVER_URL to
- * point at a remote backend in production.
+ * through the same-origin /api/v1 proxy instead). See resolveBackendOrigin.
  */
-const API_SERVER_URL = process.env.API_SERVER_URL ?? "http://localhost:8080";
+const API_SERVER_URL = resolveBackendOrigin();
 
 // Org endpoints live at the platform's clean root origin (/{slug}/...), so the
 // server-side calls skip the /api/v1 prefix the browser proxy adds.

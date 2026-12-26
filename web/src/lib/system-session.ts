@@ -5,6 +5,7 @@
  * route handlers, which attach it. Never import this module from client code.
  */
 import type { NextRequest } from "next/server";
+import { resolveBackendOrigin } from "@/lib/backend-origin";
 
 export const SYSTEM_COOKIE = "nexx_system_session";
 
@@ -15,7 +16,7 @@ export const systemCookieOptions = {
   path: "/system",
 };
 
-const API_SERVER_URL = process.env.API_SERVER_URL ?? "http://localhost:8080";
+const API_SERVER_URL = resolveBackendOrigin();
 
 /** The backend URL of an owner API path such as `/system/platforms`. */
 export function backendUrl(path: string, search = ""): string {
