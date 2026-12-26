@@ -62,6 +62,7 @@ public class AuthAuditService {
     public static final String SYSTEM_OWNER_SIGN_IN = "SYSTEM_OWNER_SIGN_IN";
     public static final String SYSTEM_OWNER_SIGN_IN_FAILURE = "SYSTEM_OWNER_SIGN_IN_FAILURE";
     public static final String SYSTEM_OWNER_SETUP = "SYSTEM_OWNER_SETUP";
+    public static final String SYSTEM_OWNER_PASSWORD_RESET = "SYSTEM_OWNER_PASSWORD_RESET";
     public static final String SYSTEM_OWNER_PASSWORD_CHANGED = "SYSTEM_OWNER_PASSWORD_CHANGED";
     public static final String SYSTEM_SERVICE_CHANGED = "SYSTEM_SERVICE_CHANGED";
     public static final String SYSTEM_NOTIFY_CHANNEL_CHANGED = "SYSTEM_NOTIFY_CHANNEL_CHANGED";

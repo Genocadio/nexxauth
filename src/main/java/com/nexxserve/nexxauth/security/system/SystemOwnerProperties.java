@@ -10,9 +10,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *                        ({@code NEXXAUTH_SYSTEM_OWNER_EMAIL}); blank creates none
  * @param sessionTtl      lifetime of an owner access token; there is no refresh token
  * @param setupTokenTtl   lifetime of the one-time setup link
+ * @param passwordResetAt a past UTC time ({@code NEXXAUTH_SYSTEM_OWNER_RESET_AT}, e.g.
+ *                        {@code 2026-12-26T11:00:00Z}): a password set before it is
+ *                        cleared at startup and a new setup link is logged; blank resets nothing
  */
 @ConfigurationProperties(prefix = "app.system-owner")
-public record SystemOwnerProperties(String email, Duration sessionTtl, Duration setupTokenTtl) {
+public record SystemOwnerProperties(String email, Duration sessionTtl, Duration setupTokenTtl,
+                                    String passwordResetAt) {
 
     public SystemOwnerProperties {
         sessionTtl = sessionTtl == null ? Duration.ofMinutes(30) : sessionTtl;

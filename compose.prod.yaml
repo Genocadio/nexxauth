@@ -67,6 +67,8 @@ services:
       # System owner (above every platform). When set, startup logs a one-time
       # setup link until the owner has chosen a password.
       NEXXAUTH_SYSTEM_OWNER_EMAIL: ${NEXXAUTH_SYSTEM_OWNER_EMAIL:-}
+      # Forgotten owner password: the current UTC time, then restart (see .env.prod.example).
+      NEXXAUTH_SYSTEM_OWNER_RESET_AT: ${NEXXAUTH_SYSTEM_OWNER_RESET_AT:-}
       # Shared rate-limit buckets across instances (horizontal scaling).
       APP_RATE_LIMIT_STORE: redis
       APP_RATE_LIMIT_REDIS_HOST: redis
