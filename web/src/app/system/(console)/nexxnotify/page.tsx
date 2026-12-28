@@ -57,13 +57,18 @@ export default function SystemNexxnotifyPage() {
     setNextDraft((n) => n + 1);
   };
 
-  const testSend = (channel: NotifyChannel) => {
-    const to = window.prompt(`Send a ${CHANNEL_META[channel].label} test to (address or number):`);
+  /** Tests one saved provider when given (before its channel is on), else the channel's current one. */
+  const testSend = (channel: NotifyChannel, profile?: ShownProfile) => {
+    const label = CHANNEL_META[channel].label;
+    const to = window.prompt(`Send a ${label} test${profile ? ` through "${profile.profile.name}"` : ""} to (address or number):`);
     if (!to) return;
-    void run(`test:${channel}`, async () => {
-      const res = await systemApi.testSend(channel, to);
-      if (res.status !== "sent") throw new Error(res.error || `Test failed (${res.status})`);
-    }, `${CHANNEL_META[channel].label} test sent`);
+    void run(`test:${profile?.key ?? channel}`, async () => {
+      const res = await systemApi.testSend(channel, to.trim(), profile?.profile.id);
+      if (res.status !== "sent") {
+        const reason = [res.error, res.detail].filter(Boolean).join(": ");
+        throw new Error(reason || `Test failed (${res.status})`);
+      }
+    }, `${label} test sent${profile ? ` through ${profile.profile.name}` : ""}: check that it arrived`);
   };
 
   if (config.isError) {
@@ -81,17 +86,23 @@ export default function SystemNexxnotifyPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Channels</CardTitle>
-          <CardDescription>A channel switched off here sends nothing for any platform.</CardDescription>
+          <CardDescription>A channel can be switched on once a provider for it is set up; switched off, it sends nothing for any platform.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2">
           {NOTIFY_CHANNELS.map((ch) => {
-            const on = config.data?.channels.find((c) => c.channel === notifyApiName(ch))?.enabled ?? false;
+            const setting = config.data?.channels.find((c) => c.channel === notifyApiName(ch));
+            const on = setting?.enabled ?? false;
+            // NexxNotify refuses to turn on a channel nothing can send.
+            const noProvider = setting?.has_provider === false;
             return (
               <div key={ch} className="flex items-center justify-between gap-3 rounded-lg border p-3">
-                <span className="text-sm font-medium">{CHANNEL_META[ch].label}</span>
+                <span className="grid gap-0.5">
+                  <span className="text-sm font-medium">{CHANNEL_META[ch].label}</span>
+                  {noProvider ? <span className="text-xs text-muted-foreground">Add and enable a provider below first</span> : null}
+                </span>
                 <span className="flex items-center gap-2">
-                  <Button variant="ghost" size="sm" disabled={!on || busy === `test:${ch}`} onClick={() => testSend(ch)}>Test</Button>
-                  <Switch checked={on} disabled={!config.data || setChannel.isPending} aria-label={`${CHANNEL_META[ch].label} for every platform`}
+                  <Button variant="ghost" size="sm" disabled={noProvider || !setting || busy === `test:${ch}`} onClick={() => testSend(ch)}>Test</Button>
+                  <Switch checked={on} disabled={!config.data || setChannel.isPending || (noProvider && !on)} aria-label={`${CHANNEL_META[ch].label} for every platform`}
                     onCheckedChange={(v) => setChannel.mutate({ channel: ch, on: v })} />
                 </span>
               </div>
@@ -102,6 +113,7 @@ export default function SystemNexxnotifyPage() {
       {config.data ? NOTIFY_CHANNELS.map((ch) => (
         <NotifyProviderCard key={ch} channel={ch} profiles={byChannel[notifyApiName(ch)] ?? []} catalog={catalog} busy={busy}
           onAdd={() => add(ch)}
+          onTest={(shown) => testSend(ch, shown)}
           onEdit={(key, update) => setDrafts((d) => editProfile(d, server, key, update))}
           onSave={(shown) => void run(`save:${shown.key}`, () => systemApi.saveNotifyProfile(shown.profile), "Provider saved", shown.key)}
           onRemove={(shown) => shown.saved

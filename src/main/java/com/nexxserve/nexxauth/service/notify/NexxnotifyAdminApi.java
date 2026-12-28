@@ -82,6 +82,7 @@ public class NexxnotifyAdminApi {
         Map<String, Object> body = new HashMap<>();
         body.put("channel", request.channel().apiName());
         body.put("to", request.to());
+        if (request.profileId() != null && !request.profileId().isBlank()) body.put("profile_id", request.profileId());
         if (request.subject() != null) body.put("subject", request.subject());
         if (request.body() != null) body.put("body", request.body());
         return client().post().uri("/admin/test-send").body(body).retrieve().body(Map.class);

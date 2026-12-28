@@ -44,7 +44,7 @@ describe("notify profile drafts", () => {
     drafts = editProfile(drafts, [], "new:1", rename("Renamed"));
 
     expect(shownProfiles([], drafts)).toEqual([
-      { key: "new:1", profile: profile("", "Renamed"), saved: false },
+      { key: "new:1", profile: profile("", "Renamed"), saved: false, edited: false },
     ]);
     expect(shownProfiles([], forgetDraft(drafts, "new:1"))).toEqual([]);
   });

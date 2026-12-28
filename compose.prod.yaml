@@ -4,11 +4,11 @@
 name: nexxauth-prod
 
 # Production compose: runs the Nexxauth backend + web console from the published
-# Docker Hub images (genoyves/nexxauth-backend / nexxauth-web :latest) with
+# Docker Hub images (genoyves/nexxauth-backend / nexxauth-web at NEXXAUTH_IMAGE_TAG) with
 # PostgreSQL and Redis. The images are built and pushed by
 # .github/workflows/docker.yml after CI passes. Bring everything up with:
 #
-#   cp .env.prod.example .env      # then set a real JWT_SECRET + DB password
+#   cp .env.prod.example .env      # then fill in every REQUIRED value
 #   docker compose -f compose.prod.yaml up -d
 #
 #   web     -> http://localhost:3000   (the console; proxies /api/v1 to backend)
@@ -24,7 +24,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-nexxauth}
       POSTGRES_USER: ${POSTGRES_USER:-nexxauth}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexxauth}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -48,7 +48,7 @@ services:
     # No host ports: only reachable from within the compose network.
 
   backend:
-    image: genoyves/nexxauth-backend:latest
+    image: genoyves/nexxauth-backend:${NEXXAUTH_IMAGE_TAG:?set NEXXAUTH_IMAGE_TAG in .env}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -60,7 +60,7 @@ services:
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-nexxauth}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-nexxauth}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-nexxauth}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       # HS256 signing secret — MUST be a strong, stable value in production
       # (rotate only with a strategy; changing it invalidates all access tokens).
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
@@ -78,9 +78,8 @@ services:
       # (frontend) and backend public origins always qualify; CORS_EXTRA_ORIGINS
       # appends more origins (comma-separated) treated like the frontend.
       # Org-level per-client CORS is still enforced separately.
-      do: ${BACKEND_PUBLIC_URL:-http://localhost:8080}
-      APP_CORS_FRONTEND_ORIGIN: ${WEB_PUBLIC_URL:-http://localhost:3000}
-      APP_CORS_BACKEND_ORIGIN: ${BACKEND_PUBLIC_URL:-http://localhost:8080}
+      APP_CORS_FRONTEND_ORIGIN: ${WEB_PUBLIC_URL:?set WEB_PUBLIC_URL in .env}
+      APP_CORS_BACKEND_ORIGIN: ${BACKEND_PUBLIC_URL:?set BACKEND_PUBLIC_URL in .env}
       APP_CORS_EXTRA_ORIGINS: ${CORS_EXTRA_ORIGINS:-}
     volumes:
       # Prod profile rotates JSON logs here; keep them on a volume.
@@ -91,7 +90,7 @@ services:
   web:
     # The /api/v1 proxy target is baked into the image at build time
     # (.github/workflows/docker.yml passes BACKEND_URL=http://backend:8080).
-    image: genoyves/nexxauth-web:latest
+    image: genoyves/nexxauth-web:${NEXXAUTH_IMAGE_TAG:?set NEXXAUTH_IMAGE_TAG in .env}
     restart: unless-stopped
     depends_on:
       backend:
@@ -101,11 +100,11 @@ services:
       API_SERVER_URL: http://backend:8080
       # Public domain the console is served from (used by the backend as the
       # default CORS origin; informational for the web app itself).
-      WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:-http://localhost:3000}
+      WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:?set WEB_PUBLIC_URL in .env}
       # Public API origin; the org portal profile shows it (+ slug) as the
       # copiable org API URL. The platform-level apiBaseUrl instead comes from
       # the backend's own BACKEND_PUBLIC_URL below.
-      BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-http://localhost:8080}
+      BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:?set BACKEND_PUBLIC_URL in .env}
       PORT: "3000"
       HOSTNAME: 0.0.0.0
     ports:

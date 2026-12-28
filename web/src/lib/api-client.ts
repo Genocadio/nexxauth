@@ -84,15 +84,16 @@ function tryRefresh(): Promise<boolean> {
 // ---------------------------------------------------------------------------
 
 async function toApiError(res: Response): Promise<ApiError> {
-  let payload: Partial<ErrorResponse> = {};
+  // NexxNotify answers relayed by the backend carry their reason in `error`.
+  let payload: Partial<ErrorResponse> & { error?: string } = {};
   try {
-    payload = (await res.json()) as ErrorResponse;
+    payload = (await res.json()) as ErrorResponse & { error?: string };
   } catch {
     // non-JSON error body — fall back to the status text below
   }
   return new ApiError(
     res.status,
-    payload.message ?? res.statusText ?? "Request failed",
+    payload.message ?? payload.error ?? res.statusText ?? "Request failed",
     payload.fieldErrors,
     payload.requestId,
   );

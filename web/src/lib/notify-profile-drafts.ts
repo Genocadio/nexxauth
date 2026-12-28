@@ -18,6 +18,8 @@ export interface ShownProfile {
   key: string;
   profile: NotifyProfile;
   saved: boolean;
+  /** Saved, with changes not saved yet: a test send would use the stored values. */
+  edited: boolean;
 }
 
 export const NO_DRAFTS: ProfileDrafts = { edits: {}, added: [] };
@@ -25,8 +27,8 @@ export const NO_DRAFTS: ProfileDrafts = { edits: {}, added: [] };
 /** The server's configs with unsaved edits applied, then the unsaved new ones.
  * Edits to a config the server no longer has are dropped. */
 export function shownProfiles(server: NotifyProfile[], drafts: ProfileDrafts): ShownProfile[] {
-  const saved = server.map((p) => ({ key: p.id, profile: drafts.edits[p.id] ?? p, saved: true }));
-  const added = drafts.added.map(({ key, profile }) => ({ key, profile, saved: false }));
+  const saved = server.map((p) => ({ key: p.id, profile: drafts.edits[p.id] ?? p, saved: true, edited: p.id in drafts.edits }));
+  const added = drafts.added.map(({ key, profile }) => ({ key, profile, saved: false, edited: false }));
   return [...saved, ...added];
 }
 

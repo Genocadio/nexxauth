@@ -575,6 +575,14 @@ verification tokens before removing the row.
 
 ## Security & hardening
 
+**Back up the keys with the database.** A database backup is useless without
+the keys that sealed it. Store `JWT_SECRET`, `SIGNING_KEY_ENCRYPTION_KEY` and
+any `SIGNING_KEY_PREVIOUS_ENCRYPTION_KEYS` in a secret manager, apart from the
+database backups. When `SIGNING_KEY_ENCRYPTION_KEY` is unset, the key derives
+from `JWT_SECRET`, so losing `JWT_SECRET` loses every organisation's private
+signing key and every tenant's payment credentials as well as all sessions.
+Test a restore against the keys you hold now, not just the backup file.
+
 **Rotating the encryption key.** Secrets at rest are sealed as
 `enc:v2:<keyId>:...`, where the key id is a fingerprint of the key. Every
 instance must be able to read the new key before any instance writes with it,

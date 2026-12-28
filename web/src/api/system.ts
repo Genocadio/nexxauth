@@ -19,9 +19,12 @@ export type NotifyProfile = {
   enabled: boolean;
   is_default: boolean;
 };
+/** NexxNotify's answer to a test send; detail is the provider's own error, secrets masked. */
+export type NotifyTestResult = { status: string; provider?: string; error?: string; detail?: string };
 export type NotifyProviderCatalog = { id: string; name: string; channels: string[]; fields: string[] };
 export type NotifyConfigSnapshot = {
-  channels: { channel: string; enabled: boolean }[];
+  /** enabled is the effective state (switched on and a provider can send it); has_provider: a stored profile or NexxNotify's environment can send it. Absent from older NexxNotify builds. */
+  channels: { channel: string; enabled: boolean; has_provider?: boolean }[];
   profiles: NotifyProfile[];
   provider_catalog: NotifyProviderCatalog[];
 };
@@ -87,8 +90,9 @@ export const systemApi = {
       isDefault: profile.is_default,
     }),
   deleteNotifyProfile: (id: string) => call<unknown>("DELETE", `/services/nexxnotify/profiles/${encodeURIComponent(id)}`),
-  testSend: (channel: NotifyChannel, to: string) =>
-    call<{ status: string; error?: string }>("POST", "/services/nexxnotify/test-send", {
-      channel, to, subject: "NexxNotify test", body: `NexxNotify ${notifyApiName(channel)} test`,
+  /** With profileId, tests that saved provider (even disabled, before its channel is on); else the one a real send uses. */
+  testSend: (channel: NotifyChannel, to: string, profileId?: string) =>
+    call<NotifyTestResult>("POST", "/services/nexxnotify/test-send", {
+      channel, to, profileId, subject: "NexxNotify test", body: `NexxNotify ${notifyApiName(channel)} test`,
     }),
 };

@@ -2594,6 +2594,7 @@ export interface components {
         NotifyTestSendRequest: {
             /** @enum {string} */
             channel: "EMAIL" | "SMS" | "WHATSAPP" | "PUSH";
+            profileId?: string;
             to: string;
             subject?: string;
             body?: string;
