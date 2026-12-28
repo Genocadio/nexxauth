@@ -48,7 +48,7 @@ import {
   useSetOrgUserPrimaryPhone,
   useUpdateOrgUser,
 } from "@/hooks/mutations";
-import { useOrgUser } from "@/hooks/queries";
+import { useOrgAuthConfig, useOrgNotifyChannels, useOrgUser } from "@/hooks/queries";
 import { useForm } from "@/hooks/use-form";
 import {
   addUserEmailSchema,
@@ -56,6 +56,7 @@ import {
   orgUserPasswordSchema,
   orgUserProfileSchema,
 } from "@/lib/validation";
+import { channelBlock } from "@/lib/notify-channels";
 import { getErrorMessage } from "@/types/errors";
 import { USER_LOGIN_METHOD_META, type UserLoginMethod } from "@/types/enums";
 import type { OrganisationRoleResponse, OrganisationUserFieldResponse, OrganisationUserResponse } from "@/types/api";
@@ -203,6 +204,25 @@ function OrgUserSettingsDialogInner({
 // Main: email addresses and phone numbers
 // ---------------------------------------------------------------------------
 
+/**
+ * What the dialog may offer, mirroring the backend: a verification only when
+ * the organisation turned it on and its channel can send; a password reset only
+ * when resets are on and email can send (it goes to the primary email).
+ */
+function useSendOptions(organisationId: number) {
+  const config = useOrgAuthConfig(organisationId).data;
+  const channels = useOrgNotifyChannels(organisationId).data;
+  const email = channelBlock(channels, "EMAIL") === null;
+  const sms = channelBlock(channels, "SMS") === null;
+  return {
+    emailVerification: email && !!config && (config.emailVerificationEnabled || config.requireEmailVerificationOnRegister),
+    phoneVerification: sms && !!config && (config.phoneVerificationEnabled || config.requirePhoneVerificationOnRegister),
+    passwordReset: email && !!config?.passwordResetEnabled,
+    emailCodes: email,
+    smsCodes: sms,
+  };
+}
+
 function AddressesTab({
   platformSlug,
   organisationId,
@@ -223,6 +243,7 @@ function AddressesTab({
   const setPrimaryPhone = useSetOrgUserPrimaryPhone(platformSlug, organisationId);
   const setPhoneVerified = useSetOrgUserPhoneVerified(platformSlug, organisationId);
   const sendVerification = useSendOrgUserVerification(platformSlug, organisationId);
+  const offer = useSendOptions(organisationId);
 
   const [removingEmail, setRemovingEmail] = useState<number | null>(null);
   const [removingPhone, setRemovingPhone] = useState<number | null>(null);
@@ -259,7 +280,7 @@ function AddressesTab({
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-1">
-                {!email.verified ? (
+                {!email.verified && offer.emailVerification ? (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -363,7 +384,7 @@ function AddressesTab({
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-1">
-                {!phone.verified ? (
+                {!phone.verified && offer.phoneVerification ? (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -639,6 +660,7 @@ function SecurityTab({
 }) {
   const update = useUpdateOrgUser(platformSlug, organisationId);
   const sendReset = useSendOrgUserPasswordReset(platformSlug, organisationId);
+  const offer = useSendOptions(organisationId);
   const removeUser = useDeleteOrgUser(platformSlug, organisationId);
 
   const [temporaryPassword, setTemporaryPassword] = useState(false);
@@ -646,7 +668,8 @@ function SecurityTab({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const hasPassword = (user.authTypes ?? []).includes("PASSWORD");
-  const hasAddress = (user.emails ?? []).length > 0 || (user.phones ?? []).length > 0;
+  const hasEmail = (user.emails ?? []).length > 0;
+  const hasAddress = hasEmail || (user.phones ?? []).length > 0;
 
   const passwordForm = useForm(orgUserPasswordSchema, { password: "" });
 
@@ -767,6 +790,8 @@ function SecurityTab({
           </div>
         </form>
 
+        {offer.passwordReset ? (
+        <>
         <Separator />
 
         <div className="space-y-2">
@@ -776,21 +801,26 @@ function SecurityTab({
             variant="outline"
             size="sm"
             className="gap-2"
-            disabled={sendReset.isPending || !hasAddress}
+            disabled={sendReset.isPending || !hasEmail}
             onClick={() => sendReset.mutateAsync({ userId: user.id }).catch(() => {})}
           >
             {sendReset.isPending ? <Loader2 className="animate-spin" /> : <Send />}
             Send password reset
           </Button>
           <p className="text-xs text-muted-foreground">
-            Sends a code or link to the user&apos;s own address. You never see or choose the new password.
-            {!hasAddress ? " Add an email or phone number first." : ""}
+            Sends a code or link to the user&apos;s email. You never see or choose the new password.
+            {!hasEmail ? " Add an email address first." : ""}
           </p>
         </div>
+        </>
+        ) : null}
       </div>
 
       <div className="space-y-3 rounded-lg border p-3">
         <p className="text-sm font-medium">Next sign-in challenges</p>
+        {/* A challenge nobody can answer would lock the user out: offered only
+            where a code can be sent, but always shown while it is set. */}
+        {offer.emailCodes || user.requireEmailVerificationAtNextLogin ? (
         <ToggleRow
           id="ous-verify-email"
           label="Require email verification"
@@ -798,6 +828,8 @@ function SecurityTab({
           checked={!!user.requireEmailVerificationAtNextLogin}
           onChange={(checked) => save({ requireEmailVerificationAtNextLogin: checked })}
         />
+        ) : null}
+        {offer.smsCodes || user.requirePhoneVerificationAtNextLogin ? (
         <ToggleRow
           id="ous-verify-phone"
           label="Require phone verification"
@@ -805,6 +837,7 @@ function SecurityTab({
           checked={!!user.requirePhoneVerificationAtNextLogin}
           onChange={(checked) => save({ requirePhoneVerificationAtNextLogin: checked })}
         />
+        ) : null}
         <ToggleRow
           id="ous-enabled"
           label="Account enabled"

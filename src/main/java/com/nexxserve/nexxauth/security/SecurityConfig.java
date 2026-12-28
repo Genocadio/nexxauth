@@ -70,6 +70,12 @@ public class SecurityConfig {
                         // Platform (console) auth at the clean root origin.
                         .requestMatchers("/auth/login", "/auth/register",
                                 "/auth/refresh", "/auth/logout").permitAll()
+                        // Console email codes: finishing a sign-in's email
+                        // verification and resetting a forgotten password.
+                        .requestMatchers(HttpMethod.GET, "/auth/options").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/email-verification/verify",
+                                "/auth/email-verification/resend", "/auth/password-reset/request",
+                                "/auth/password-reset/confirm").permitAll()
                         // Organisation auth (org-level, separate from platform auth).
                         // Platforms live at their own clean root origin: /{slug}/auth/*
                         .requestMatchers("/*/auth/login", "/*/auth/register",

@@ -52,6 +52,24 @@ export const registerSchema = z.object({
   phone: optionalPhone,
 });
 
+/** A 6-digit code emailed to a console account. */
+const emailCode = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code");
+
+export const emailCodeSchema = z.object({ code: emailCode });
+
+export const passwordResetRequestSchema = z.object({ email: z.email("Enter a valid email") });
+
+export const passwordResetConfirmSchema = z
+  .object({
+    code: emailCode,
+    newPassword: z
+      .string()
+      .min(PLATFORM_PASSWORD.min, `At least ${PLATFORM_PASSWORD.min} characters`)
+      .max(PLATFORM_PASSWORD.max, `At most ${PLATFORM_PASSWORD.max} characters`),
+    confirm: z.string(),
+  })
+  .refine((v) => v.newPassword === v.confirm, { message: "The passwords do not match", path: ["confirm"] });
+
 export const createPlatformSchema = z.object({
   name: requiredName(120, "Platform name"),
   slug: optionalSlug,

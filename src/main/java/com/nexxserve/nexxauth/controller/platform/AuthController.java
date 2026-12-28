@@ -1,5 +1,12 @@
 package com.nexxserve.nexxauth.controller.platform;
 
+import com.nexxserve.nexxauth.dto.request.EmailVerificationCodeRequest;
+import com.nexxserve.nexxauth.dto.request.EmailVerificationResendRequest;
+import com.nexxserve.nexxauth.dto.request.PlatformPasswordResetConfirmRequest;
+import com.nexxserve.nexxauth.dto.request.PlatformPasswordResetRequest;
+import com.nexxserve.nexxauth.dto.response.EmailVerificationPending;
+import com.nexxserve.nexxauth.dto.response.PlatformAuthOptionsResponse;
+import com.nexxserve.nexxauth.dto.response.PlatformSignInResponse;
 import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
 import com.nexxserve.nexxauth.dto.request.LoginRequest;
 import com.nexxserve.nexxauth.dto.request.LogoutRequest;
@@ -34,13 +41,45 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
+    public PlatformSignInResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+    public PlatformSignInResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    /** What the sign-in pages offer: email verification and password reset need NexxNotify email. */
+    @GetMapping("/options")
+    public PlatformAuthOptionsResponse options() {
+        return authService.options();
+    }
+
+    /** Finishes a sign-in waiting on email verification; answers with the session. */
+    @PostMapping("/email-verification/verify")
+    public AuthResponse verifyEmail(@Valid @RequestBody EmailVerificationCodeRequest request) {
+        return authService.verifyEmail(request);
+    }
+
+    @PostMapping("/email-verification/resend")
+    public EmailVerificationPending resendEmailVerification(
+            @Valid @RequestBody EmailVerificationResendRequest request) {
+        return authService.resendEmailVerification(request);
+    }
+
+    /** Emails a reset code if the account exists; always 202, so it tells no one who has an account. */
+    @PostMapping("/password-reset/request")
+    public ResponseEntity<Void> requestPasswordReset(@Valid @RequestBody PlatformPasswordResetRequest request) {
+        authService.requestPasswordReset(request);
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/password-reset/confirm")
+    public ResponseEntity<Void> confirmPasswordReset(
+            @Valid @RequestBody PlatformPasswordResetConfirmRequest request) {
+        authService.confirmPasswordReset(request);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/refresh")

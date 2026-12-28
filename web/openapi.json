@@ -76,8 +76,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -96,8 +96,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -166,8 +166,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -186,8 +186,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -248,8 +248,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -268,8 +268,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -330,8 +330,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -350,8 +350,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -404,8 +404,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -424,8 +424,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -486,8 +486,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -506,8 +506,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -570,8 +570,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -590,8 +590,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -654,8 +654,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -674,8 +674,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -746,8 +746,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -766,8 +766,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -838,8 +838,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -858,8 +858,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -918,8 +918,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -938,8 +938,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1010,8 +1010,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1030,8 +1030,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1087,8 +1087,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1107,8 +1107,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1171,8 +1171,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1191,8 +1191,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1256,8 +1256,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1276,8 +1276,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1340,8 +1340,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1360,8 +1360,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1417,8 +1417,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1437,8 +1437,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1486,8 +1486,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1506,8 +1506,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1560,8 +1560,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1580,8 +1580,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1666,8 +1666,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1686,8 +1686,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1748,8 +1748,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1768,8 +1768,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1840,8 +1840,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1860,8 +1860,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1922,8 +1922,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1942,8 +1942,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2014,8 +2014,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2034,8 +2034,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2105,8 +2105,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2125,8 +2125,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2197,8 +2197,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2217,8 +2217,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2281,8 +2281,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2301,8 +2301,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2365,8 +2365,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2385,8 +2385,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2448,8 +2448,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2468,8 +2468,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2525,8 +2525,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2545,8 +2545,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2602,8 +2602,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2622,8 +2622,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2684,8 +2684,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2704,8 +2704,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2761,8 +2761,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2781,8 +2781,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2843,8 +2843,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2863,8 +2863,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2924,8 +2924,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2944,8 +2944,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2998,8 +2998,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3018,8 +3018,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3077,8 +3077,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3097,8 +3097,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3181,8 +3181,8 @@
               }
             }
           },
-          "404" : {
-            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3191,8 +3191,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3254,8 +3254,8 @@
               }
             }
           },
-          "404" : {
-            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3264,8 +3264,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3328,8 +3328,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3348,8 +3348,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3417,8 +3417,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3437,8 +3437,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3486,8 +3486,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3506,8 +3506,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3560,8 +3560,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3580,8 +3580,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3634,8 +3634,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3654,8 +3654,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3724,8 +3724,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3744,8 +3744,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3807,8 +3807,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3827,8 +3827,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3890,8 +3890,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3910,8 +3910,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3966,8 +3966,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3986,8 +3986,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4049,8 +4049,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4069,8 +4069,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4118,8 +4118,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4138,8 +4138,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4208,8 +4208,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4228,8 +4228,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4292,8 +4292,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4312,8 +4312,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4375,8 +4375,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4395,8 +4395,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4471,8 +4471,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4491,8 +4491,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4565,8 +4565,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4585,8 +4585,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4675,8 +4675,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4695,8 +4695,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4808,8 +4808,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4828,8 +4828,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4902,8 +4902,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4922,8 +4922,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4987,8 +4987,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5007,8 +5007,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5055,8 +5055,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5075,8 +5075,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5123,8 +5123,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5143,8 +5143,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5191,8 +5191,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5211,8 +5211,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5259,8 +5259,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5279,8 +5279,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5326,8 +5326,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5346,8 +5346,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5394,8 +5394,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5414,8 +5414,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5462,8 +5462,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5482,8 +5482,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5530,8 +5530,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5550,8 +5550,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5591,8 +5591,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5611,8 +5611,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5659,8 +5659,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5679,8 +5679,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5736,8 +5736,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5756,8 +5756,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5799,13 +5799,13 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/AuthResponse"
+                  "$ref" : "#/components/schemas/PlatformSignInResponse"
                 }
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5824,8 +5824,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5872,8 +5872,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5892,8 +5892,130 @@
               }
             }
           },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/password-reset/request" : {
+      "post" : {
+        "tags" : [ "auth-controller" ],
+        "operationId" : "requestPasswordReset",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PlatformPasswordResetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
           "403" : {
             "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/password-reset/confirm" : {
+      "post" : {
+        "tags" : [ "auth-controller" ],
+        "operationId" : "confirmPasswordReset_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PlatformPasswordResetConfirmRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5933,8 +6055,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5953,8 +6075,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -5994,8 +6116,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6014,8 +6136,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6057,13 +6179,13 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/AuthResponse"
+                  "$ref" : "#/components/schemas/PlatformSignInResponse"
                 }
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6082,8 +6204,144 @@
               }
             }
           },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/email-verification/verify" : {
+      "post" : {
+        "tags" : [ "auth-controller" ],
+        "operationId" : "verifyEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailVerificationCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
           "403" : {
             "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/email-verification/resend" : {
+      "post" : {
+        "tags" : [ "auth-controller" ],
+        "operationId" : "resendEmailVerification",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailVerificationResendRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmailVerificationPending"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6136,8 +6394,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6156,8 +6414,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6201,8 +6459,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6221,8 +6479,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6283,8 +6541,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6303,8 +6561,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6365,8 +6623,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6385,8 +6643,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6438,8 +6696,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6458,8 +6716,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6528,8 +6786,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6548,8 +6806,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6628,8 +6886,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6648,8 +6906,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6728,8 +6986,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6748,8 +7006,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6802,8 +7060,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6822,8 +7080,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6876,8 +7134,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6896,8 +7154,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6958,8 +7216,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6978,8 +7236,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7033,8 +7291,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7053,8 +7311,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7123,8 +7381,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7143,8 +7401,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7197,8 +7455,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7217,8 +7475,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7279,8 +7537,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7299,8 +7557,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7361,8 +7619,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7381,8 +7639,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7434,8 +7692,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7454,8 +7712,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7524,8 +7782,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7544,8 +7802,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7607,8 +7865,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7627,8 +7885,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7681,8 +7939,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7701,8 +7959,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7782,8 +8040,8 @@
               }
             }
           },
-          "404" : {
-            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7792,8 +8050,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7861,8 +8119,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7881,8 +8139,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7941,8 +8199,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7961,8 +8219,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8038,8 +8296,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8058,8 +8316,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8112,8 +8370,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8132,8 +8390,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8194,8 +8452,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8214,8 +8472,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8261,8 +8519,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8281,8 +8539,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8343,8 +8601,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8363,8 +8621,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8401,8 +8659,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8421,8 +8679,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8467,8 +8725,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8487,8 +8745,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8533,8 +8791,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8553,8 +8811,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8607,8 +8865,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8627,8 +8885,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8714,8 +8972,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8734,8 +8992,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8787,8 +9045,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8807,8 +9065,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8871,8 +9129,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8891,8 +9149,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8960,8 +9218,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8980,8 +9238,85 @@
               }
             }
           },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{slug}/organisations/{organisationId}/notify-channels" : {
+      "get" : {
+        "tags" : [ "organisation-notify-channels-controller" ],
+        "operationId" : "channels",
+        "parameters" : [ {
+          "name" : "slug",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "organisationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/NotifyChannelAvailabilityResponse"
+                  }
+                }
+              }
+            }
+          },
           "403" : {
             "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9037,8 +9372,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9057,8 +9392,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9111,8 +9446,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9131,8 +9466,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9194,8 +9529,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9214,8 +9549,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9263,8 +9598,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9283,8 +9618,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9337,8 +9672,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9357,8 +9692,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9406,8 +9741,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9426,8 +9761,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9551,8 +9886,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9571,8 +9906,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9625,8 +9960,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9645,8 +9980,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9696,8 +10031,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9716,8 +10051,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9769,8 +10104,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9789,8 +10124,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9835,8 +10170,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9855,8 +10190,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9901,8 +10236,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9921,8 +10256,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9967,8 +10302,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9987,8 +10322,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10069,8 +10404,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10089,8 +10424,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10153,8 +10488,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10173,8 +10508,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10237,8 +10572,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10257,8 +10592,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10324,8 +10659,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10344,8 +10679,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10449,8 +10784,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10469,8 +10804,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10533,8 +10868,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10553,8 +10888,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10607,8 +10942,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10627,8 +10962,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10681,8 +11016,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10701,8 +11036,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10755,8 +11090,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10775,8 +11110,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10813,8 +11148,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10833,8 +11168,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10874,8 +11209,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10894,8 +11229,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10940,8 +11275,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10960,8 +11295,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10998,8 +11333,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11018,8 +11353,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11059,8 +11394,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11079,8 +11414,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11147,8 +11482,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11167,8 +11502,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11206,8 +11541,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11226,8 +11561,66 @@
               }
             }
           },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "No valid token, or an unknown or disabled client.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/options" : {
+      "get" : {
+        "tags" : [ "auth-controller" ],
+        "operationId" : "options",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformAuthOptionsResponse"
+                }
+              }
+            }
+          },
           "403" : {
             "description" : "Signed in, but not allowed: see who may call this operation.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such platform, organisation or record, or it belongs to another tenant.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11296,8 +11689,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11316,8 +11709,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11386,8 +11779,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11406,8 +11799,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11468,8 +11861,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11488,8 +11881,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11550,8 +11943,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11570,8 +11963,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11624,8 +12017,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11644,8 +12037,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11683,8 +12076,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11703,8 +12096,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11750,8 +12143,8 @@
           "204" : {
             "description" : "No Content"
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11770,8 +12163,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11831,8 +12224,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11851,8 +12244,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11897,8 +12290,8 @@
               }
             }
           },
-          "400" : {
-            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
+          "403" : {
+            "description" : "Signed in, but not allowed: see who may call this operation.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11917,8 +12310,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Signed in, but not allowed: see who may call this operation.",
+          "400" : {
+            "description" : "The request is invalid. `message` says why; `fieldErrors` names each bad field.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -12246,11 +12639,22 @@
           "enabled" : {
             "type" : "boolean"
           },
+          "systemReady" : {
+            "type" : "boolean"
+          },
           "usable" : {
             "type" : "boolean"
+          },
+          "systemBlock" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "NEXXNOTIFY_NOT_CONFIGURED", "NEXXNOTIFY_OFF_FOR_PLATFORM", "NOT_ALLOWED", "OFF_FOR_PLATFORM", "NEXXNOTIFY_UNREACHABLE", "NOT_SET_UP", null ]
+          },
+          "blocked" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "NEXXNOTIFY_NOT_CONFIGURED", "NEXXNOTIFY_OFF_FOR_PLATFORM", "NOT_ALLOWED", "OFF_FOR_PLATFORM", "NEXXNOTIFY_UNREACHABLE", "NOT_SET_UP", null ]
           }
         },
-        "required" : [ "allowed", "channel", "enabled", "usable" ]
+        "required" : [ "allowed", "blocked", "channel", "enabled", "systemBlock", "systemReady", "usable" ]
       },
       "PlatformServicesResponse" : {
         "type" : "object",
@@ -13766,27 +14170,58 @@
         },
         "required" : [ "email", "firstName", "lastName", "password" ]
       },
-      "AuthResponse" : {
+      "EmailVerificationPending" : {
         "type" : "object",
         "properties" : {
-          "accessToken" : {
+          "ticket" : {
             "type" : "string"
           },
-          "refreshToken" : {
-            "type" : "string"
-          },
-          "tokenType" : {
+          "maskedEmail" : {
             "type" : "string"
           },
           "expiresInSeconds" : {
             "type" : "integer",
             "format" : "int64"
           },
-          "user" : {
-            "$ref" : "#/components/schemas/PlatformUserResponse"
+          "resendInSeconds" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "accessToken", "expiresInSeconds", "refreshToken", "tokenType", "user" ]
+        "required" : [ "expiresInSeconds", "maskedEmail", "resendInSeconds", "ticket" ]
+      },
+      "PlatformSignInResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : [ "string", "null" ]
+          },
+          "refreshToken" : {
+            "type" : [ "string", "null" ]
+          },
+          "tokenType" : {
+            "type" : [ "string", "null" ]
+          },
+          "expiresInSeconds" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "user" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PlatformUserResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "emailVerification" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/EmailVerificationPending"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "accessToken", "emailVerification", "expiresInSeconds", "refreshToken", "tokenType", "user" ]
       },
       "PlatformUserResponse" : {
         "type" : "object",
@@ -13823,6 +14258,61 @@
         },
         "required" : [ "createdAt", "email", "enabled", "firstName", "id", "lastName", "phone", "platforms" ]
       },
+      "AuthResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "refreshToken" : {
+            "type" : "string"
+          },
+          "tokenType" : {
+            "type" : "string"
+          },
+          "expiresInSeconds" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/PlatformUserResponse"
+          }
+        },
+        "required" : [ "accessToken", "expiresInSeconds", "refreshToken", "tokenType", "user" ]
+      },
+      "PlatformPasswordResetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email" ]
+      },
+      "PlatformPasswordResetConfirmRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "code" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\s*\\d{6}\\s*"
+          },
+          "newPassword" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "code", "email", "newPassword" ]
+      },
       "LoginRequest" : {
         "type" : "object",
         "properties" : {
@@ -13837,6 +14327,33 @@
           }
         },
         "required" : [ "email", "password" ]
+      },
+      "EmailVerificationCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ticket" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "code" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\s*\\d{6}\\s*"
+          }
+        },
+        "required" : [ "code", "ticket" ]
+      },
+      "EmailVerificationResendRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ticket" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "ticket" ]
       },
       "UpdateOrganisationRequest" : {
         "type" : "object",
@@ -14619,6 +15136,23 @@
           }
         },
         "required" : [ "active", "total", "users" ]
+      },
+      "NotifyChannelAvailabilityResponse" : {
+        "type" : "object",
+        "properties" : {
+          "channel" : {
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "WHATSAPP", "PUSH" ]
+          },
+          "usable" : {
+            "type" : "boolean"
+          },
+          "blocked" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "NEXXNOTIFY_NOT_CONFIGURED", "NEXXNOTIFY_OFF_FOR_PLATFORM", "NOT_ALLOWED", "OFF_FOR_PLATFORM", "NEXXNOTIFY_UNREACHABLE", "NOT_SET_UP", null ]
+          }
+        },
+        "required" : [ "blocked", "channel", "usable" ]
       },
       "AuthConfig" : {
         "type" : "object",
@@ -15494,6 +16028,18 @@
           }
         },
         "required" : [ "candidate", "suggestions", "type" ]
+      },
+      "PlatformAuthOptionsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "emailVerification" : {
+            "type" : "boolean"
+          },
+          "passwordReset" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "emailVerification", "passwordReset" ]
       }
     },
     "securitySchemes" : {

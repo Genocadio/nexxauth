@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { EmailCodeStep } from "@/components/auth/email-code-step";
 import { InviteeProgress, OwnerProgress } from "@/components/setup/journey-progress";
 import { isInvitationReturn } from "@/lib/setup-journey";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { safeNextPath, usePlatformRegister } from "@/hooks/use-auth";
 import { useForm } from "@/hooks/use-form";
 import { registerSchema } from "@/lib/validation";
 import { selectPlatformSession, useAppSelector } from "@/store/store";
+import type { EmailVerificationPending } from "@/types/api";
 
 export default function RegisterPage() {
   return (
@@ -33,7 +35,8 @@ function RegisterForm() {
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
   const invitedEmail = params.get("email") ?? "";
-  const register = usePlatformRegister(next);
+  const [pending, setPending] = useState<EmailVerificationPending | null>(null);
+  const register = usePlatformRegister(next, setPending);
   const router = useRouter();
   const session = useAppSelector(selectPlatformSession);
   const mounted = useIsClient();
@@ -59,6 +62,21 @@ function RegisterForm() {
   if (!mounted || session) return null;
 
   const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
+  if (pending) {
+    return (
+      <AuthShell
+        progress={isInvitationReturn(next) ? <InviteeProgress current="Account" /> : <OwnerProgress current="Account" />}
+        title="Verify your email"
+        subtitle="Your account is created. Prove your email to start using it."
+      >
+        <EmailCodeStep
+          pending={pending}
+          next={next}
+          onBack={() => router.replace(`${loginHref}${loginHref.includes("?") ? "&" : "?"}email=${encodeURIComponent(form.values.email)}`)}
+        />
+      </AuthShell>
+    );
+  }
   return (
     <AuthShell
       progress={isInvitationReturn(next) ? <InviteeProgress current="Account" /> : <OwnerProgress current="Account" />}

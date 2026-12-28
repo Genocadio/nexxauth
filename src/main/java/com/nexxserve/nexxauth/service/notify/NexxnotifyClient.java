@@ -154,6 +154,55 @@ public class NexxnotifyClient {
         return isConfigured() && checkHealth();
     }
 
+    /** The flow console (platform) accounts' codes are sent through, in NexxNotify's shared setup. */
+    public static final String CONSOLE_FLOW_ID = "nexxauth_console";
+
+    /**
+     * Emails {@code code} to a console account through the console flow, with
+     * no tenant (NexxNotify's shared providers), creating the flow and retrying
+     * once if NexxNotify does not know it.
+     *
+     * @throws NotificationSendException when nexxnotify is not configured, unreachable,
+     *                                   rejects the request or reports a failed delivery
+     */
+    public SendReceipt sendForPlatformUser(String email, String code) {
+        if (!isConfigured()) {
+            throw new NotificationSendException(NotificationFailureCode.SERVICE_UNAVAILABLE,
+                    "The verification service is not configured; this feature is unavailable");
+        }
+        acquireSendSlot();
+        try {
+            SendRequest body = new SendRequest(CONSOLE_FLOW_ID, UUID.randomUUID().toString(), null,
+                    Map.of("code", code), NexxnotifyMessages.receiverFor(VerificationChannel.EMAIL, email));
+            try {
+                return executeSend(body, CONSOLE_FLOW_ID, email);
+            } catch (RestClientResponseException notFound) {
+                log.info("Flow {} not found; provisioning it and retrying the send", CONSOLE_FLOW_ID);
+                ensureConsoleFlow();
+                try {
+                    return executeSend(body, CONSOLE_FLOW_ID, email);
+                } catch (RestClientResponseException stillMissing) {
+                    throw rejected(stillMissing, CONSOLE_FLOW_ID, email);
+                }
+            }
+        } finally {
+            sendSlots.release();
+        }
+    }
+
+    /** Creates the console flow; one that already exists is left as it is. Failures are logged. */
+    private void ensureConsoleFlow() {
+        try {
+            restClient.post().uri("/flows").body(NexxnotifyMessages.consoleFlow(CONSOLE_FLOW_ID))
+                    .retrieve().toBodilessEntity();
+            log.info("Provisioned nexxnotify flow {}", CONSOLE_FLOW_ID);
+        } catch (HttpClientErrorException.Conflict conflict) {
+            log.debug("nexxnotify flow {} already exists", CONSOLE_FLOW_ID);
+        } catch (RuntimeException e) {
+            log.warn("Failed to provision nexxnotify flow {}: {}", CONSOLE_FLOW_ID, e.getMessage());
+        }
+    }
+
     /** Deterministic flow id of an organisation in nexxnotify. */
     public static String organisationFlowId(Organisation organisation) {
         return "org_" + organisation.getId() + "_auth";

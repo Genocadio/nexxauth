@@ -52,6 +52,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final Pattern VERIFICATION_VERIFY_PATH =
             Pattern.compile(
                     "^/[^/]+/auth/(verifications/verify|password-reset/confirm|challenges/verify|delete-account)$");
+    /** Console flows that email a code. */
+    private static final Pattern PLATFORM_CODE_REQUEST_PATH =
+            Pattern.compile("^/auth/(email-verification/resend|password-reset/request)$");
+    /** Console flows that check an emailed code. */
+    private static final Pattern PLATFORM_CODE_VERIFY_PATH =
+            Pattern.compile("^/auth/(email-verification/verify|password-reset/confirm)$");
     // Platform auth is /auth/...; org auth is /{slug}/auth/... — one extra path
     // segment, which is how the two are told apart below.
 
@@ -121,10 +127,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (INVITATION_SEND_PATH.matcher(path).matches()) {
             return properties.getVerificationRequest();
         }
-        if (VERIFICATION_REQUEST_PATH.matcher(path).matches()) {
+        if (VERIFICATION_REQUEST_PATH.matcher(path).matches()
+                || PLATFORM_CODE_REQUEST_PATH.matcher(path).matches()) {
             return properties.getVerificationRequest();
         }
-        if (VERIFICATION_VERIFY_PATH.matcher(path).matches()) {
+        if (VERIFICATION_VERIFY_PATH.matcher(path).matches()
+                || PLATFORM_CODE_VERIFY_PATH.matcher(path).matches()) {
             return properties.getVerificationVerify();
         }
         return null;
@@ -150,6 +158,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
         if (VERIFICATION_VERIFY_PATH.matcher(path).matches()) {
             return "org-verification-verify";
+        }
+        if (PLATFORM_CODE_REQUEST_PATH.matcher(path).matches()) {
+            return "platform-code-request";
+        }
+        if (PLATFORM_CODE_VERIFY_PATH.matcher(path).matches()) {
+            return "platform-code-verify";
         }
         String endpoint = path.substring(path.lastIndexOf('/') + 1);
         // Org auth is a separate auth system: give it its own bucket so

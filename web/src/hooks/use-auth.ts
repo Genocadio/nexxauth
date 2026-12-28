@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { authApi } from "@/api/auth";
@@ -14,8 +14,14 @@ import {
 } from "@/store/authSlice";
 import { useAppDispatch, useAppSelector, selectPlatformSession } from "@/store/store";
 import { getErrorMessage } from "@/types/errors";
-import type { AuthResponse } from "@/types/api";
-import type { CreatePlatformRequest, LoginRequest, RegisterRequest } from "@/types/requests";
+import { queryKeys } from "@/lib/query-keys";
+import type { AuthResponse, EmailVerificationPending, PlatformSignInResponse } from "@/types/api";
+import type {
+  CreatePlatformRequest,
+  EmailVerificationCodeRequest,
+  LoginRequest,
+  RegisterRequest,
+} from "@/types/requests";
 
 // ---------------------------------------------------------------------------
 // Platform auth (console). The org portal authenticates server-side instead —
@@ -34,33 +40,81 @@ function landingFor(data: AuthResponse, next?: string): string {
   return next ?? (data.user.platforms.length > 0 ? "/console" : "/start");
 }
 
-export function usePlatformLogin(next?: string) {
+/**
+ * The session a sign-in answered with, or null when it waits for an email
+ * code ({@link PlatformSignInResponse.emailVerification}).
+ */
+export function sessionOf(data: PlatformSignInResponse): AuthResponse | null {
+  if (!data.accessToken || !data.refreshToken || !data.user) return null;
+  return {
+    accessToken: data.accessToken,
+    refreshToken: data.refreshToken,
+    tokenType: data.tokenType ?? "Bearer",
+    expiresInSeconds: data.expiresInSeconds,
+    user: data.user,
+  };
+}
+
+/** Stores a fresh session and continues to where it should land. */
+function useStartSession(next?: string) {
   const dispatch = useAppDispatch();
   const router = useRouter();
+  return (data: AuthResponse, message: string) => {
+    const session: PlatformSession = { ...data, loginAt: Date.now() };
+    dispatch(setPlatformSession(session));
+    toast.success(message);
+    router.replace(landingFor(data, next));
+  };
+}
+
+/**
+ * Signs in. An account that has not proved its email (while NexxNotify can
+ * send email) gets no session yet: {@code onVerify} receives the pending
+ * verification, finished with {@link useVerifyEmail}.
+ */
+export function usePlatformLogin(next?: string, onVerify?: (pending: EmailVerificationPending) => void) {
+  const start = useStartSession(next);
   return useMutation({
     mutationFn: (body: LoginRequest) => authApi.login(body),
     onSuccess: (data) => {
-      const session: PlatformSession = { ...data, loginAt: Date.now() };
-      dispatch(setPlatformSession(session));
-      toast.success(`Welcome back, ${data.user.firstName}`);
-      router.replace(landingFor(data, next));
+      const session = sessionOf(data);
+      if (session) start(session, `Welcome back, ${session.user.firstName}`);
+      else if (data.emailVerification) onVerify?.(data.emailVerification);
     },
     // Errors are shown inline by the login form — no duplicate toast.
   });
 }
 
-export function usePlatformRegister(next?: string) {
-  const dispatch = useAppDispatch();
-  const router = useRouter();
+/** Signs up; like {@link usePlatformLogin}, the email may need its code first. */
+export function usePlatformRegister(next?: string, onVerify?: (pending: EmailVerificationPending) => void) {
+  const start = useStartSession(next);
   return useMutation({
     mutationFn: (body: RegisterRequest) => authApi.register(body),
     onSuccess: (data) => {
-      const session: PlatformSession = { ...data, loginAt: Date.now() };
-      dispatch(setPlatformSession(session));
-      toast.success("Account created");
-      router.replace(landingFor(data, next));
+      const session = sessionOf(data);
+      if (session) start(session, "Account created");
+      else if (data.emailVerification) onVerify?.(data.emailVerification);
     },
     // Errors are shown inline by the register form — no duplicate toast.
+  });
+}
+
+/** Finishes a sign-in with the emailed code; the session starts on success. */
+export function useVerifyEmail(next?: string) {
+  const start = useStartSession(next);
+  return useMutation({
+    mutationFn: (body: EmailVerificationCodeRequest) => authApi.verifyEmail(body),
+    onSuccess: (data) => start(data, "Email verified"),
+    // Errors are shown inline by the code form.
+  });
+}
+
+/** Whether the sign-in pages offer email verification and "Forgot password". */
+export function usePlatformAuthOptions() {
+  return useQuery({
+    queryKey: queryKeys.platformAuthOptions,
+    queryFn: () => authApi.options(),
+    staleTime: 60_000,
   });
 }
 

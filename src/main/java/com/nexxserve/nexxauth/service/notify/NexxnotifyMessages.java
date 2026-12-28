@@ -44,6 +44,19 @@ final class NexxnotifyMessages {
                 channels);
     }
 
+    /** The console's own flow: an emailed code for a console account (verification or password reset). */
+    static CreateFlowRequest consoleFlow(String flowId) {
+        String text = "Your NexxAuth console code is {{code}}. It expires in 10 minutes. "
+                + "If you did not ask for it, ignore this email.";
+        return new CreateFlowRequest(flowId, "NexxAuth console", true,
+                new InputContract(false, true, Map.of("code", Map.of("type", "string", "required", true))),
+                List.of(CreateChannelRequest.withContent("email", Map.of(
+                        "subject", "Your NexxAuth console code",
+                        "body", text,
+                        "html", "<p>Your NexxAuth console code is <strong>{{code}}</strong>.</p>"
+                                + "<p>It expires in 10 minutes. If you did not ask for it, ignore this email.</p>"))));
+    }
+
     static CreateChannelRequest smsChannel(Organisation organisation) {
         return CreateChannelRequest.withContent("sms",
                 Map.of("body", codeText(NexxnotifyClient.displayName(organisation))));

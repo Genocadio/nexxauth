@@ -26,6 +26,15 @@ export type InvitationPreviewResponse = Schemas["InvitationPreviewResponse"];
 
 export type AuthResponse = Schemas["AuthResponse"];
 
+/** A console sign-in or sign-up: a session, or an email code to enter first. */
+export type PlatformSignInResponse = Schemas["PlatformSignInResponse"];
+
+/** A sign-in waiting for the code emailed to the account. */
+export type EmailVerificationPending = Schemas["EmailVerificationPending"];
+
+/** Whether the sign-in pages offer email verification and password reset. */
+export type PlatformAuthOptionsResponse = Schemas["PlatformAuthOptionsResponse"];
+
 export type OrganisationResponse = Schemas["OrganisationResponse"];
 
 /** Slug availability + suggestions for a name/candidate. */

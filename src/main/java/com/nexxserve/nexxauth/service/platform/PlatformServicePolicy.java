@@ -3,6 +3,7 @@ package com.nexxserve.nexxauth.service.platform;
 import com.nexxserve.nexxauth.dto.response.PlatformNotifyChannelResponse;
 import com.nexxserve.nexxauth.dto.response.PlatformServicesResponse;
 import com.nexxserve.nexxauth.entity.NotifyChannel;
+import com.nexxserve.nexxauth.entity.NotifyChannelBlock;
 import com.nexxserve.nexxauth.entity.Platform;
 import com.nexxserve.nexxauth.entity.PlatformNotifyChannel;
 import com.nexxserve.nexxauth.entity.PlatformService;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,8 +51,29 @@ public class PlatformServicePolicy {
                         .map(PlatformNotifyChannel::usable).orElse(true);
     }
 
+    /** Why the system owner's or the platform's own choices stop {@code channel}, or null when they do not. */
     @Transactional(readOnly = true)
-    public PlatformServicesResponse describe(Long platformId) {
+    public @Nullable NotifyChannelBlock platformBlock(Long platformId, NotifyChannel channel) {
+        if (!serviceEnabled(platformId, PlatformService.NEXXNOTIFY)) {
+            return NotifyChannelBlock.NEXXNOTIFY_OFF_FOR_PLATFORM;
+        }
+        PlatformNotifyChannel row = channels.findByPlatformIdAndChannel(platformId, channel).orElse(null);
+        if (row != null && !row.isAllowed()) {
+            return NotifyChannelBlock.NOT_ALLOWED;
+        }
+        if (row != null && !row.isEnabled()) {
+            return NotifyChannelBlock.OFF_FOR_PLATFORM;
+        }
+        return null;
+    }
+
+    /**
+     * The platform's services and channels. {@code system} is what NexxNotify's
+     * shared setup cannot send (see {@code NotifyChannelAvailability.system()}):
+     * a channel there is reported as not ready, and not usable.
+     */
+    @Transactional(readOnly = true)
+    public PlatformServicesResponse describe(Long platformId, Map<NotifyChannel, NotifyChannelBlock> system) {
         boolean notify = serviceEnabled(platformId, PlatformService.NEXXNOTIFY);
         Map<NotifyChannel, PlatformNotifyChannel> stored = channels.findByPlatformId(platformId).stream()
                 .collect(Collectors.toMap(PlatformNotifyChannel::getChannel, Function.identity()));
@@ -58,7 +81,13 @@ public class PlatformServicePolicy {
             PlatformNotifyChannel row = stored.get(channel);
             boolean allowed = row == null || row.isAllowed();
             boolean enabled = row == null || row.isEnabled();
-            return new PlatformNotifyChannelResponse(channel, allowed, enabled, notify && allowed && enabled);
+            NotifyChannelBlock systemBlock = system.get(channel);
+            NotifyChannelBlock blocked = !notify ? NotifyChannelBlock.NEXXNOTIFY_OFF_FOR_PLATFORM
+                    : !allowed ? NotifyChannelBlock.NOT_ALLOWED
+                    : !enabled ? NotifyChannelBlock.OFF_FOR_PLATFORM
+                    : systemBlock;
+            return new PlatformNotifyChannelResponse(channel, allowed, enabled, systemBlock == null,
+                    blocked == null, systemBlock, blocked);
         }).toList();
         return new PlatformServicesResponse(notify, serviceEnabled(platformId, PlatformService.NEXXPAY), list);
     }

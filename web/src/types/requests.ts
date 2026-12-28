@@ -23,6 +23,10 @@ export type RefreshTokenRequest = Schemas["RefreshTokenRequest"];
 export type LogoutRequest = Schemas["LogoutRequest"];
 
 export type ChangePasswordRequest = Schemas["ChangePasswordRequest"];
+export type EmailVerificationCodeRequest = Schemas["EmailVerificationCodeRequest"];
+export type EmailVerificationResendRequest = Schemas["EmailVerificationResendRequest"];
+export type PlatformPasswordResetRequest = Schemas["PlatformPasswordResetRequest"];
+export type PlatformPasswordResetConfirmRequest = Schemas["PlatformPasswordResetConfirmRequest"];
 
 /** Re-authentication for self-service account deletion: supply either the
  * password or a code sent to one of the user's own addresses. */

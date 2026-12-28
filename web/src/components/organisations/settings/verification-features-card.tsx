@@ -17,7 +17,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useUpdateOrgAuthConfig } from "@/hooks/mutations";
-import { useOrgAuthConfig, useOrgUserSummary } from "@/hooks/queries";
+import { useOrgAuthConfig, useOrgNotifyChannels, useOrgUserSummary } from "@/hooks/queries";
+import { blockReason, channelBlock } from "@/lib/notify-channels";
 import type { OrgSettingsTabProps } from "./types";
 import { EnableFlagDialog } from "./enable-flag-dialog";
 import { AddressVerificationRow } from "./address-verification-row";
@@ -43,6 +44,7 @@ export function VerificationFeaturesCard({
   nexxnotifyChecking,
 }: VerificationFeaturesCardProps) {
   const config = useOrgAuthConfig(organisationId);
+  const channels = useOrgNotifyChannels(organisationId);
   const update = useUpdateOrgAuthConfig(platformSlug, organisationId);
   const users = useOrgUserSummary(organisationId);
   const accountsKnown = users.isSuccess;
@@ -64,6 +66,13 @@ export function VerificationFeaturesCard({
 
   const data = config.data;
   const locked = nexxnotifyChecking || !nexxnotifyAvailable || !data.verificationServiceAvailable;
+  // A feature can be turned on only where its channel can send; one already on
+  // can always be turned off.
+  const emailBlock = channelBlock(channels.data, "EMAIL");
+  const smsBlock = channelBlock(channels.data, "SMS");
+  const emailOff = emailBlock !== null && emailBlock !== undefined;
+  const smsOff = smsBlock !== null && smsBlock !== undefined;
+  const offUnless = (canSend: boolean, checked: boolean) => locked || update.isPending || (!canSend && !checked);
 
   const accountSummary = users.data;
   const impact = pendingFlag && accountSummary ? impactOf(pendingFlag, accountSummary) : null;
@@ -116,6 +125,17 @@ export function VerificationFeaturesCard({
           </div>
         ) : null}
 
+        {!locked && (emailBlock || smsBlock) ? (
+          <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+            <p className="font-medium text-warning">Some features cannot be turned on</p>
+            <ul className="text-xs text-muted-foreground">
+              {emailBlock ? <li>{blockReason("EMAIL", emailBlock)}: email verification needs it.</li> : null}
+              {smsBlock ? <li>{blockReason("SMS", smsBlock)}: phone verification needs it.</li> : null}
+              {emailBlock && smsBlock ? <li>Password reset, OTP sign-in and 2FA need email or SMS.</li> : null}
+            </ul>
+          </div>
+        ) : null}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <AddressVerificationRow
             label="Email Verification"
@@ -125,7 +145,7 @@ export function VerificationFeaturesCard({
             enabled={data.emailVerificationEnabled}
             mandatoryOnRegister={data.requireEmailVerificationOnRegister}
             unverifiedNotRequired={unverifiedEmailNeedingEnforcement}
-            disabled={locked || update.isPending}
+            disabled={offUnless(!emailOff, data.emailVerificationEnabled)}
             onToggle={(v) => toggleFlag("emailVerificationEnabled", v)}
             onRequireForExisting={() => {
               setEnforceExisting(true);
@@ -138,7 +158,7 @@ export function VerificationFeaturesCard({
             label="Verify Email on Register (Mandatory)"
             description="Requires newly registered users to verify email before receiving full tokens (issues a short-lived action token until verified)."
             checked={data.requireEmailVerificationOnRegister}
-            disabled={locked || update.isPending}
+            disabled={offUnless(!emailOff, data.requireEmailVerificationOnRegister)}
             onCheckedChange={(v) => toggleFlag("requireEmailVerificationOnRegister", v)}
           />
 
@@ -150,7 +170,7 @@ export function VerificationFeaturesCard({
             enabled={data.phoneVerificationEnabled}
             mandatoryOnRegister={data.requirePhoneVerificationOnRegister}
             unverifiedNotRequired={unverifiedPhoneNeedingEnforcement}
-            disabled={locked || update.isPending}
+            disabled={offUnless(!smsOff, data.phoneVerificationEnabled)}
             onToggle={(v) => toggleFlag("phoneVerificationEnabled", v)}
             onRequireForExisting={() => {
               setEnforceExisting(true);
@@ -163,7 +183,7 @@ export function VerificationFeaturesCard({
             label="Verify Phone on Register (Mandatory)"
             description="Requires newly registered users to verify phone number before receiving full tokens (issues a short-lived action token until verified)."
             checked={data.requirePhoneVerificationOnRegister}
-            disabled={locked || update.isPending}
+            disabled={offUnless(!smsOff, data.requirePhoneVerificationOnRegister)}
             onCheckedChange={(v) => toggleFlag("requirePhoneVerificationOnRegister", v)}
           />
 
@@ -172,7 +192,7 @@ export function VerificationFeaturesCard({
             icon={KeyRound}
             description="Allows users to self-serve reset forgotten passwords using OTP/link delivery."
             checked={data.passwordResetEnabled}
-            disabled={locked || update.isPending}
+            disabled={offUnless(!emailOff || !smsOff, data.passwordResetEnabled)}
             onCheckedChange={(v) => toggleFlag("passwordResetEnabled", v)}
           />
 
@@ -181,7 +201,7 @@ export function VerificationFeaturesCard({
             icon={MessageSquare}
             description="Allows passwordless sign-in using one-time verification codes sent over email/SMS."
             checked={data.otpLoginEnabled}
-            disabled={locked || update.isPending}
+            disabled={offUnless(!emailOff || !smsOff, data.otpLoginEnabled)}
             onCheckedChange={(v) => toggleFlag("otpLoginEnabled", v)}
           />
 
@@ -190,7 +210,7 @@ export function VerificationFeaturesCard({
             icon={ShieldCheck}
             description="Enforces a secondary OTP confirmation challenge on every password login."
             checked={data.twoFactorEnabled}
-            disabled={locked || update.isPending}
+            disabled={offUnless(!emailOff || !smsOff, data.twoFactorEnabled)}
             onCheckedChange={(v) => toggleFlag("twoFactorEnabled", v)}
           />
 

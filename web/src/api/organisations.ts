@@ -1,5 +1,6 @@
 import { del, get, patch, post, put } from "@/lib/api-client";
 import { endpoints } from "@/lib/endpoints";
+import type { NotifyChannelAvailabilityResponse } from "@/lib/notify-channels";
 import type {
   OrganisationAuthConfigResponse,
   OrganisationClientResponse,
@@ -209,6 +210,13 @@ export const organisationsApi = {
     ),
   deleteRole: (platformSlug: string, organisationId: number, roleId: number) =>
     del<void>(endpoints.organisations(platformSlug).role(organisationId, roleId), "platform"),
+
+  /** Which channels the organisation can send on now, and why not when it cannot. */
+  notifyChannels: (platformSlug: string, organisationId: number) =>
+    get<NotifyChannelAvailabilityResponse[]>(
+      endpoints.organisations(platformSlug).notifyChannels(organisationId),
+      "platform",
+    ),
 
   // -- auth config & session settings --------------------------------------
   authConfig: (platformSlug: string, organisationId: number) =>

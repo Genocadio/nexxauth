@@ -1,5 +1,13 @@
 package com.nexxserve.nexxauth.service.platform;
 
+import com.nexxserve.nexxauth.dto.request.EmailVerificationCodeRequest;
+import com.nexxserve.nexxauth.dto.request.EmailVerificationResendRequest;
+import com.nexxserve.nexxauth.dto.request.PlatformPasswordResetConfirmRequest;
+import com.nexxserve.nexxauth.dto.request.PlatformPasswordResetRequest;
+import com.nexxserve.nexxauth.dto.response.EmailVerificationPending;
+import com.nexxserve.nexxauth.dto.response.PlatformAuthOptionsResponse;
+import com.nexxserve.nexxauth.dto.response.PlatformSignInResponse;
+import java.time.Instant;
 import com.nexxserve.nexxauth.security.lockout.AccountLockoutService;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
@@ -41,14 +49,16 @@ public class AuthService {
     private final AuthAuditService audit;
     private final AuthTiming authTiming;
     private final AccountLockoutService accountLockout;
+    private final PlatformEmailCodes emailCodes;
 
     public AuthService(PlatformUserRepository platformUserRepository,
                        PlatformMembershipRepository membershipRepository,
                        RefreshTokenService refreshTokenService, JwtService jwtService, JwtProperties jwtProperties,
                        PasswordEncoder passwordEncoder, PlatformUserMapper platformUserMapper,
                        AuthAuditService audit, AuthTiming authTiming,
-                       AccountLockoutService accountLockout) {
+                       AccountLockoutService accountLockout, PlatformEmailCodes emailCodes) {
         this.accountLockout = accountLockout;
+        this.emailCodes = emailCodes;
         this.platformUserRepository = platformUserRepository;
         this.membershipRepository = membershipRepository;
         this.refreshTokenService = refreshTokenService;
@@ -61,7 +71,7 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public PlatformSignInResponse register(RegisterRequest request) {
         String email = Emails.normalize(request.email());
         if (platformUserRepository.existsByEmail(email)) {
             throw new ConflictException("A user with email " + email + " already exists");
@@ -72,11 +82,11 @@ public class AuthService {
         PlatformUser saved = platformUserRepository.save(user);
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.PLATFORM_REGISTER,
                 saved.getEmail(), null, null, null);
-        return issueTokens(saved);
+        return signIn(saved);
     }
 
     @Transactional
-    public AuthResponse login(LoginRequest request) {
+    public PlatformSignInResponse login(LoginRequest request) {
         String email = Emails.normalize(request.email());
         PlatformUser user = platformUserRepository.findByEmail(email)
                 .orElseThrow(() -> {
@@ -113,7 +123,100 @@ public class AuthService {
         accountLockout.clearPlatformUserFailures(user.getId());
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.PLATFORM_LOGIN_SUCCESS,
                 email, null, null, null);
+        return signIn(user);
+    }
+
+    /** What sign-in options the console offers. */
+    public PlatformAuthOptionsResponse options() {
+        boolean email = emailCodes.emailAvailable();
+        return new PlatformAuthOptionsResponse(email, email);
+    }
+
+    /**
+     * Finishes a sign-in that waited for the account's email: the code proves
+     * it, the account is marked verified and gets its session.
+     */
+    // A wrong code's used-up try must stick: the rejection does not roll it back.
+    @Transactional(noRollbackFor = BadRequestException.class)
+    public AuthResponse verifyEmail(EmailVerificationCodeRequest request) {
+        PlatformUser user = emailCodes.completeVerification(request.ticket(), request.code());
+        if (!user.isEnabled()) {
+            throw new InvalidCredentialsException();
+        }
+        markVerified(user);
+        audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.PLATFORM_EMAIL_VERIFIED,
+                user.getEmail(), null, null, null);
         return issueTokens(user);
+    }
+
+    /** Sends a new code for a sign-in waiting on email verification. */
+    @Transactional
+    public EmailVerificationPending resendEmailVerification(EmailVerificationResendRequest request) {
+        requireEmail();
+        return emailCodes.resendVerification(request.ticket());
+    }
+
+    /**
+     * Emails a reset code to the account, if there is one and it is enabled.
+     * The answer is the same either way, so it does not tell who has an account.
+     */
+    @Transactional
+    public void requestPasswordReset(PlatformPasswordResetRequest request) {
+        requireEmail();
+        String email = Emails.normalize(request.email());
+        platformUserRepository.findByEmail(email)
+                .filter(PlatformUser::isEnabled)
+                .ifPresentOrElse(user -> {
+                    emailCodes.sendPasswordReset(user);
+                    audit.logPersisted(LogLevel.INFO, LogCategory.AUTH,
+                            AuthAuditService.PLATFORM_PASSWORD_RESET_REQUESTED, email, null, null, null);
+                }, () -> audit.logPersisted(LogLevel.WARN, LogCategory.SECURITY,
+                        AuthAuditService.PLATFORM_PASSWORD_RESET_REQUESTED, email, null, null, "unknown_email"));
+    }
+
+    /**
+     * Sets a new password with the emailed code. Every session of the account
+     * ends, its failed sign-ins are forgotten, and its email counts as proved.
+     */
+    // A wrong code's used-up try must stick: the rejection does not roll it back.
+    @Transactional(noRollbackFor = BadRequestException.class)
+    public void confirmPasswordReset(PlatformPasswordResetConfirmRequest request) {
+        requireEmail();
+        String email = Emails.normalize(request.email());
+        PlatformUser user = platformUserRepository.findByEmail(email)
+                .filter(PlatformUser::isEnabled)
+                .orElseThrow(() -> new BadRequestException("The code is wrong or has expired"));
+        emailCodes.completePasswordReset(user, request.code());
+        refreshTokenService.revokeAllForUser(user.getId());
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        markVerified(user);
+        accountLockout.clearPlatformUserFailures(user.getId());
+        audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.PLATFORM_PASSWORD_RESET,
+                email, null, null, null);
+    }
+
+    /**
+     * A session, unless email can be sent and the account has not proved its
+     * email yet: then a code goes out and the sign-in waits for it.
+     */
+    private PlatformSignInResponse signIn(PlatformUser user) {
+        if (user.getEmailVerifiedAt() == null && emailCodes.emailAvailable()) {
+            return PlatformSignInResponse.verifyEmail(emailCodes.startVerification(user));
+        }
+        return PlatformSignInResponse.signedIn(issueTokens(user));
+    }
+
+    private void markVerified(PlatformUser user) {
+        if (user.getEmailVerifiedAt() == null) {
+            user.setEmailVerifiedAt(Instant.now());
+        }
+        platformUserRepository.save(user);
+    }
+
+    private void requireEmail() {
+        if (!emailCodes.emailAvailable()) {
+            throw new BadRequestException("Email codes are not available: NexxNotify cannot send email");
+        }
     }
 
     @Transactional

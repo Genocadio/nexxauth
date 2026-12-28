@@ -44,7 +44,7 @@ export function NotifyChannelSwitches({ compact = false }: { compact?: boolean }
 
   return (
     <div className={compact ? "space-y-2" : "grid gap-3 md:grid-cols-2"}>
-      {services.data.notifyChannels.map(({ channel, allowed, enabled }) => {
+      {services.data.notifyChannels.map(({ channel, allowed, enabled, systemReady }) => {
         const meta = CHANNEL_META[channel];
         const Icon = meta.icon;
         return (
@@ -61,9 +61,13 @@ export function NotifyChannelSwitches({ compact = false }: { compact?: boolean }
             </span>
             <span className="flex items-center gap-2">
               {allowed ? null : <Badge variant="secondary">Not allowed</Badge>}
+              {allowed && !systemReady ? (
+                <Badge variant="outline" title="The system owner has not set up a provider for it in NexxNotify">Not set up</Badge>
+              ) : null}
               <Switch
                 checked={allowed && enabled}
-                disabled={!allowed || saving === channel}
+                // Off and impossible to send: it cannot be turned on. On: it can always be turned off.
+                disabled={!allowed || saving === channel || (!systemReady && !enabled)}
                 onCheckedChange={(v) => void toggle(channel, v)}
                 aria-label={`${meta.label} for this platform`}
               />

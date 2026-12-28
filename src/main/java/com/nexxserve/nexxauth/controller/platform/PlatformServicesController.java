@@ -9,6 +9,7 @@ import com.nexxserve.nexxauth.entity.Platform;
 import com.nexxserve.nexxauth.security.AuthenticatedUser;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.service.platform.PlatformAccess;
+import com.nexxserve.nexxauth.service.notify.NotifyChannelAvailability;
 import com.nexxserve.nexxauth.service.platform.PlatformServicePolicy;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,12 +32,14 @@ public class PlatformServicesController {
     private final PlatformAccess platformAccess;
     private final PlatformServicePolicy policy;
     private final AuthAuditService audit;
+    private final NotifyChannelAvailability availability;
 
     public PlatformServicesController(PlatformAccess platformAccess, PlatformServicePolicy policy,
-                                      AuthAuditService audit) {
+                                      AuthAuditService audit, NotifyChannelAvailability availability) {
         this.platformAccess = platformAccess;
         this.policy = policy;
         this.audit = audit;
+        this.availability = availability;
     }
 
     @GetMapping
@@ -44,7 +47,7 @@ public class PlatformServicesController {
                                              @AuthenticationPrincipal AuthenticatedUser requester) {
         Platform platform = platformAccess.findPlatform(platformSlug);
         platformAccess.requireMember(platform, requester);
-        return policy.describe(platform.getId());
+        return policy.describe(platform.getId(), availability.system());
     }
 
     /** Turns an allowed channel on or off for every organisation of the platform. */
@@ -57,6 +60,6 @@ public class PlatformServicesController {
         policy.setChannelEnabled(platform, channel, request.enabled());
         audit.logPlatform(LogLevel.INFO, LogCategory.CONFIG, AuthAuditService.NOTIFY_CHANNEL_CHANGED,
                 requester.email(), platform, channel.apiName() + (request.enabled() ? " on" : " off"));
-        return policy.describe(platform.getId());
+        return policy.describe(platform.getId(), availability.system());
     }
 }

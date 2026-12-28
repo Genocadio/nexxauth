@@ -36,6 +36,10 @@ public class PlatformUser extends BaseEntity {
     @Column(name = "enabled", nullable = false)
     private boolean enabled = true;
 
+    /** When the account proved its email with a code; null until then. */
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
     /** When the account first created or joined a platform; {@code null}
      * until then (such accounts are removed an hour after sign-up). */
     @Column(name = "first_joined_at")

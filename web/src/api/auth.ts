@@ -1,8 +1,18 @@
 import { get, patch, post } from "@/lib/api-client";
 import { endpoints } from "@/lib/endpoints";
-import type { AuthResponse, PlatformUserResponse } from "@/types/api";
+import type {
+  AuthResponse,
+  EmailVerificationPending,
+  PlatformAuthOptionsResponse,
+  PlatformSignInResponse,
+  PlatformUserResponse,
+} from "@/types/api";
 import type {
   ChangePasswordRequest,
+  EmailVerificationCodeRequest,
+  EmailVerificationResendRequest,
+  PlatformPasswordResetConfirmRequest,
+  PlatformPasswordResetRequest,
   LoginRequest,
   LogoutRequest,
   RefreshTokenRequest,
@@ -16,8 +26,16 @@ import type {
  * platform session.
  */
 export const authApi = {
-  register: (body: RegisterRequest) => post<AuthResponse>(endpoints.platformAuth.register, body),
-  login: (body: LoginRequest) => post<AuthResponse>(endpoints.platformAuth.login, body),
+  register: (body: RegisterRequest) => post<PlatformSignInResponse>(endpoints.platformAuth.register, body),
+  login: (body: LoginRequest) => post<PlatformSignInResponse>(endpoints.platformAuth.login, body),
+  options: () => get<PlatformAuthOptionsResponse>(endpoints.platformAuth.options),
+  verifyEmail: (body: EmailVerificationCodeRequest) => post<AuthResponse>(endpoints.platformAuth.verifyEmail, body),
+  resendEmailVerification: (body: EmailVerificationResendRequest) =>
+    post<EmailVerificationPending>(endpoints.platformAuth.resendEmailVerification, body),
+  requestPasswordReset: (body: PlatformPasswordResetRequest) =>
+    post<void>(endpoints.platformAuth.passwordResetRequest, body),
+  confirmPasswordReset: (body: PlatformPasswordResetConfirmRequest) =>
+    post<void>(endpoints.platformAuth.passwordResetConfirm, body),
   refresh: (body: RefreshTokenRequest) => post<AuthResponse>(endpoints.platformAuth.refresh, body),
   logout: (body: LogoutRequest) => post<void>(endpoints.platformAuth.logout, body),
   me: () => get<PlatformUserResponse>(endpoints.platformAuth.me, "platform"),

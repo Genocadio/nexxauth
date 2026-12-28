@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import com.nexxserve.nexxauth.service.notify.NotifyChannelAvailability;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
@@ -53,12 +54,16 @@ class OrganisationUserSettingsIntegrationTest {
     private ObjectMapper objectMapper;
 
     @MockitoBean
+    NotifyChannelAvailability channelAvailability;
+
+    @MockitoBean
     private NexxnotifyClient nexxnotifyClient;
 
     @BeforeEach
     void resetMock() {
         clearInvocations(nexxnotifyClient);
         when(nexxnotifyClient.isConfigured()).thenReturn(true);
+        when(channelAvailability.canSend(any(), any())).thenReturn(true);
     }
 
     @Test

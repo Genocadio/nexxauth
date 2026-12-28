@@ -159,6 +159,17 @@ export function useOrgAuthConfig(organisationId: number) {
   });
 }
 
+/** Which channels the organisation can send on now: verification and resets are offered only there. */
+export function useOrgNotifyChannels(organisationId: number) {
+  const platformSlug = usePlatformSlug();
+  return useQuery({
+    queryKey: queryKeys.orgNotifyChannels(organisationId),
+    queryFn: () => organisationsApi.notifyChannels(platformSlug!, organisationId),
+    enabled: !!platformSlug && !!organisationId,
+    staleTime: 15_000,
+  });
+}
+
 export function useOrgNotificationTemplates(organisationId: number) {
   const platformSlug = usePlatformSlug();
   return useQuery({

@@ -19,6 +19,7 @@ import com.nexxserve.nexxauth.repository.PlatformUserRepository;
 import com.nexxserve.nexxauth.security.system.SystemOwnerPrincipal;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.service.notify.NexxnotifyAdminApi;
+import com.nexxserve.nexxauth.service.notify.NotifyChannelAvailability;
 import com.nexxserve.nexxauth.service.organisation.OrgKeyService;
 import com.nexxserve.nexxauth.service.organisation.OrganisationClientService;
 import com.nexxserve.nexxauth.service.platform.PlatformServicePolicy;
@@ -48,12 +49,14 @@ public class SystemPlatformService {
     private final RefreshTokenService refreshTokens;
     private final NexxnotifyAdminApi nexxnotify;
     private final AuthAuditService audit;
+    private final NotifyChannelAvailability availability;
 
     public SystemPlatformService(SystemMetrics metrics, PlatformRepository platforms,
                                  OrganisationRepository organisations, PlatformUserRepository platformUsers,
                                  PlatformMembershipRepository memberships, PlatformServicePolicy policy,
                                  OrganisationClientService clients, OrgKeyService keys,
                                  RefreshTokenService refreshTokens, NexxnotifyAdminApi nexxnotify,
+                                 NotifyChannelAvailability availability,
                                  AuthAuditService audit) {
         this.metrics = metrics;
         this.platforms = platforms;
@@ -64,6 +67,7 @@ public class SystemPlatformService {
         this.clients = clients;
         this.keys = keys;
         this.refreshTokens = refreshTokens;
+        this.availability = availability;
         this.nexxnotify = nexxnotify;
         this.audit = audit;
     }
@@ -87,7 +91,7 @@ public class SystemPlatformService {
     public SystemPlatformDetail detail(String slug) {
         Platform platform = platform(slug);
         return new SystemPlatformDetail(summary(metrics.platform(platform.getId())),
-                policy.describe(platform.getId()), metrics.members(platform.getId()),
+                policy.describe(platform.getId(), availability.system()), metrics.members(platform.getId()),
                 metrics.organisations(platform.getId()));
     }
 
@@ -97,7 +101,7 @@ public class SystemPlatformService {
         Platform platform = platform(slug);
         policy.setService(platform, service, enabled);
         record(owner, platform, AuthAuditService.SYSTEM_SERVICE_CHANGED, service + (enabled ? " on" : " off"));
-        return policy.describe(platform.getId());
+        return policy.describe(platform.getId(), availability.system());
     }
 
     @Transactional
@@ -107,7 +111,7 @@ public class SystemPlatformService {
         policy.setChannelAllowed(platform, channel, allowed);
         record(owner, platform, AuthAuditService.SYSTEM_NOTIFY_CHANNEL_CHANGED,
                 channel.apiName() + (allowed ? " allowed" : " withheld"));
-        return policy.describe(platform.getId());
+        return policy.describe(platform.getId(), availability.system());
     }
 
     /** Disables or re-enables a member's account. It is one account across every platform it

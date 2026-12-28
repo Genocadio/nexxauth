@@ -1,6 +1,9 @@
 package com.nexxserve.nexxauth.service.orguser;
 
+import com.nexxserve.nexxauth.entity.NotifyChannel;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
+import com.nexxserve.nexxauth.service.notify.NotifyChannelAvailability;
+import com.nexxserve.nexxauth.service.verification.OrgVerificationCodes;
 import com.nexxserve.nexxauth.service.verification.OrganisationVerificationService;
 import com.nexxserve.nexxauth.dto.request.AddUserEmailRequest;
 import com.nexxserve.nexxauth.dto.request.AddUserPhoneRequest;
@@ -45,6 +48,8 @@ public class OrganisationUserAddressService {
     private final OrganisationUserFieldService userFieldService;
     private final OrganisationVerificationService verificationService;
     private final AuthAuditService audit;
+    private final OrgVerificationCodes codes;
+    private final NotifyChannelAvailability availability;
 
     public OrganisationUserAddressService(OrgUserAccess access, OrganisationUserRepository userRepository,
                                           OrganisationUserEmailRepository emailRepository,
@@ -52,7 +57,10 @@ public class OrganisationUserAddressService {
                                           OrganisationUserMapper userMapper,
                                           OrganisationUserFieldService userFieldService,
                                           OrganisationVerificationService verificationService,
-                                          AuthAuditService audit) {
+                                          AuthAuditService audit, OrgVerificationCodes codes,
+                                          NotifyChannelAvailability availability) {
+        this.codes = codes;
+        this.availability = availability;
         this.access = access;
         this.userRepository = userRepository;
         this.emailRepository = emailRepository;
@@ -201,6 +209,10 @@ public class OrganisationUserAddressService {
         VerificationPurpose purpose = channel == VerificationChannel.SMS
                 ? VerificationPurpose.PHONE_VERIFICATION
                 : VerificationPurpose.EMAIL_VERIFICATION;
+        // The same rules as the console: only what the organisation turned on,
+        // on a channel that can send.
+        codes.requireFeature(organisation, purpose);
+        requireCanSend(organisation, channel);
 
         VerificationRequestResponse response = verificationService.requestForUser(
                 organisation, user, purpose, channel, address, request.delivery());
@@ -209,6 +221,15 @@ public class OrganisationUserAddressService {
                 channel.name() + " " + address);
         return response;
     }
+    /** Refuses a send the organisation could not deliver, before a code is made. */
+    private void requireCanSend(Organisation organisation, VerificationChannel channel) {
+        NotifyChannel notifyChannel = NotifyChannel.of(channel);
+        if (!availability.canSend(organisation, notifyChannel)) {
+            throw new BadRequestException("Sending by " + notifyChannel.apiName()
+                    + " is not available for this organisation");
+        }
+    }
+
     /**
      * Sends a password reset so the user chooses their own password. The
      * organisation must have password resets enabled; the code is bound to this
@@ -226,6 +247,8 @@ public class OrganisationUserAddressService {
                 ? VerificationChannel.EMAIL
                 : VerificationChannel.SMS;
         String address = resolveAddress(user, channel, request.emailId(), request.phoneId());
+        codes.requireFeature(organisation, VerificationPurpose.PASSWORD_RESET);
+        requireCanSend(organisation, channel);
 
         VerificationRequestResponse response = verificationService.requestForUser(
                 organisation, user, VerificationPurpose.PASSWORD_RESET, channel, address, request.delivery());

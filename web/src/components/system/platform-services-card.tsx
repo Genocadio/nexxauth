@@ -46,6 +46,7 @@ export function PlatformServicesCard({ slug, detail }: { slug: string; detail: S
               <span className="flex items-center gap-2">
                 {CHANNEL_META[c.channel].label}
                 {c.allowed && !c.enabled ? <Badge variant="secondary">Off by the platform</Badge> : null}
+                {c.systemReady ? null : <Badge variant="outline" title="Set up a provider for it on the NexxNotify page">Not set up in NexxNotify</Badge>}
               </span>
               <Switch checked={c.allowed} disabled={channel.isPending || !services.nexxnotifyEnabled}
                 aria-label={`Allow ${CHANNEL_META[c.channel].label}`}

@@ -13,6 +13,11 @@ export const endpoints = {
     logout: `${API_BASE_URL}/auth/logout`,
     me: `${API_BASE_URL}/auth/me`,
     changePassword: `${API_BASE_URL}/auth/me/password`,
+    options: `${API_BASE_URL}/auth/options`,
+    verifyEmail: `${API_BASE_URL}/auth/email-verification/verify`,
+    resendEmailVerification: `${API_BASE_URL}/auth/email-verification/resend`,
+    passwordResetRequest: `${API_BASE_URL}/auth/password-reset/request`,
+    passwordResetConfirm: `${API_BASE_URL}/auth/password-reset/confirm`,
   },
 
   /** POST: create a platform as the signed-in account. */
@@ -120,6 +125,8 @@ export const endpoints = {
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/roles/${roleId}`,
     authConfig: (organisationId: number) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/auth-config`,
+    notifyChannels: (organisationId: number) =>
+      `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/notify-channels`,
     notifications: (organisationId: number) =>
       `${API_BASE_URL}/${platformSlug}/organisations/${organisationId}/notifications`,
     notificationTemplates: (organisationId: number) =>

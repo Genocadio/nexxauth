@@ -1,20 +1,22 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { EmailCodeStep } from "@/components/auth/email-code-step";
 import { InviteeProgress } from "@/components/setup/journey-progress";
 import { isInvitationReturn } from "@/lib/setup-journey";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/shared/form-field";
 import { useIsClient } from "@/hooks/use-is-client";
-import { safeNextPath, usePlatformLogin } from "@/hooks/use-auth";
+import { safeNextPath, usePlatformAuthOptions, usePlatformLogin } from "@/hooks/use-auth";
 import { useForm } from "@/hooks/use-form";
 import { loginSchema } from "@/lib/validation";
 import { selectPlatformSession, useAppSelector } from "@/store/store";
+import type { EmailVerificationPending } from "@/types/api";
 
 export default function LoginPage() {
   return (
@@ -28,7 +30,10 @@ export default function LoginPage() {
 function LoginForm() {
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
-  const login = usePlatformLogin(next);
+  const [pending, setPending] = useState<EmailVerificationPending | null>(null);
+  const login = usePlatformLogin(next, setPending);
+  // "Forgot password?" is offered only while NexxNotify can email the reset code.
+  const options = usePlatformAuthOptions();
   const router = useRouter();
   const session = useAppSelector(selectPlatformSession);
   const mounted = useIsClient();
@@ -40,6 +45,18 @@ function LoginForm() {
   }, [mounted, session, router, next]);
 
   if (!mounted || session) return null;
+
+  if (pending) {
+    return (
+      <AuthShell
+        progress={isInvitationReturn(next) ? <InviteeProgress current="Account" /> : undefined}
+        title="Verify your email"
+        subtitle="Your account needs a verified email before you can sign in."
+      >
+        <EmailCodeStep pending={pending} next={next} onBack={() => setPending(null)} />
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell
@@ -69,7 +86,21 @@ function LoginForm() {
             onChange={(e) => form.setValue("email", e.target.value)}
           />
         </FormField>
-        <FormField label="Password" htmlFor="password" error={form.errors.password}>
+        <FormField
+          label="Password"
+          htmlFor="password"
+          error={form.errors.password}
+          action={
+            options.data?.passwordReset ? (
+              <Link
+                href={`/forgot-password${form.values.email ? `?email=${encodeURIComponent(form.values.email)}` : ""}`}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Forgot password?
+              </Link>
+            ) : undefined
+          }
+        >
           <Input
             id="password"
             type="password"

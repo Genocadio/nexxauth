@@ -4,9 +4,11 @@ import com.nexxserve.nexxauth.dto.request.NotifyProfileRequest;
 import com.nexxserve.nexxauth.dto.request.NotifyTestSendRequest;
 import com.nexxserve.nexxauth.entity.NotifyChannel;
 import com.nexxserve.nexxauth.exception.ServiceUnavailableException;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -54,6 +56,34 @@ public class NexxnotifyAdminApi {
 
     public Map<?, ?> config() {
         return client().get().uri("/admin/config?scope=global").retrieve().body(Map.class);
+    }
+
+    /**
+     * Which channels NexxNotify would send, by their effective state there
+     * (switched on and backed by a provider): for one organisation, as its
+     * tenant, or the global setup when {@code tenantId} is null.
+     */
+    public Map<NotifyChannel, Boolean> channelStates(@Nullable String tenantId) {
+        Map<?, ?> config = tenantId == null
+                ? config()
+                : client().get().uri(u -> u.path("/admin/config").queryParam("scope", "tenant")
+                        .queryParam("tenant_id", tenantId).build()).retrieve().body(Map.class);
+        Map<NotifyChannel, Boolean> states = new EnumMap<>(NotifyChannel.class);
+        for (NotifyChannel channel : NotifyChannel.values()) {
+            states.put(channel, false);
+        }
+        if (config != null && config.get("channels") instanceof List<?> channels) {
+            for (Object item : channels) {
+                if (item instanceof Map<?, ?> m && m.get("channel") instanceof String name) {
+                    for (NotifyChannel channel : NotifyChannel.values()) {
+                        if (channel.apiName().equals(name)) {
+                            states.put(channel, Boolean.TRUE.equals(m.get("enabled")));
+                        }
+                    }
+                }
+            }
+        }
+        return states;
     }
 
     public Map<?, ?> setChannel(NotifyChannel channel, boolean enabled) {

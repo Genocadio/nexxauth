@@ -6,6 +6,7 @@ import type { OrgUserListParams } from "@/types/requests";
  */
 export const queryKeys = {
   me: ["auth", "me"] as const,
+  platformAuthOptions: ["auth", "options"] as const,
   platform: ["platform"] as const,
   platformMembers: ["platform-members"] as const,
   platformInvitations: ["platform-invitations"] as const,
@@ -28,6 +29,7 @@ export const queryKeys = {
     [...queryKeys.orgUsers(organisationId), userId] as const,
   orgRoles: (organisationId: number) => [...queryKeys.organisation(organisationId), "roles"] as const,
   orgAuthConfig: (organisationId: number) => [...queryKeys.organisation(organisationId), "auth-config"] as const,
+  orgNotifyChannels: (organisationId: number) => [...queryKeys.organisation(organisationId), "notify-channels"] as const,
   orgNotificationTemplates: (organisationId: number) =>
     [...queryKeys.organisation(organisationId), "notification-templates"] as const,
   orgSessionSettings: (organisationId: number) =>

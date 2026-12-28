@@ -57,6 +57,9 @@ public class AuthAuditService {
     public static final String PLATFORM_PASSWORD_CHANGED = "PLATFORM_PASSWORD_CHANGED";
     public static final String PLATFORM_TOKEN_REUSE = "PLATFORM_TOKEN_REUSE";
     public static final String PLATFORM_DISABLED = "PLATFORM_DISABLED";
+    public static final String PLATFORM_EMAIL_VERIFIED = "PLATFORM_EMAIL_VERIFIED";
+    public static final String PLATFORM_PASSWORD_RESET_REQUESTED = "PLATFORM_PASSWORD_RESET_REQUESTED";
+    public static final String PLATFORM_PASSWORD_RESET = "PLATFORM_PASSWORD_RESET";
 
     /** System owner events. */
     public static final String SYSTEM_OWNER_SIGN_IN = "SYSTEM_OWNER_SIGN_IN";
