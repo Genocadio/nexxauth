@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { clientIpHeaders } from "@/lib/client-ip";
 import { SYSTEM_COOKIE, backendUrl, errorBody, isSameOrigin, systemCookieOptions } from "@/lib/system-session";
 
 /**
@@ -25,6 +26,7 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
       headers: {
         Authorization: `Bearer ${token}`,
         ...(hasBody ? { "Content-Type": "application/json" } : {}),
+        ...clientIpHeaders(request.headers),
       },
       body: hasBody ? await request.text() : undefined,
       cache: "no-store",

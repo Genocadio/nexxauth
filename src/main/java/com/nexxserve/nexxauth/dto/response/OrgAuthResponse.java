@@ -18,8 +18,11 @@ import java.util.List;
  *       endpoint (verify a code, verify an address); it is not an access token.
  *       {@code actions} names the step.</li>
  * </ul>
- * {@code actions} lists what the user still has to resolve (empty when done);
- * {@code user} is left out while the account is not yet identified.
+ * {@code steps} says what the user should still do, how strongly
+ * ({@code REQUIRED}, {@code REQUIRED_SOON}, {@code RECOMMENDED}), why, and at
+ * which endpoint, most pressing first. {@code actions} is the older, plain
+ * form: the names of the steps older clients know. {@code user} is left out
+ * while the account is not yet identified.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record OrgAuthResponse(
@@ -30,22 +33,23 @@ public record OrgAuthResponse(
         String actionToken,
         long expiresInSeconds,
         OrganisationUserResponse user,
-        List<OrgUserAction> actions
+        List<OrgUserAction> actions,
+        List<OrgAuthStep> steps
 ) {
 
     public enum Status { AUTHENTICATED, ACTION_REQUIRED }
 
     /** A session: the user is signed in. */
     public static OrgAuthResponse authenticated(String accessToken, String refreshToken, long expiresInSeconds,
-                                                OrganisationUserResponse user, List<OrgUserAction> actions) {
+                                                OrganisationUserResponse user, List<OrgAuthStep> steps) {
         return new OrgAuthResponse(Status.AUTHENTICATED, accessToken, refreshToken, "Bearer", null,
-                expiresInSeconds, user, actions);
+                expiresInSeconds, user, OrgAuthStep.listed(steps), steps);
     }
 
     /** No session yet: a step is open, finished with {@code actionToken}. */
     public static OrgAuthResponse actionRequired(String actionToken, long expiresInSeconds,
-                                                 OrganisationUserResponse user, List<OrgUserAction> actions) {
+                                                 OrganisationUserResponse user, List<OrgAuthStep> steps) {
         return new OrgAuthResponse(Status.ACTION_REQUIRED, null, null, null, actionToken, expiresInSeconds, user,
-                actions);
+                OrgAuthStep.listed(steps), steps);
     }
 }

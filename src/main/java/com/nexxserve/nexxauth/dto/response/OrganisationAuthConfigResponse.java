@@ -3,6 +3,7 @@ package com.nexxserve.nexxauth.dto.response;
 import org.jspecify.annotations.Nullable;
 
 import com.nexxserve.nexxauth.entity.AuthType;
+import com.nexxserve.nexxauth.entity.CodeIpBinding;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
 
 /**
@@ -42,6 +43,10 @@ public record OrganisationAuthConfigResponse(
         boolean passwordDisallowIdentifier,
         boolean passwordBreachedCheckEnabled,
         @Nullable String passwordExpiryMessage,
-        @Nullable String passwordRotationMessage
+        @Nullable String passwordRotationMessage,
+        /** This organisation's choice; DEFAULT when it follows the server. */
+        CodeIpBinding codeIpBinding,
+        /** The server's setting, which DEFAULT follows. Never DEFAULT. */
+        CodeIpBinding defaultCodeIpBinding
 ) {
 }

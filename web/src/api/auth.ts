@@ -1,4 +1,4 @@
-import { get, patch, post } from "@/lib/api-client";
+import { get, patch, post, put } from "@/lib/api-client";
 import { endpoints } from "@/lib/endpoints";
 import type {
   AuthResponse,
@@ -18,6 +18,7 @@ import type {
   RefreshTokenRequest,
   RegisterRequest,
   UpdateProfileRequest,
+  PlatformTwoFactorRequest,
 } from "@/types/requests";
 
 /**
@@ -41,6 +42,9 @@ export const authApi = {
   me: () => get<PlatformUserResponse>(endpoints.platformAuth.me, "platform"),
   updateProfile: (body: UpdateProfileRequest) =>
     patch<PlatformUserResponse>(endpoints.platformAuth.me, body, "platform"),
+  /** Two-step sign-in on or off, confirmed by the current password. */
+  setTwoFactor: (body: PlatformTwoFactorRequest) =>
+    put<PlatformUserResponse>(endpoints.platformAuth.twoFactor, body, "platform"),
   changePassword: (body: ChangePasswordRequest) =>
     post<void>(endpoints.platformAuth.changePassword, body, "platform"),
 };

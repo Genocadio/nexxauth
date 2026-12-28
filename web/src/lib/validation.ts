@@ -229,6 +229,7 @@ export const authConfigSchema = z
     requirePhoneVerificationOnRegister: z.boolean().optional(),
     enforceEmailVerificationForExistingUsers: z.boolean().optional(),
     enforcePhoneVerificationForExistingUsers: z.boolean().optional(),
+    verificationGraceDays: z.number().int().min(0).max(90).optional(),
   })
   .refine((v) => v.passwordMinLength <= v.passwordMaxLength, {
     message: "Minimum length cannot exceed maximum length",

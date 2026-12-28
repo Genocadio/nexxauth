@@ -60,7 +60,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     private static boolean isAuthPath(String path) {
         return path.endsWith("/auth/login") || path.endsWith("/auth/register")
                 || path.endsWith("/auth/refresh") || path.endsWith("/auth/logout")
-                || path.equals("/auth/me") || path.equals("/auth/me/password");
+                || path.equals("/auth/me") || path.equals("/auth/me/password") || path.equals("/auth/me/two-factor");
     }
 
     /** Signing key endpoints — responses contain public keys, not secrets,

@@ -88,19 +88,19 @@ public interface OrganisationUserRepository extends JpaRepository<OrganisationUs
     @Modifying(flushAutomatically = true)
     @Query("""
             update OrganisationUser u set u.requireEmailVerificationAtNextLogin = true,
-                   u.dataHash = :dataHash, u.updatedAt = :now
+                   u.emailVerificationDueAt = :due, u.dataHash = :dataHash, u.updatedAt = :now
             where u.id in :ids""")
     int requireEmailVerification(@Param("ids") Collection<Long> ids, @Param("dataHash") String dataHash,
-                                 @Param("now") Instant now);
+                                 @Param("now") Instant now, @Param("due") Instant due);
 
     /** As {@link #requireEmailVerification}, for phones. */
     @Modifying(flushAutomatically = true)
     @Query("""
             update OrganisationUser u set u.requirePhoneVerificationAtNextLogin = true,
-                   u.dataHash = :dataHash, u.updatedAt = :now
+                   u.phoneVerificationDueAt = :due, u.dataHash = :dataHash, u.updatedAt = :now
             where u.id in :ids""")
     int requirePhoneVerification(@Param("ids") Collection<Long> ids, @Param("dataHash") String dataHash,
-                                 @Param("now") Instant now);
+                                 @Param("now") Instant now, @Param("due") Instant due);
 
     /** Drops the "verify your email at next login" obligation from every live account of the organisation. */
     @Modifying(flushAutomatically = true)

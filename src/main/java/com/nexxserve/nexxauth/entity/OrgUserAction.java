@@ -28,5 +28,19 @@ public enum OrgUserAction {
 
     /** The organisation requires phone verification and the user's phone is
      * not verified yet. Advisory unless mandatory for the user (see above). */
-    VERIFY_PHONE
+    VERIFY_PHONE,
+
+    /** Recommended: add an email address (account recovery, sign-in by code).
+     * Only in a response's {@code steps}, never in {@code actions} or the token. */
+    ADD_EMAIL,
+
+    /** Recommended: add a phone number (sign-in by SMS code, recovery).
+     * Only in a response's {@code steps}, never in {@code actions} or the token. */
+    ADD_PHONE;
+
+    /** The actions listed in {@code actions} and the access token's claim; the
+     * newer ones appear only as {@code steps}, so clients that know only these
+     * keep working. */
+    public static final java.util.Set<OrgUserAction> LISTED =
+            java.util.EnumSet.of(OTP_NEEDED, CHANGE_PASSWORD, UPDATE_PROFILE, VERIFY_EMAIL, VERIFY_PHONE);
 }

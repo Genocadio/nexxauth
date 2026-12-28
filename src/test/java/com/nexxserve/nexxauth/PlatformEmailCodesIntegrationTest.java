@@ -1,6 +1,7 @@
 package com.nexxserve.nexxauth;
 
 import com.nexxserve.nexxauth.entity.NotifyChannel;
+import com.nexxserve.nexxauth.repository.PlatformUserRepository;
 import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import com.nexxserve.nexxauth.service.notify.NotifyChannelAvailability;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -52,6 +54,12 @@ class PlatformEmailCodesIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private PlatformUserRepository platformUsers;
+
+    @Autowired
+    private com.nexxserve.nexxauth.repository.LogEntryRepository logEntries;
 
     @MockitoBean
     private NexxnotifyClient nexxnotify;
@@ -153,6 +161,81 @@ class PlatformEmailCodesIntegrationTest {
         // Every earlier session ended with the reset.
         mockMvc.perform(json(post("/auth/refresh"), Map.of("refreshToken", refresh)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aSessionCannotRefreshPastAnUnprovedEmail() throws Exception {
+        String email = email();
+        String ticket = json(register(email)).get("emailVerification").get("ticket").asText();
+        String refresh = json(mockMvc.perform(json(post("/auth/email-verification/verify"),
+                Map.of("ticket", ticket, "code", sentCode(email, 1))))).get("refreshToken").asText();
+        // A verified session refreshes.
+        String rotated = json(mockMvc.perform(json(post("/auth/refresh"), Map.of("refreshToken", refresh)))
+                .andExpect(status().isOk())).get("refreshToken").asText();
+
+        // An account from before email verification, signed in then: its
+        // session ends at the next refresh, and signing in sends the code.
+        var user = platformUsers.findByEmail(email).orElseThrow();
+        user.setEmailVerifiedAt(null);
+        platformUsers.save(user);
+        mockMvc.perform(json(post("/auth/refresh"), Map.of("refreshToken", rotated)))
+                .andExpect(status().isUnauthorized());
+        login(email, "password1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").doesNotExist())
+                .andExpect(jsonPath("$.emailVerification.ticket").isNotEmpty());
+    }
+
+    @Test
+    void aConsoleSessionRefreshedFromANewIpIsLogged() throws Exception {
+        String email = email();
+        String ticket = json(register(email)).get("emailVerification").get("ticket").asText();
+        String refresh = json(mockMvc.perform(json(post("/auth/email-verification/verify"),
+                Map.of("ticket", ticket, "code", sentCode(email, 1))))).get("refreshToken").asText();
+
+        mockMvc.perform(json(post("/auth/refresh"), Map.of("refreshToken", refresh))
+                        .with(r -> { r.setRemoteAddr("198.51.100.8"); return r; }))
+                .andExpect(status().isOk());
+        org.junit.jupiter.api.Assertions.assertTrue(logEntries.findAll().stream().anyMatch(e ->
+                "PLATFORM_REFRESH_IP_CHANGED".equals(e.getEventType()) && email.equals(e.getActor())
+                        && e.getDetail() != null && e.getDetail().contains("to=198.51.100.8")));
+    }
+
+    @Test
+    void twoStepSignInAsksForAnEmailedCodeAtEverySignIn() throws Exception {
+        String email = email();
+        String ticket = json(register(email)).get("emailVerification").get("ticket").asText();
+        String access = json(mockMvc.perform(json(post("/auth/email-verification/verify"),
+                Map.of("ticket", ticket, "code", sentCode(email, 1))))).get("accessToken").asText();
+
+        // Turning it on takes the current password.
+        mockMvc.perform(json(put("/auth/me/two-factor"), Map.of("enabled", true, "currentPassword", "wrongpass1"))
+                        .header("Authorization", "Bearer " + access))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(json(put("/auth/me/two-factor"), Map.of("enabled", true, "currentPassword", "password1"))
+                        .header("Authorization", "Bearer " + access))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.twoFactorEnabled").value(true));
+
+        // The password alone no longer signs in: a code is emailed, and it finishes the sign-in.
+        JsonNode signIn = json(login(email, "password1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").doesNotExist())
+                .andExpect(jsonPath("$.emailVerification.reason").value("SIGN_IN_CODE")));
+        String code = sentCode(email, 2);
+        mockMvc.perform(json(post("/auth/email-verification/verify"), Map.of(
+                        "ticket", signIn.get("emailVerification").get("ticket").asText(), "code", wrong(code))))
+                .andExpect(status().isBadRequest());
+        String again = json(mockMvc.perform(json(post("/auth/email-verification/verify"), Map.of(
+                        "ticket", signIn.get("emailVerification").get("ticket").asText(), "code", code)))
+                .andExpect(status().isOk())).get("accessToken").asText();
+
+        // Turned off, the password signs in straight away again.
+        mockMvc.perform(json(put("/auth/me/two-factor"), Map.of("enabled", false, "currentPassword", "password1"))
+                        .header("Authorization", "Bearer " + again))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.twoFactorEnabled").value(false));
+        login(email, "password1").andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").isNotEmpty());
     }
 
     @Test

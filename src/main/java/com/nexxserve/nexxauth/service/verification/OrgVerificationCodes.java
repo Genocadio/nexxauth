@@ -4,6 +4,7 @@ import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import com.nexxserve.nexxauth.service.notify.NotificationDeliveryService;
 import com.nexxserve.nexxauth.service.notify.NotificationSendException;
 import com.nexxserve.nexxauth.service.organisation.OrganisationAuthConfigService;
+import com.nexxserve.nexxauth.entity.CodeIpBinding;
 import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.OrganisationAuthConfig;
 import com.nexxserve.nexxauth.entity.OrganisationClient;
@@ -19,13 +20,20 @@ import com.nexxserve.nexxauth.repository.OrganisationClientRepository;
 import com.nexxserve.nexxauth.repository.OrganisationRepository;
 import com.nexxserve.nexxauth.repository.OrganisationVerificationTokenRepository;
 import com.nexxserve.nexxauth.security.jwt.OrgJwtService;
+import com.nexxserve.nexxauth.service.audit.AuthAuditService;
+import com.nexxserve.nexxauth.entity.LogCategory;
+import com.nexxserve.nexxauth.entity.LogLevel;
 import com.nexxserve.nexxauth.util.BearerTokens;
+import com.nexxserve.nexxauth.util.ClientIps;
+import com.nexxserve.nexxauth.util.IpNetworks;
 import com.nexxserve.nexxauth.util.Emails;
 import com.nexxserve.nexxauth.util.Hashes;
 import com.nexxserve.nexxauth.util.Phones;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -53,6 +61,7 @@ public class OrgVerificationCodes {
     private final VerificationAttemptRecorder attemptRecorder;
     private final OrgJwtService orgJwtService;
     private final NotificationDeliveryService deliveries;
+    private final AuthAuditService audit;
     private final SecureRandom random = new SecureRandom();
 
     public OrgVerificationCodes(OrganisationRepository organisationRepository,
@@ -61,7 +70,7 @@ public class OrgVerificationCodes {
                                 OrganisationAuthConfigService authConfigService,
                                 NexxnotifyClient nexxnotifyClient, VerificationProperties properties,
                                 VerificationAttemptRecorder attemptRecorder, OrgJwtService orgJwtService,
-                                NotificationDeliveryService deliveries) {
+                                NotificationDeliveryService deliveries, AuthAuditService audit) {
         this.organisationRepository = organisationRepository;
         this.clientRepository = clientRepository;
         this.tokenRepository = tokenRepository;
@@ -71,6 +80,7 @@ public class OrgVerificationCodes {
         this.attemptRecorder = attemptRecorder;
         this.orgJwtService = orgJwtService;
         this.deliveries = deliveries;
+        this.audit = audit;
     }
 
     public VerificationProperties properties() {
@@ -266,6 +276,108 @@ public class OrgVerificationCodes {
             tokenRepository.deleteActiveForIdentifier(organisation.getId(), purpose, channel, identifier);
         }
         return tokenRepository.save(token);
+    }
+
+    // --- binding a code to the request that asked for it ----------------------
+
+    /**
+     * Binds a code a client asked for to that request: it records the caller's
+     * IP and returns a fresh nonce, of which only the hash is stored. The nonce
+     * goes into the verification token returned with the code, so the code is
+     * only accepted together with that token, from that IP.
+     */
+    public String bindToRequester(OrganisationVerificationToken token) {
+        byte[] bytes = new byte[24];
+        random.nextBytes(bytes);
+        String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        token.setBindingHash(Hashes.sha256Base64(nonce));
+        token.setRequestIp(currentIp());
+        return nonce;
+    }
+
+    /** Records the caller's IP on a code sent during its sign-in (the
+     * challenge token already ties the code to that sign-in). */
+    public void lockToRequesterIp(OrganisationVerificationToken token) {
+        token.setRequestIp(currentIp());
+    }
+
+    /**
+     * The binding nonce of the first of {@code rawTokens} that carries one:
+     * each is a verification token, raw or as an Authorization header value.
+     * A token that is not a valid action token is refused.
+     */
+    public String bindingOf(String... rawTokens) {
+        for (String value : rawTokens) {
+            String raw = BearerTokens.of(value);
+            if (raw == null && value != null && !value.isBlank()) {
+                raw = value.trim();
+            }
+            if (raw == null || raw.isBlank()) {
+                continue;
+            }
+            try {
+                String binding = orgJwtService.parseActionToken(raw).get(OrgJwtService.CLAIM_BINDING, String.class);
+                if (binding != null && !binding.isBlank()) {
+                    return binding;
+                }
+            } catch (JwtException e) {
+                throw new BadRequestException("Invalid or expired verification token");
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Refuses a bound code that arrives without its verification token, or
+     * from another IP than the one that asked for it (per
+     * the organisation's setting, else {@code app.verification.ip-binding}). An IP mismatch counts as a failed
+     * attempt and is logged with both addresses. Codes without a binding
+     * (admin sends, sign-up sends, links) pass.
+     */
+    public void requireBinding(Organisation organisation, OrganisationVerificationToken token, String binding) {
+        if (token.getBindingHash() != null && binding == null
+                && properties.getCodeToken() == VerificationProperties.CodeToken.LOG_ONLY) {
+            // Switch-over while client apps learn to send the token: let it
+            // through, and say which app still needs updating.
+            audit.logPersisted(LogLevel.WARN, LogCategory.SECURITY, AuthAuditService.ORG_CODE_TOKEN_MISSING,
+                    token.getIdentifier(), organisation.getSlug(), organisation.getId(),
+                    token.getPurpose().name() + " client=" + currentClientId());
+        } else if (token.getBindingHash() != null && (binding == null || !MessageDigest.isEqual(
+                Hashes.sha256Base64(binding).getBytes(StandardCharsets.UTF_8),
+                token.getBindingHash().getBytes(StandardCharsets.UTF_8)))) {
+            throw new BadRequestException(
+                    "Send this code with the verification token returned when it was requested");
+        }
+        String requestedFrom = token.getRequestIp();
+        if (requestedFrom == null) {
+            return;
+        }
+        CodeIpBinding mode = authConfigService.effectiveCodeIpBinding(authConfigService.configOf(organisation));
+        if (mode == CodeIpBinding.OFF) {
+            return;
+        }
+        String usedFrom = currentIp();
+        boolean same = mode == CodeIpBinding.NETWORK
+                ? IpNetworks.sameNetwork(requestedFrom, usedFrom)
+                : IpNetworks.sameAddress(requestedFrom, usedFrom);
+        if (!same) {
+            recordFailure(token, Instant.now());
+            audit.logPersisted(LogLevel.WARN, LogCategory.SECURITY, AuthAuditService.ORG_CODE_IP_MISMATCH,
+                    token.getIdentifier(), organisation.getSlug(), organisation.getId(),
+                    token.getPurpose().name() + " requested_from=" + requestedFrom + " used_from=" + usedFrom);
+            throw new BadRequestException(
+                    "This code must be entered from the network that requested it: request a new code");
+        }
+    }
+
+    private static String currentClientId() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                ? attributes.getRequest().getHeader("X-Client-Id") : null;
+    }
+
+    private static String currentIp() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                ? ClientIps.resolve(attributes.getRequest()) : null;
     }
 
     /** Constant-time comparison of a submitted code with a stored token. */

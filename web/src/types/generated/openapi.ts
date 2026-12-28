@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/me/two-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setTwoFactor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/{slug}/organisations": {
         parameters: {
             query?: never;
@@ -350,6 +366,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["addEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{slug}/organisations/{organisationId}/users/me/steps/{action}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismissStep"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1392,6 +1424,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/{slug}/organisations/{organisationId}/users/me/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["steps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/{slug}/organisations/{organisationId}/sessions": {
         parameters: {
             query?: never;
@@ -1616,6 +1664,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["complete"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{slug}/auth/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["options"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1959,7 +2023,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["options"];
+        get: operations["options_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2259,6 +2323,31 @@ export interface components {
         ChannelAccessRequest: {
             allowed: boolean;
         };
+        PlatformTwoFactorRequest: {
+            enabled: boolean;
+            currentPassword: string;
+        };
+        PlatformMembershipSummary: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            slug: string;
+            /** @enum {string} */
+            role: "SUPER_USER" | "READ_ONLY";
+        };
+        PlatformUserResponse: {
+            /** Format: int64 */
+            id: number;
+            firstName: string;
+            lastName: string;
+            email: string;
+            phone: string | null;
+            enabled: boolean;
+            platforms: components["schemas"]["PlatformMembershipSummary"][];
+            /** Format: date-time */
+            createdAt: string;
+            twoFactorEnabled: boolean;
+        };
         CreateOrganisationRequest: {
             name: string;
             slug?: string;
@@ -2339,6 +2428,35 @@ export interface components {
             email: string;
             isPrimary?: boolean;
         };
+        DismissStepRequest: {
+            /** Format: int32 */
+            days?: number;
+        };
+        Endpoint: {
+            method: string;
+            path: string;
+        };
+        OrgAuthStep: {
+            /** @enum {string} */
+            action: "OTP_NEEDED" | "CHANGE_PASSWORD" | "UPDATE_PROFILE" | "VERIFY_EMAIL" | "VERIFY_PHONE" | "ADD_EMAIL" | "ADD_PHONE";
+            /** @enum {string} */
+            level: "REQUIRED" | "REQUIRED_SOON" | "RECOMMENDED";
+            /** @enum {string} */
+            reason: "SIGN_IN_CODE" | "TEMPORARY_PASSWORD" | "REQUIRED_PROFILE_FIELDS" | "VERIFICATION_REQUIRED" | "VERIFICATION_RECOMMENDED" | "ACCOUNT_RECOVERY" | "NEW_SIGN_IN_METHOD";
+            /** Format: date-time */
+            deadline: string | null;
+            target: components["schemas"]["Target"] | null;
+            codeSent: boolean;
+            start: components["schemas"]["Endpoint"];
+            dismissible: boolean;
+        };
+        Target: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS";
+            /** Format: int64 */
+            addressId: number | null;
+            masked: string | null;
+        };
         DeleteOwnAccountRequest: {
             password?: string;
             verificationCode?: string;
@@ -2348,6 +2466,19 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        OrgAuthResponse: {
+            /** @enum {string} */
+            status?: "AUTHENTICATED" | "ACTION_REQUIRED";
+            accessToken?: string;
+            refreshToken?: string;
+            tokenType?: string;
+            actionToken?: string;
+            /** Format: int64 */
+            expiresInSeconds?: number;
+            user?: components["schemas"]["OrganisationUserResponse"];
+            actions?: ("OTP_NEEDED" | "CHANGE_PASSWORD" | "UPDATE_PROFILE" | "VERIFY_EMAIL" | "VERIFY_PHONE" | "ADD_EMAIL" | "ADD_PHONE")[];
+            steps?: components["schemas"]["OrgAuthStep"][];
         };
         CreateOrganisationUserFieldRequest: {
             key: string;
@@ -2514,18 +2645,7 @@ export interface components {
             code: string;
             /** Format: int64 */
             organisationId?: number;
-        };
-        OrgAuthResponse: {
-            /** @enum {string} */
-            status?: "AUTHENTICATED" | "ACTION_REQUIRED";
-            accessToken?: string;
-            refreshToken?: string;
-            tokenType?: string;
-            actionToken?: string;
-            /** Format: int64 */
-            expiresInSeconds?: number;
-            user?: components["schemas"]["OrganisationUserResponse"];
-            actions?: ("OTP_NEEDED" | "CHANGE_PASSWORD" | "UPDATE_PROFILE" | "VERIFY_EMAIL" | "VERIFY_PHONE")[];
+            verificationToken?: string;
         };
         VerificationRequest: {
             identifier: string;
@@ -2744,14 +2864,6 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
-        PlatformMembershipSummary: {
-            /** Format: int64 */
-            id: number;
-            name: string;
-            slug: string;
-            /** @enum {string} */
-            role: "SUPER_USER" | "READ_ONLY";
-        };
         RegisterRequest: {
             firstName: string;
             lastName: string;
@@ -2767,6 +2879,8 @@ export interface components {
             expiresInSeconds: number;
             /** Format: int64 */
             resendInSeconds: number;
+            /** @enum {string} */
+            reason: "VERIFY_EMAIL" | "SIGN_IN_CODE";
         };
         PlatformSignInResponse: {
             accessToken: string | null;
@@ -2776,18 +2890,6 @@ export interface components {
             expiresInSeconds: number;
             user: components["schemas"]["PlatformUserResponse"] | null;
             emailVerification: components["schemas"]["EmailVerificationPending"] | null;
-        };
-        PlatformUserResponse: {
-            /** Format: int64 */
-            id: number;
-            firstName: string;
-            lastName: string;
-            email: string;
-            phone: string | null;
-            enabled: boolean;
-            platforms: components["schemas"]["PlatformMembershipSummary"][];
-            /** Format: date-time */
-            createdAt: string;
         };
         AuthResponse: {
             accessToken: string;
@@ -2949,6 +3051,8 @@ export interface components {
             requirePhoneVerificationOnRegister?: boolean;
             enforceEmailVerificationForExistingUsers?: boolean;
             enforcePhoneVerificationForExistingUsers?: boolean;
+            /** Format: int32 */
+            verificationGraceDays?: number;
             passwordRequireUppercase?: boolean;
             passwordRequireLowercase?: boolean;
             passwordRequireDigit?: boolean;
@@ -2957,6 +3061,8 @@ export interface components {
             passwordBreachedCheckEnabled?: boolean;
             passwordExpiryMessage?: string;
             passwordRotationMessage?: string;
+            /** @enum {string} */
+            codeIpBinding?: "DEFAULT" | "EXACT" | "NETWORK" | "OFF";
         };
         OrganisationAuthConfigResponse: {
             /** @enum {string} */
@@ -2988,6 +3094,10 @@ export interface components {
             passwordBreachedCheckEnabled: boolean;
             passwordExpiryMessage: string | null;
             passwordRotationMessage: string | null;
+            /** @enum {string} */
+            codeIpBinding: "DEFAULT" | "EXACT" | "NETWORK" | "OFF";
+            /** @enum {string} */
+            defaultCodeIpBinding: "DEFAULT" | "EXACT" | "NETWORK" | "OFF";
         };
         UpdateMemberRoleRequest: {
             /** @enum {string} */
@@ -3256,6 +3366,25 @@ export interface components {
         };
         VerificationLinkResponse: {
             verified: boolean;
+        };
+        OrgAuthOptionsResponse: {
+            /** Format: int64 */
+            organisationId: number;
+            identifiers: ("USERNAME" | "EMAIL" | "PHONE")[];
+            passwordLogin: boolean;
+            codeLogin: boolean;
+            codeChannels: ("EMAIL" | "SMS")[];
+            registration: boolean;
+            /** @enum {string} */
+            emailVerification: "OFF" | "OPTIONAL" | "REQUIRED";
+            /** @enum {string} */
+            phoneVerification: "OFF" | "OPTIONAL" | "REQUIRED";
+            passwordReset: boolean;
+            passwordResetChannels: ("EMAIL" | "SMS")[];
+            twoFactor: boolean;
+            captchaRequired: boolean;
+            /** @enum {string} */
+            verificationDelivery: "OTP" | "LINK";
         };
         NexxpayConfigResponse: {
             enabled: boolean;
@@ -4464,6 +4593,66 @@ export interface operations {
             };
         };
     };
+    setTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformTwoFactorRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformUserResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list: {
         parameters: {
             query?: never;
@@ -5027,6 +5216,70 @@ export interface operations {
             };
         };
     };
+    dismissStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                organisationId: number;
+                action: "OTP_NEEDED" | "CHANGE_PASSWORD" | "UPDATE_PROFILE" | "VERIFY_EMAIL" | "VERIFY_PHONE" | "ADD_EMAIL" | "ADD_PHONE";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DismissStepRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrgAuthStep"][];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     addOwnPhone: {
         parameters: {
             query?: never;
@@ -5219,7 +5472,10 @@ export interface operations {
     changePassword: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Client-Id"?: string;
+                Authorization?: string;
+            };
             path: {
                 slug: string;
                 organisationId: number;
@@ -5232,12 +5488,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "*/*": components["schemas"]["OrgAuthResponse"];
+                };
             };
             /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
             400: {
@@ -10272,6 +10530,65 @@ export interface operations {
             };
         };
     };
+    steps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                organisationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrgAuthStep"][];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_8: {
         parameters: {
             query?: {
@@ -11136,6 +11453,68 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["VerificationLinkResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    options: {
+        parameters: {
+            query?: {
+                organisationId?: number;
+            };
+            header?: {
+                "X-Client-Id"?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrgAuthOptionsResponse"];
                 };
             };
             /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
@@ -12299,7 +12678,7 @@ export interface operations {
             };
         };
     };
-    options: {
+    options_1: {
         parameters: {
             query?: never;
             header?: never;

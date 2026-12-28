@@ -67,6 +67,12 @@ public class OrganisationAuthConfig extends BaseEntity {
     @Column(name = "password_reset_enabled", nullable = false)
     private boolean passwordResetEnabled = false;
 
+    /** How a requested code is tied to the requesting IP; null follows the
+     * server's setting ({@code app.verification.ip-binding}). Never DEFAULT. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "code_ip_binding", length = 10)
+    private CodeIpBinding codeIpBinding;
+
     /** When true, OTP login is allowed: a user signs in with a one-time code
      * sent to their identifier instead of a password. */
     @Column(name = "otp_login_enabled", nullable = false)

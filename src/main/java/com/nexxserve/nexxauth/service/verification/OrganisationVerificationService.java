@@ -100,7 +100,8 @@ public class OrganisationVerificationService {
                 && (purpose == VerificationPurpose.LOGIN_OTP || purpose == VerificationPurpose.TWO_FACTOR)) {
             throw new AccountDeletedException("This account has been deleted");
         }
-        return issue(organisation, user, purpose, channel, delivery, identifier, request.identifierType());
+        // Asked for by a client on the user's behalf: bound to this request.
+        return issue(organisation, user, purpose, channel, delivery, identifier, request.identifierType(), true);
     }
 
     /**
@@ -119,8 +120,9 @@ public class OrganisationVerificationService {
         codes.requireFeature(organisation, purpose);
         codes.requireNotifier();
         validatePurposeVsChannel(purpose, channel);
+        // Sent by an admin: the user enters it on their own device, so it is not bound.
         return issue(organisation, user, purpose, channel, effectiveDelivery(organisation, purpose, delivery),
-                OrgVerificationCodes.normalize(channel, address), null);
+                OrgVerificationCodes.normalize(channel, address), null, false);
     }
 
     /**
@@ -141,7 +143,7 @@ public class OrganisationVerificationService {
             throw new BadRequestException("This account has no phone number to send a deletion code to");
         }
         return issue(organisation, user, VerificationPurpose.LOGIN_OTP, effective,
-                VerificationDelivery.OTP, OrgVerificationCodes.addressOf(user, effective), null);
+                VerificationDelivery.OTP, OrgVerificationCodes.addressOf(user, effective), null, false);
     }
 
     /**
@@ -202,6 +204,9 @@ public class OrganisationVerificationService {
         OrganisationVerificationToken token = tokenRepository.findActive(
                         organisation.getId(), purpose, channel, identifier, now)
                 .orElseThrow(() -> new BadRequestException("Invalid or expired code"));
+        // The verification token comes in the body when the Authorization
+        // header carries the sign-in token (gated or challenge) instead.
+        codes.requireBinding(organisation, token, codes.bindingOf(request.verificationToken(), authHeader));
         if (!OrgVerificationCodes.matches(request.code(), token)) {
             codes.recordFailure(token, now);
             throw new BadRequestException("Invalid or expired code");
@@ -309,11 +314,14 @@ public class OrganisationVerificationService {
     private VerificationRequestResponse issue(Organisation organisation, OrganisationUser user,
                                               VerificationPurpose purpose, VerificationChannel channel,
                                               VerificationDelivery delivery, String identifier,
-                                              OrgIdentifierType identifierType) {
+                                              OrgIdentifierType identifierType, boolean bindToRequester) {
         codes.enforceResendInterval(organisation, purpose, channel, identifier, Instant.now());
         String value = codes.generate(delivery);
         Duration ttl = codes.properties().ttlFor(delivery);
-        codes.store(organisation, user, purpose, channel, delivery, identifier, value, ttl, true);
+        var stored = codes.store(organisation, user, purpose, channel, delivery, identifier, value, ttl, true);
+        // A link is opened from the message, often on another device: only
+        // typed codes are bound to the request and its token.
+        String binding = bindToRequester && delivery == VerificationDelivery.OTP ? codes.bindToRequester(stored) : null;
 
         // No account holds this address: everything above still happens (a
         // stored code, the resend interval, the same response), so the caller
@@ -332,7 +340,7 @@ public class OrganisationVerificationService {
         // Never put the user id in this token: it is returned to whoever asked
         // for the code, so it must not reveal or stand for the account.
         String actionToken = orgJwtService.generateVerificationToken(
-                organisation, identifier, identifierType, actions, purpose.name(), ttl);
+                organisation, identifier, identifierType, actions, purpose.name(), ttl, binding);
         return new VerificationRequestResponse(purpose, channel, delivery, identifier,
                 ttl.toSeconds(), actionToken, "Bearer");
     }

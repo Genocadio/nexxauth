@@ -42,6 +42,7 @@ export interface OrgUserListParams {
 }
 
 export type UpdateProfileRequest = Schemas["UpdateProfileRequest"];
+export type PlatformTwoFactorRequest = Schemas["PlatformTwoFactorRequest"];
 
 // ---------------------------------------------------------------------------
 // Platform & users

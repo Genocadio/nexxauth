@@ -53,6 +53,11 @@ public class AuthAuditService {
     public static final String PLATFORM_LOGIN_SUCCESS = "PLATFORM_LOGIN_SUCCESS";
     public static final String PLATFORM_LOGIN_FAILURE = "PLATFORM_LOGIN_FAILURE";
     public static final String PLATFORM_REFRESH = "PLATFORM_REFRESH";
+    public static final String PLATFORM_SIGN_IN_CODE_CONFIRMED = "PLATFORM_SIGN_IN_CODE_CONFIRMED";
+    public static final String PLATFORM_TWO_FACTOR_ENABLED = "PLATFORM_TWO_FACTOR_ENABLED";
+    public static final String PLATFORM_TWO_FACTOR_DISABLED = "PLATFORM_TWO_FACTOR_DISABLED";
+    /** A console session was refreshed from another IP than its last one. */
+    public static final String PLATFORM_REFRESH_IP_CHANGED = "PLATFORM_REFRESH_IP_CHANGED";
     public static final String PLATFORM_LOGOUT = "PLATFORM_LOGOUT";
     public static final String PLATFORM_PASSWORD_CHANGED = "PLATFORM_PASSWORD_CHANGED";
     public static final String PLATFORM_TOKEN_REUSE = "PLATFORM_TOKEN_REUSE";
@@ -94,6 +99,12 @@ public class AuthAuditService {
 
     /** Verification (OTP / magic link via nexxnotify) events. */
     public static final String ORG_VERIFICATION_SENT = "ORG_VERIFICATION_SENT";
+    /** A requested code was entered from another IP than the one that asked for it. */
+    public static final String ORG_CODE_IP_MISMATCH = "ORG_CODE_IP_MISMATCH";
+    /** A requested code came back without its token, accepted during the switch-over (code-token LOG_ONLY). */
+    public static final String ORG_CODE_TOKEN_MISSING = "ORG_CODE_TOKEN_MISSING";
+    /** A session was refreshed from another IP than its last one. */
+    public static final String ORG_REFRESH_IP_CHANGED = "ORG_REFRESH_IP_CHANGED";
     public static final String ORG_IDENTIFIER_VERIFIED = "ORG_IDENTIFIER_VERIFIED";
     public static final String ORG_PASSWORD_RESET = "ORG_PASSWORD_RESET";
     public static final String ORG_PASSWORD_RESET_FAILURE = "ORG_PASSWORD_RESET_FAILURE";

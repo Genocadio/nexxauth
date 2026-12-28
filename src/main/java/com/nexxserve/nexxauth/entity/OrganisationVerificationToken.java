@@ -72,6 +72,16 @@ public class OrganisationVerificationToken extends BaseEntity {
     @Column(name = "sent_at", nullable = false)
     private Instant sentAt;
 
+    /** The IP that asked for this code, when a client did on the user's
+     * behalf: the code is only accepted from there (see {@code app.verification.ip-binding}). */
+    @Column(name = "request_ip", length = 45)
+    private String requestIp;
+
+    /** SHA-256 of the nonce in the verification token returned with the code:
+     * the code is only accepted together with that token. */
+    @Column(name = "binding_hash", length = 64)
+    private String bindingHash;
+
     public boolean isConsumed() {
         return consumedAt != null;
     }

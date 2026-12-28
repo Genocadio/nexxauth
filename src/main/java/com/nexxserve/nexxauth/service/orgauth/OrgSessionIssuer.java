@@ -9,6 +9,7 @@ import com.nexxserve.nexxauth.service.orguser.OrgUserInput;
 import com.nexxserve.nexxauth.service.orguser.OrganisationUserFieldService;
 import com.nexxserve.nexxauth.dto.response.LoginChallenge;
 import com.nexxserve.nexxauth.dto.response.OrgAuthResponse;
+import com.nexxserve.nexxauth.dto.response.OrgAuthStep;
 import com.nexxserve.nexxauth.entity.LogCategory;
 import com.nexxserve.nexxauth.entity.LogLevel;
 import com.nexxserve.nexxauth.entity.OrgUserAction;
@@ -77,10 +78,10 @@ public class OrgSessionIssuer {
     public OrgAuthResponse signIn(OrganisationUser user, OrganisationClient client, RequestInfo request) {
         Organisation organisation = user.getOrganisation();
         if (orgUserActions.hasPendingGatingAction(user)) {
-            List<OrgUserAction> actions = orgUserActions.of(user);
+            List<OrgAuthStep> steps = orgUserActions.steps(user);
             String gated = orgJwtService.generateGatedToken(
-                    organisation, OrgUserInput.contactIdentifier(user), user.getId(), actions);
-            return pendingStep(gated, user, actions);
+                    organisation, OrgUserInput.contactIdentifier(user), user.getId(), OrgAuthStep.listed(steps));
+            return pendingStep(gated, user, steps);
         }
         authWebhookEmitter.userSignedIn(user);
         refreshTokenService.enforceSessionLimit(organisation, user.getId(), client, user);
@@ -106,33 +107,42 @@ public class OrgSessionIssuer {
 
     /** A sign-in step is open: the challenge token plus the action to take. */
     public OrgAuthResponse challenge(OrganisationUser user, LoginChallenge challenge) {
-        List<OrgUserAction> actions = new ArrayList<>(orgUserActions.of(user));
-        OrgUserAction step = challenge == null ? null : switch (challenge.purpose()) {
-            case TWO_FACTOR, LOGIN_OTP -> OrgUserAction.OTP_NEEDED;
-            case EMAIL_VERIFICATION -> OrgUserAction.VERIFY_EMAIL;
-            case PHONE_VERIFICATION -> OrgUserAction.VERIFY_PHONE;
-            case PASSWORD_RESET -> null;
-        };
-        if (step != null && !actions.contains(step)) {
-            actions.add(0, step);
+        // The challenge's step comes first and is marked as sent.
+        List<OrgAuthStep> steps = new ArrayList<>(orgUserActions.steps(user, challenge));
+        if (challenge != null) {
+            OrgUserAction action = switch (challenge.purpose()) {
+                case EMAIL_VERIFICATION -> OrgUserAction.VERIFY_EMAIL;
+                case PHONE_VERIFICATION -> OrgUserAction.VERIFY_PHONE;
+                default -> null;
+            };
+            for (int i = 0; i < steps.size(); i++) {
+                OrgAuthStep step = steps.get(i);
+                if (step.action() == action) {
+                    steps.remove(i);
+                    steps.add(0, new OrgAuthStep(step.action(), OrgAuthStep.Level.REQUIRED, step.reason(), null,
+                            step.target(), true, step.start(), false));
+                    break;
+                }
+            }
         }
         String token = orgJwtService.generateChallengeToken(
-                user.getOrganisation(), OrgUserInput.contactIdentifier(user), user.getId(), actions);
-        return pendingStep(token, user, actions);
+                user.getOrganisation(), OrgUserInput.contactIdentifier(user), user.getId(),
+                OrgAuthStep.listed(steps));
+        return pendingStep(token, user, steps);
     }
 
-    private OrgAuthResponse pendingStep(String actionToken, OrganisationUser user, List<OrgUserAction> actions) {
+    private OrgAuthResponse pendingStep(String actionToken, OrganisationUser user, List<OrgAuthStep> steps) {
         return OrgAuthResponse.actionRequired(actionToken, OrgJwtService.ACTION_TOKEN_TTL.toSeconds(),
-                userMapper.toResponse(user, userFieldService.readMetadata(user.getId())), actions);
+                userMapper.toResponse(user, userFieldService.readMetadata(user.getId())), steps);
     }
 
     private OrgAuthResponse session(OrganisationUser user, String refreshToken, OrganisationClient client) {
         Duration accessTtl = sessionSettingsService.accessTokenTtl(user.getOrganisation(), client);
-        List<OrgUserAction> actions = orgUserActions.of(user);
+        List<OrgAuthStep> steps = orgUserActions.steps(user);
         String accessToken = orgJwtService.generateAccessToken(
-                user, orgKeyService.activeKey(user.getOrganisation()), accessTtl, actions);
+                user, orgKeyService.activeKey(user.getOrganisation()), accessTtl, OrgAuthStep.listed(steps));
         return OrgAuthResponse.authenticated(accessToken, refreshToken, accessTtl.toSeconds(),
-                userMapper.toResponse(user, userFieldService.readMetadata(user.getId())), actions);
+                userMapper.toResponse(user, userFieldService.readMetadata(user.getId())), steps);
     }
 
     /** Records the device; a first sign-in from it is audited and, when the

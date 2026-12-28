@@ -2,8 +2,10 @@ package com.nexxserve.nexxauth.service.organisation;
 
 import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import com.nexxserve.nexxauth.service.orgauth.OrganisationRefreshTokenService;
+import com.nexxserve.nexxauth.service.verification.VerificationProperties;
 import com.nexxserve.nexxauth.dto.request.UpdateOrganisationAuthConfigRequest;
 import com.nexxserve.nexxauth.dto.response.OrganisationAuthConfigResponse;
+import com.nexxserve.nexxauth.entity.CodeIpBinding;
 import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.OrganisationAuthConfig;
 import com.nexxserve.nexxauth.entity.OrganisationPasswordHistory;
@@ -47,6 +49,7 @@ public class OrganisationAuthConfigService {
     private final PasswordEncoder passwordEncoder;
     private final NexxnotifyClient nexxnotifyClient;
     private final PasswordPolicyService passwordPolicyService;
+    private final VerificationProperties verificationProperties;
 
     public OrganisationAuthConfigService(OrganisationAuthConfigRepository configRepository,
                                          OrganisationPasswordHistoryRepository historyRepository,
@@ -55,7 +58,8 @@ public class OrganisationAuthConfigService {
                                          EntityManager entityManager,
                                          PasswordEncoder passwordEncoder,
                                          NexxnotifyClient nexxnotifyClient,
-                                         PasswordPolicyService passwordPolicyService) {
+                                         PasswordPolicyService passwordPolicyService,
+                                         VerificationProperties verificationProperties) {
         this.configRepository = configRepository;
         this.historyRepository = historyRepository;
         this.userRepository = userRepository;
@@ -64,6 +68,7 @@ public class OrganisationAuthConfigService {
         this.passwordEncoder = passwordEncoder;
         this.nexxnotifyClient = nexxnotifyClient;
         this.passwordPolicyService = passwordPolicyService;
+        this.verificationProperties = verificationProperties;
     }
 
     /** The organisation's config, lazily created with defaults if missing. The
@@ -153,6 +158,9 @@ public class OrganisationAuthConfigService {
         if (request.passwordResetEnabled() != null) {
             config.setPasswordResetEnabled(request.passwordResetEnabled());
         }
+        if (request.codeIpBinding() != null) {
+            config.setCodeIpBinding(request.codeIpBinding() == CodeIpBinding.DEFAULT ? null : request.codeIpBinding());
+        }
         if (request.otpLoginEnabled() != null) {
             config.setOtpLoginEnabled(request.otpLoginEnabled());
         }
@@ -185,7 +193,8 @@ public class OrganisationAuthConfigService {
         boolean enforceEmail = Boolean.TRUE.equals(request.enforceEmailVerificationForExistingUsers());
         boolean enforcePhone = Boolean.TRUE.equals(request.enforcePhoneVerificationForExistingUsers());
         if (enforceEmail || enforcePhone) {
-            enforceExistingUserVerification(organisation, enforceEmail, enforcePhone);
+            int graceDays = request.verificationGraceDays() == null ? 0 : request.verificationGraceDays();
+            enforceExistingUserVerification(organisation, enforceEmail, enforcePhone, graceDays);
         }
 
         boolean clearEmail = wasEmailVerificationActive && !isEmailVerificationActive;
@@ -199,26 +208,31 @@ public class OrganisationAuthConfigService {
 
     /**
      * Asks every live account with an unverified email (and/or phone) to verify
-     * it at next login, and signs those accounts out so the next login applies
-     * it. Done in bulk, a slice of accounts at a time, so the organisation's
-     * size does not decide how much is loaded.
+     * it. With no grace period they must at their next login, and are signed out
+     * so it applies; with one, they keep their sessions and are told the
+     * deadline until it passes. Done in bulk, a slice of accounts at a time, so
+     * the organisation's size does not decide how much is loaded.
      */
-    private void enforceExistingUserVerification(Organisation organisation, boolean enforceEmail, boolean enforcePhone) {
+    private void enforceExistingUserVerification(Organisation organisation, boolean enforceEmail, boolean enforcePhone,
+                                                 int graceDays) {
         Long orgId = organisation.getId();
         Instant now = Instant.now();
+        Instant due = graceDays > 0 ? now.plus(java.time.Duration.ofDays(graceDays)) : null;
         String dataHash = UUID.randomUUID().toString();
         Set<Long> changed = new LinkedHashSet<>();
         if (enforceEmail) {
             List<Long> ids = userRepository.findIdsToRequireEmailVerification(orgId);
-            inSlices(ids, slice -> userRepository.requireEmailVerification(slice, dataHash, now));
+            inSlices(ids, slice -> userRepository.requireEmailVerification(slice, dataHash, now, due));
             changed.addAll(ids);
         }
         if (enforcePhone) {
             List<Long> ids = userRepository.findIdsToRequirePhoneVerification(orgId);
-            inSlices(ids, slice -> userRepository.requirePhoneVerification(slice, dataHash, now));
+            inSlices(ids, slice -> userRepository.requirePhoneVerification(slice, dataHash, now, due));
             changed.addAll(ids);
         }
-        inSlices(List.copyOf(changed), refreshTokenService::revokeAllForUsers);
+        if (due == null) {
+            inSlices(List.copyOf(changed), refreshTokenService::revokeAllForUsers);
+        }
     }
 
     /** Drops the "verify at next login" obligations once verification is turned off. */
@@ -348,7 +362,23 @@ public class OrganisationAuthConfigService {
                 config.isPasswordDisallowIdentifier(),
                 config.isPasswordBreachedCheckEnabled(),
                 config.getPasswordExpiryMessage(),
-                config.getPasswordRotationMessage());
+                config.getPasswordRotationMessage(),
+                config.getCodeIpBinding() == null ? CodeIpBinding.DEFAULT : config.getCodeIpBinding(),
+                serverCodeIpBinding());
+    }
+
+    /** The IP rule for {@code organisation}'s requested codes: its own choice, else the server's. */
+    public CodeIpBinding effectiveCodeIpBinding(OrganisationAuthConfig config) {
+        return config.getCodeIpBinding() != null ? config.getCodeIpBinding() : serverCodeIpBinding();
+    }
+
+    /** The server's {@code app.verification.ip-binding}. */
+    private CodeIpBinding serverCodeIpBinding() {
+        return switch (verificationProperties.getIpBinding()) {
+            case EXACT -> CodeIpBinding.EXACT;
+            case NETWORK -> CodeIpBinding.NETWORK;
+            case OFF -> CodeIpBinding.OFF;
+        };
     }
 
     private static String blankToNull(String value) {

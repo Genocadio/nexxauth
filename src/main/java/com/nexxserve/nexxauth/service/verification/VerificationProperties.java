@@ -33,6 +33,36 @@ public class VerificationProperties {
      * stays usable after the password login that produced it. */
     private Duration challengeTtl = Duration.ofMinutes(5);
 
+    /** Whether a requested code must be entered from the IP that asked for it:
+     * EXACT (the same address), NETWORK (the same IPv4 /24 or IPv6 /64, for
+     * mobile and dual-stack clients whose address shifts) or OFF. */
+    private IpBinding ipBinding = IpBinding.EXACT;
+
+    public enum IpBinding { EXACT, NETWORK, OFF }
+
+    /** Whether a requested code must come back with its verification token:
+     * REQUIRED, or LOG_ONLY while client apps are updated (a code without its
+     * token is then accepted and logged; one with the wrong token is still refused). */
+    private CodeToken codeToken = CodeToken.REQUIRED;
+
+    public enum CodeToken { REQUIRED, LOG_ONLY }
+
+    public CodeToken getCodeToken() {
+        return codeToken;
+    }
+
+    public void setCodeToken(CodeToken codeToken) {
+        this.codeToken = codeToken;
+    }
+
+    public IpBinding getIpBinding() {
+        return ipBinding;
+    }
+
+    public void setIpBinding(IpBinding ipBinding) {
+        this.ipBinding = ipBinding;
+    }
+
     public String getBaseUrl() {
         return baseUrl;
     }

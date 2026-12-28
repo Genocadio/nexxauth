@@ -2,6 +2,7 @@ package com.nexxserve.nexxauth.dto.request;
 
 import com.nexxserve.nexxauth.entity.VerificationPurpose;
 import jakarta.validation.constraints.NotBlank;
+import org.jspecify.annotations.Nullable;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -32,6 +33,16 @@ public record VerificationVerifyRequest(
          *  clients must never send this field; the organisation is resolved from
          *  the client header. The client header takes precedence when both are
          *  supplied. */
-        Long organisationId
+        Long organisationId,
+        /** The verification token returned with the code. Send it here when
+         *  the Authorization header carries the sign-in (gated or challenge)
+         *  token; otherwise it may be the Authorization header itself. */
+        @Nullable
+        @Size(max = 4000, message = "Verification token too large")
+        String verificationToken
 ) {
+    public VerificationVerifyRequest(String identifier, VerificationPurpose purpose, String code,
+                                     Long organisationId) {
+        this(identifier, purpose, code, organisationId, null);
+    }
 }

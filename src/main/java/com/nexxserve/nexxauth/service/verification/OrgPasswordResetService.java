@@ -70,6 +70,7 @@ public class OrgPasswordResetService {
         OrganisationVerificationToken token = tokenRepository.findActive(
                         organisation.getId(), VerificationPurpose.PASSWORD_RESET, channel, identifier, now)
                 .orElseThrow(() -> new BadRequestException("Invalid or expired reset code"));
+        codes.requireBinding(organisation, token, codes.bindingOf(authHeader));
         if (!OrgVerificationCodes.matches(request.token(), token)) {
             codes.recordFailure(token, now);
             throw new BadRequestException("Invalid or expired reset code");

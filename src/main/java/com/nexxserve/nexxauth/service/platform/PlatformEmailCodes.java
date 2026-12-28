@@ -12,6 +12,7 @@ import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import com.nexxserve.nexxauth.service.notify.NotificationSendException;
 import com.nexxserve.nexxauth.service.notify.NotifyChannelAvailability;
 import com.nexxserve.nexxauth.util.Hashes;
+import com.nexxserve.nexxauth.util.Masking;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -206,8 +207,11 @@ public class PlatformEmailCodes {
     private EmailVerificationPending pending(PlatformUser user, PlatformUserCode code, String ticket, Instant now) {
         Instant sent = code.getExpiresAt().minus(TTL);
         long resendIn = Math.max(0, Duration.between(now, sent.plus(RESEND_INTERVAL)).toSeconds());
+        // A proven email can only be getting a code as the two-step sign-in.
+        EmailVerificationPending.Reason reason = user.getEmailVerifiedAt() == null
+                ? EmailVerificationPending.Reason.VERIFY_EMAIL : EmailVerificationPending.Reason.SIGN_IN_CODE;
         return new EmailVerificationPending(ticket, maskEmail(user.getEmail()),
-                Duration.between(now, code.getExpiresAt()).toSeconds(), resendIn);
+                Duration.between(now, code.getExpiresAt()).toSeconds(), resendIn, reason);
     }
 
     private String randomTicket() {
@@ -220,12 +224,7 @@ public class PlatformEmailCodes {
         return new BadRequestException("The code is wrong or has expired");
     }
 
-    /** "ada@example.com" as "a**@example.com": enough to recognise, not to read off. */
     static String maskEmail(String email) {
-        int at = email.indexOf('@');
-        if (at <= 1) {
-            return email;
-        }
-        return email.charAt(0) + "*".repeat(Math.min(at - 1, 6)) + email.substring(at);
+        return Masking.email(email);
     }
 }

@@ -155,21 +155,22 @@ class SecurityReviewRegressionIntegrationTest {
         enableEmailLogin(boss, "/sr-otp/organisations/" + orgId);
         registerOrgUser("/sr-otp", orgId, clientKey, "otpvictim", "otpvictim@example.com", "passw0rd1");
 
-        mockMvc.perform(post("/sr-otp/auth/verifications/request")
+        String codeToken = objectMapper.readTree(mockMvc.perform(post("/sr-otp/auth/verifications/request")
                         .header("X-Client-Id", clientKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("organisationId", orgId, "identifier", "otpvictim@example.com",
                                 "channel", "EMAIL", "purpose", "LOGIN_OTP", "delivery", "OTP"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("accessToken").asString();
         String code = capturedOtp();
 
         for (int i = 0; i < MAX_ATTEMPTS; i++) {
-            otpLogin("/sr-otp", orgId, clientKey, "otpvictim@example.com", wrong(code))
+            otpLogin("/sr-otp", orgId, clientKey, "otpvictim@example.com", wrong(code), codeToken)
                     .andExpect(status().isUnauthorized());
         }
         // The right code no longer works: the attempts were persisted and the
         // token consumed, even though each failed request rolled back.
-        otpLogin("/sr-otp", orgId, clientKey, "otpvictim@example.com", code)
+        otpLogin("/sr-otp", orgId, clientKey, "otpvictim@example.com", code, codeToken)
                 .andExpect(status().isUnauthorized());
     }
 
@@ -182,19 +183,20 @@ class SecurityReviewRegressionIntegrationTest {
         registerOrgUser("/sr-ev", orgId, clientKey, "evuser", "evuser@example.com", "passw0rd1");
         clearInvocations(nexxnotifyClient);
 
-        mockMvc.perform(post("/sr-ev/auth/verifications/request")
+        String codeToken = objectMapper.readTree(mockMvc.perform(post("/sr-ev/auth/verifications/request")
                         .header("X-Client-Id", clientKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("organisationId", orgId, "identifier", "evuser@example.com",
                                 "channel", "EMAIL", "purpose", "EMAIL_VERIFICATION", "delivery", "OTP"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("accessToken").asString();
         String code = capturedOtp();
 
         for (int i = 0; i < MAX_ATTEMPTS; i++) {
-            verifyEmail("/sr-ev", orgId, clientKey, "evuser@example.com", wrong(code))
+            verifyEmail("/sr-ev", orgId, clientKey, "evuser@example.com", wrong(code), codeToken)
                     .andExpect(status().isBadRequest());
         }
-        verifyEmail("/sr-ev", orgId, clientKey, "evuser@example.com", code)
+        verifyEmail("/sr-ev", orgId, clientKey, "evuser@example.com", code, codeToken)
                 .andExpect(status().isBadRequest());
     }
 
@@ -266,14 +268,23 @@ class SecurityReviewRegressionIntegrationTest {
         registerOrgUser(f.platform, f.orgId, f.clientKey, "attacker2", "attacker@evil.test", "passw0rd1");
         String victimHint = requestLoginOtp(f, "victim2@example.com");
         clearInvocations(nexxnotifyClient);
-        requestLoginOtp(f, "attacker@evil.test");
+        String attackerToken = requestLoginOtp(f, "attacker@evil.test");
         String attackerCode = capturedOtp();
 
-        // The victim's hint is ignored: the attacker's own code signs the
-        // attacker in to their own account, never to the victim's.
-        MvcResult login = mockMvc.perform(post(f.platform + "/auth/login")
+        // The attacker's own code with the victim's token signs nobody in: a
+        // code is only taken with the token returned when it was asked for.
+        mockMvc.perform(post(f.platform + "/auth/login")
                         .header("X-Client-Id", f.clientKey)
                         .header("Authorization", bearer(victimHint))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("organisationId", f.orgId, "identifier", "attacker@evil.test",
+                                "identifierType", "EMAIL", "authType", "OTP", "otpCode", attackerCode))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.accessToken").doesNotExist());
+        // With its own token, it signs the attacker in to their own account.
+        MvcResult login = mockMvc.perform(post(f.platform + "/auth/login")
+                        .header("X-Client-Id", f.clientKey)
+                        .header("Authorization", bearer(attackerToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("organisationId", f.orgId, "identifier", "attacker@evil.test",
                                 "identifierType", "EMAIL", "authType", "OTP", "otpCode", attackerCode))))
@@ -551,18 +562,22 @@ class SecurityReviewRegressionIntegrationTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions otpLogin(String platform, long orgId, String clientKey,
-                                                                        String identifier, String code) throws Exception {
+                                                                        String identifier, String code,
+                                                                        String verificationToken) throws Exception {
         return mockMvc.perform(post(platform + "/auth/login")
                 .header("X-Client-Id", clientKey)
+                .header("Authorization", "Bearer " + verificationToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(Map.of("organisationId", orgId, "identifier", identifier,
                         "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))));
     }
 
     private org.springframework.test.web.servlet.ResultActions verifyEmail(String platform, long orgId, String clientKey,
-                                                                           String identifier, String code) throws Exception {
+                                                                           String identifier, String code,
+                                                                           String verificationToken) throws Exception {
         return mockMvc.perform(post(platform + "/auth/verifications/verify")
                 .header("X-Client-Id", clientKey)
+                .header("Authorization", "Bearer " + verificationToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(Map.of("organisationId", orgId, "identifier", identifier,
                         "purpose", "EMAIL_VERIFICATION", "code", code))));

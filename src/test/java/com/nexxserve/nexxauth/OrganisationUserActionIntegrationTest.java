@@ -81,12 +81,17 @@ class OrganisationUserActionIntegrationTest {
         mockMvc.perform(get(org + "/users").header("Authorization", bearer(gatedToken)))
                 .andExpect(status().isUnauthorized());
 
-        // the change-password endpoint is reachable and completes the action
+        // the change-password endpoint is reachable, completes the action and,
+        // called with the sign-in's action token, continues it to a session
         mockMvc.perform(post(org + "/users/me/change-password")
+                        .header("X-Client-Id", clientKey)
                         .header("Authorization", bearer(gatedToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("currentPassword", "temp-pass1", "newPassword", "new-pass-123"))))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("AUTHENTICATED"))
+                .andExpect(jsonPath("$.refreshToken").exists())
+                .andExpect(jsonPath("$.actions.length()").value(0));
 
         // after the change the session is unrestricted again
         mockMvc.perform(post(orgAuth + "/login")

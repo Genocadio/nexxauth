@@ -30,6 +30,13 @@ import { impactOf, liveAccounts } from "./verification-impact";
 // Auth: Verification & Multi-Factor Features
 // ---------------------------------------------------------------------------
 
+/** How a requested code is tied to the IP that asked for it. */
+const IP_BINDING_LABELS: Record<string, string> = {
+  EXACT: "Same IP",
+  NETWORK: "Same network",
+  OFF: "Off",
+};
+
 interface VerificationFeaturesCardProps extends OrgSettingsTabProps {
   onNavigateToNotifications: () => void;
   nexxnotifyAvailable: boolean;
@@ -56,6 +63,8 @@ export function VerificationFeaturesCard({
     setEnforceExisting,
     enforceNew,
     setEnforceNew,
+    graceDays,
+    setGraceDays,
     toggleFlag,
     confirmPendingFlag,
   } = useVerificationToggles(update, config.data, accountsKnown && existingAccountCount === 0);
@@ -79,6 +88,9 @@ export function VerificationFeaturesCard({
   const unverifiedEmailNeedingEnforcement = accountSummary?.emailUnverifiedNotRequired ?? 0;
   const unverifiedPhoneNeedingEnforcement = accountSummary?.phoneUnverifiedNotRequired ?? 0;
 
+  // Codes are sent for any of these: only then does their IP check matter.
+  const usesCodes = Boolean(data && (data.otpLoginEnabled || data.emailVerificationEnabled
+    || data.phoneVerificationEnabled || data.passwordResetEnabled || data.twoFactorEnabled));
   const hasActiveNotifications =
     data.emailVerificationEnabled ||
     data.phoneVerificationEnabled ||
@@ -236,6 +248,36 @@ export function VerificationFeaturesCard({
               </SelectContent>
             </Select>
           </div>
+
+          {/* Where a requested code may be typed back from */}
+          {usesCodes ? (
+            <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+              <div className="space-y-1">
+                <Label htmlFor="code-ip-binding" className="text-sm font-medium">Code IP check</Label>
+                <p className="text-xs text-muted-foreground">
+                  A code is always sent back with the token it came with. This decides whether it must also come from the
+                  IP that asked for it. Choose Same network if users on mobile data report refused codes.
+                </p>
+              </div>
+              <Select
+                value={data.codeIpBinding ?? "DEFAULT"}
+                disabled={locked || update.isPending}
+                onValueChange={(val) => toggleFlag("codeIpBinding", val)}
+              >
+                <SelectTrigger id="code-ip-binding" className="w-48">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="DEFAULT">
+                    Server default ({IP_BINDING_LABELS[data.defaultCodeIpBinding] ?? data.defaultCodeIpBinding})
+                  </SelectItem>
+                  <SelectItem value="EXACT">{IP_BINDING_LABELS.EXACT}</SelectItem>
+                  <SelectItem value="NETWORK">{IP_BINDING_LABELS.NETWORK}</SelectItem>
+                  <SelectItem value="OFF">{IP_BINDING_LABELS.OFF}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
         </div>
 
         {hasActiveNotifications && (
@@ -269,6 +311,8 @@ export function VerificationFeaturesCard({
           onEnforceExistingChange={setEnforceExisting}
           enforceNew={enforceNew}
           onEnforceNewChange={setEnforceNew}
+          graceDays={graceDays}
+          onGraceDaysChange={setGraceDays}
           saving={update.isPending}
           onCancel={() => setPendingFlag(null)}
           onConfirm={() => void confirmPendingFlag()}

@@ -17,6 +17,10 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
+import com.nexxserve.nexxauth.dto.response.OrgAuthOptionsResponse;
+import com.nexxserve.nexxauth.service.orgauth.OrgAuthOptionsService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -43,13 +47,28 @@ public class OrganisationAuthController {
     private final OrganisationAuthService authService;
     private final OrgRegistrationService registrationService;
     private final OrgAccountDeletionService accountDeletionService;
+    private final OrgAuthOptionsService optionsService;
 
     public OrganisationAuthController(OrganisationAuthService authService,
                                       OrgRegistrationService registrationService,
-                                      OrgAccountDeletionService accountDeletionService) {
+                                      OrgAccountDeletionService accountDeletionService,
+                                      OrgAuthOptionsService optionsService) {
+        this.optionsService = optionsService;
         this.authService = authService;
         this.registrationService = registrationService;
         this.accountDeletionService = accountDeletionService;
+    }
+
+    /**
+     * What sign-in and sign-up offer for this client, so a login screen can
+     * build itself. Public; send {@code X-Client-Id} (or, from the console
+     * portal only, {@code organisationId}).
+     */
+    @GetMapping("/options")
+    public OrgAuthOptionsResponse options(@PathVariable String slug,
+                                          @RequestHeader(value = CLIENT_ID_HEADER, required = false) String clientId,
+                                          @RequestParam(required = false) Long organisationId) {
+        return optionsService.options(slug, clientId, organisationId);
     }
 
     @PostMapping("/register")

@@ -7,6 +7,16 @@ import com.nexxserve.nexxauth.dto.request.AddUserPhoneRequest;
 import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
 import com.nexxserve.nexxauth.dto.request.CreateOrganisationUserRequest;
 import com.nexxserve.nexxauth.dto.request.DeleteOwnAccountRequest;
+import com.nexxserve.nexxauth.dto.request.DismissStepRequest;
+import com.nexxserve.nexxauth.dto.response.OrgAuthResponse;
+import com.nexxserve.nexxauth.dto.response.OrgAuthStep;
+import com.nexxserve.nexxauth.entity.OrgUserAction;
+import com.nexxserve.nexxauth.entity.OrganisationUser;
+import com.nexxserve.nexxauth.service.orgauth.OrganisationAuthService;
+import com.nexxserve.nexxauth.service.orguser.OrgUserStepsService;
+import com.nexxserve.nexxauth.util.RequestInfo;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.RequestHeader;
 import com.nexxserve.nexxauth.dto.request.SendPasswordResetRequest;
 import com.nexxserve.nexxauth.dto.request.SendUserVerificationRequest;
 import com.nexxserve.nexxauth.dto.request.SetAddressVerifiedRequest;
@@ -56,12 +66,18 @@ public class OrganisationUserController {
     private final OrganisationUserSelfService selfService;
     private final OrganisationUserAddressService addressService;
     private final OrganisationUserDeletionService deletionService;
+    private final OrgUserStepsService stepsService;
+    private final OrganisationAuthService authService;
 
     public OrganisationUserController(OrganisationUserService userService,
                                       OrganisationUserDirectory directory,
                                       OrganisationUserSelfService selfService,
                                       OrganisationUserAddressService addressService,
-                                      OrganisationUserDeletionService deletionService) {
+                                      OrganisationUserDeletionService deletionService,
+                                      OrgUserStepsService stepsService,
+                                      OrganisationAuthService authService) {
+        this.stepsService = stepsService;
+        this.authService = authService;
         this.userService = userService;
         this.directory = directory;
         this.selfService = selfService;
@@ -113,14 +129,38 @@ public class OrganisationUserController {
     /** Self-service password change: completes the CHANGE_PASSWORD action. Every
      * org user can change their own password; a temporary/forced password stays
      * in force until changed here. */
+    // With the sign-in's action token (a temporary password), the sign-in goes
+    // on: 200 with the session or the next step. With an access token, 204.
     @PostMapping("/me/change-password")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ResponseEntity<Void> changePassword(@PathVariable String slug,
-                                               @PathVariable Long organisationId,
-                                               @AuthenticationPrincipal OrgActor requester,
-                                               @Valid @RequestBody ChangePasswordRequest request) {
-        selfService.changePassword(slug, organisationId, requester, request);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<OrgAuthResponse> changePassword(
+            @PathVariable String slug,
+            @PathVariable Long organisationId,
+            @AuthenticationPrincipal OrgActor requester,
+            @RequestHeader(value = "X-Client-Id", required = false) String clientId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @Valid @RequestBody ChangePasswordRequest request,
+            HttpServletRequest httpRequest) {
+        OrganisationUser user = selfService.changePassword(slug, organisationId, requester, request);
+        return authService.continueAfterStep(user, clientId, authHeader, RequestInfo.of(httpRequest))
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** What the signed-in user should still do, as a sign-in would answer now. */
+    @GetMapping("/me/steps")
+    public List<OrgAuthStep> steps(@PathVariable String slug, @PathVariable Long organisationId,
+                                   @AuthenticationPrincipal OrgActor requester) {
+        return stepsService.steps(slug, organisationId, requester);
+    }
+
+    /** Hides a recommended step for a while; answers with the steps left. Required steps cannot be dismissed. */
+    @PostMapping("/me/steps/{action}/dismiss")
+    public List<OrgAuthStep> dismissStep(@PathVariable String slug, @PathVariable Long organisationId,
+                                         @PathVariable OrgUserAction action,
+                                         @AuthenticationPrincipal OrgActor requester,
+                                         @Valid @RequestBody(required = false) DismissStepRequest request) {
+        return stepsService.dismiss(slug, organisationId, requester, action,
+                request == null ? null : request.days());
     }
 
     @PostMapping

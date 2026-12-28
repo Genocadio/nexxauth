@@ -8,6 +8,7 @@ import com.nexxserve.nexxauth.dto.response.EmailVerificationPending;
 import com.nexxserve.nexxauth.dto.response.PlatformAuthOptionsResponse;
 import com.nexxserve.nexxauth.dto.response.PlatformSignInResponse;
 import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
+import com.nexxserve.nexxauth.dto.request.PlatformTwoFactorRequest;
 import com.nexxserve.nexxauth.dto.request.LoginRequest;
 import com.nexxserve.nexxauth.dto.request.LogoutRequest;
 import com.nexxserve.nexxauth.dto.request.RefreshTokenRequest;
@@ -24,6 +25,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -103,6 +105,13 @@ public class AuthController {
     public PlatformUserResponse updateProfile(@AuthenticationPrincipal AuthenticatedUser requester,
                                               @Valid @RequestBody UpdateProfileRequest request) {
         return authService.updateProfile(requester, request);
+    }
+
+    /** Two-step sign-in: a code emailed at every sign-in, on top of the password. */
+    @PutMapping("/me/two-factor")
+    public PlatformUserResponse setTwoFactor(@AuthenticationPrincipal AuthenticatedUser requester,
+                                             @Valid @RequestBody PlatformTwoFactorRequest request) {
+        return authService.setTwoFactor(requester, request);
     }
 
     @PostMapping("/me/password")

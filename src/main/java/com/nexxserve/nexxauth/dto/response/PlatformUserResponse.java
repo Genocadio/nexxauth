@@ -14,6 +14,8 @@ public record PlatformUserResponse(
         @Nullable String phone,
         boolean enabled,
         List<PlatformMembershipSummary> platforms,
-        Instant createdAt
+        Instant createdAt,
+        /** Every sign-in also needs a code emailed to the account. */
+        boolean twoFactorEnabled
 ) {
 }

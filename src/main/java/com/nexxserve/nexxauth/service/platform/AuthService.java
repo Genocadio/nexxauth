@@ -11,6 +11,7 @@ import java.time.Instant;
 import com.nexxserve.nexxauth.security.lockout.AccountLockoutService;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
+import com.nexxserve.nexxauth.dto.request.PlatformTwoFactorRequest;
 import com.nexxserve.nexxauth.dto.request.LoginRequest;
 import com.nexxserve.nexxauth.dto.request.RegisterRequest;
 import com.nexxserve.nexxauth.dto.request.UpdateProfileRequest;
@@ -20,6 +21,8 @@ import com.nexxserve.nexxauth.entity.LogCategory;
 import com.nexxserve.nexxauth.entity.LogLevel;
 import com.nexxserve.nexxauth.entity.PlatformUser;
 import com.nexxserve.nexxauth.exception.BadRequestException;
+import com.nexxserve.nexxauth.exception.RefreshTokenException;
+import com.nexxserve.nexxauth.exception.ServiceUnavailableException;
 import com.nexxserve.nexxauth.exception.ConflictException;
 import com.nexxserve.nexxauth.exception.InvalidCredentialsException;
 import com.nexxserve.nexxauth.exception.ResourceNotFoundException;
@@ -143,8 +146,10 @@ public class AuthService {
         if (!user.isEnabled()) {
             throw new InvalidCredentialsException();
         }
+        boolean wasVerified = user.getEmailVerifiedAt() != null;
         markVerified(user);
-        audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.PLATFORM_EMAIL_VERIFIED,
+        audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, wasVerified
+                        ? AuthAuditService.PLATFORM_SIGN_IN_CODE_CONFIRMED : AuthAuditService.PLATFORM_EMAIL_VERIFIED,
                 user.getEmail(), null, null, null);
         return issueTokens(user);
     }
@@ -200,6 +205,14 @@ public class AuthService {
      * email yet: then a code goes out and the sign-in waits for it.
      */
     private PlatformSignInResponse signIn(PlatformUser user) {
+        if (user.isTwoFactorEnabled()) {
+            // Fails closed: without email there is no second step, and the
+            // system owner can still repair NexxNotify from their own console.
+            if (!emailCodes.emailAvailable()) {
+                throw new ServiceUnavailableException("Sign-in codes cannot be sent right now: try again later");
+            }
+            return PlatformSignInResponse.verifyEmail(emailCodes.startVerification(user));
+        }
         if (user.getEmailVerifiedAt() == null && emailCodes.emailAvailable()) {
             return PlatformSignInResponse.verifyEmail(emailCodes.startVerification(user));
         }
@@ -219,11 +232,28 @@ public class AuthService {
         }
     }
 
+    /**
+     * A new access token for the session. An account that has not proved its
+     * email while codes can be sent gets none: it signs in again, which sends
+     * the code, so a session from before email verification cannot outlive it.
+     */
     @Transactional
     public AuthResponse refresh(String rawRefreshToken) {
+        PlatformUser subject = refreshTokenService.resolveSubject(rawRefreshToken);
+        if (subject.getEmailVerifiedAt() == null && emailCodes.emailAvailable()) {
+            throw new RefreshTokenException("Email verification required: sign in again");
+        }
+        String lastIp = refreshTokenService.ipOf(rawRefreshToken);
         var rotation = refreshTokenService.rotateWithSubject(rawRefreshToken);
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.PLATFORM_REFRESH,
                 rotation.subject().getEmail(), null, null, null);
+        // The session may move (networks change), but a move is logged; the new
+        // token records where it was refreshed from.
+        String ip = RefreshTokenService.currentIp();
+        if (lastIp != null && ip != null && !lastIp.equals(ip)) {
+            audit.logPersisted(LogLevel.INFO, LogCategory.SECURITY, AuthAuditService.PLATFORM_REFRESH_IP_CHANGED,
+                    rotation.subject().getEmail(), null, null, "from=" + lastIp + " to=" + ip);
+        }
         return issueTokens(rotation.subject(), rotation.newToken());
     }
 
@@ -247,6 +277,30 @@ public class AuthService {
         if (request.lastName() != null) user.setLastName(request.lastName());
         if (request.phone() != null) user.setPhone(request.phone());
         return toResponse(platformUserRepository.save(user));
+    }
+
+    /**
+     * Turns the account's two-step sign-in on or off, confirmed by its current
+     * password. Turning it on needs a proven email that codes can reach.
+     */
+    @Transactional
+    public PlatformUserResponse setTwoFactor(AuthenticatedUser requester, PlatformTwoFactorRequest request) {
+        PlatformUser user = findById(requester.id());
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new InvalidCredentialsException();
+        }
+        boolean enable = request.enabled();
+        if (enable && (user.getEmailVerifiedAt() == null || !emailCodes.emailAvailable())) {
+            throw new BadRequestException(user.getEmailVerifiedAt() == null
+                    ? "Verify your email first: the codes are sent to it"
+                    : "Email codes are not available: NexxNotify cannot send email");
+        }
+        user.setTwoFactorEnabled(enable);
+        platformUserRepository.save(user);
+        audit.logPersisted(LogLevel.INFO, LogCategory.SECURITY, enable
+                        ? AuthAuditService.PLATFORM_TWO_FACTOR_ENABLED : AuthAuditService.PLATFORM_TWO_FACTOR_DISABLED,
+                user.getEmail(), null, null, null);
+        return toResponse(user);
     }
 
     @Transactional

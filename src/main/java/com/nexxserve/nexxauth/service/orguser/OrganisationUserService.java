@@ -289,10 +289,12 @@ public class OrganisationUserService {
         }
         if (request.requireEmailVerificationAtNextLogin() != null) {
             user.setRequireEmailVerificationAtNextLogin(request.requireEmailVerificationAtNextLogin());
+            user.setEmailVerificationDueAt(null); // an administrator's request applies now
             revoked |= request.requireEmailVerificationAtNextLogin() && revokeSessions(user);
         }
         if (request.requirePhoneVerificationAtNextLogin() != null) {
             user.setRequirePhoneVerificationAtNextLogin(request.requirePhoneVerificationAtNextLogin());
+            user.setPhoneVerificationDueAt(null);
             revoked |= request.requirePhoneVerificationAtNextLogin() && revokeSessions(user);
         }
         return revoked;

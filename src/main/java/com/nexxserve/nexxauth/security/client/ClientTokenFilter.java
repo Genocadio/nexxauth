@@ -67,10 +67,11 @@ public class ClientTokenFilter extends OncePerRequestFilter {
     // opaque refresh token server-side (rotation + family revocation on reuse),
     // the same security model as the platform /auth/refresh endpoint. The
     // verification + password-reset paths are public org auth flows too
-    // (no-auth clients only reach org auth endpoints).
+    // (no-auth clients only reach org auth endpoints), and so is the read-only
+    // options lookup a login screen starts with.
     private static final Pattern ORG_AUTH_PATH =
-            Pattern.compile("^/(?!api/)[^/]+/auth/(login|register|refresh|logout|delete-account|challenges/verify|"
-                    + "verifications/(request|verify|complete)|password-reset/confirm)$");
+            Pattern.compile("^/(?!api/)[^/]+/auth/(options|login|register|refresh|logout|delete-account|"
+                    + "challenges/verify|verifications/(request|verify|complete)|password-reset/confirm)$");
 
     private final ClientCache clientCache;
     private final ErrorResponseWriter errorResponseWriter;

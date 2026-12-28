@@ -3,6 +3,7 @@
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +30,9 @@ interface EnableFlagDialogProps {
   onEnforceExistingChange: (value: boolean) => void;
   enforceNew: boolean;
   onEnforceNewChange: (value: boolean) => void;
+  /** Days existing accounts get before the requirement blocks sign-in; 0 is right away. */
+  graceDays: number;
+  onGraceDaysChange: (days: number) => void;
   saving: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -45,6 +49,8 @@ export function EnableFlagDialog({
   onEnforceExistingChange,
   enforceNew,
   onEnforceNewChange,
+  graceDays,
+  onGraceDaysChange,
   saving,
   onCancel,
   onConfirm,
@@ -100,6 +106,26 @@ export function EnableFlagDialog({
                 </p>
               </div>
             </label>
+            {enforceExisting ? (
+              <div className="flex items-center justify-between gap-3 pl-6">
+                <span className="text-xs text-muted-foreground">
+                  {graceDays > 0
+                    ? "Until then they keep their sessions and are told the deadline (REQUIRED_SOON)."
+                    : "They are signed out and must verify at their next sign-in."}
+                </span>
+                <Select value={String(graceDays)} onValueChange={(v) => onGraceDaysChange(Number(v))}>
+                  <SelectTrigger className="h-8 w-36 text-xs" aria-label="When the requirement starts">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">Right away</SelectItem>
+                    <SelectItem value="7">In 7 days</SelectItem>
+                    <SelectItem value="14">In 14 days</SelectItem>
+                    <SelectItem value="30">In 30 days</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
 
             <label className="flex items-start gap-2.5 cursor-pointer border-t pt-2.5">
               <Checkbox

@@ -22,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -57,6 +58,10 @@ class OrganisationVerificationIntegrationTest {
 
     @MockitoBean
     private NexxnotifyClient nexxnotifyClient;
+
+    /** Every channel sends (a mock's forOrganisation answers an empty map: no blocks). */
+    @MockitoBean
+    private com.nexxserve.nexxauth.service.notify.NotifyChannelAvailability channelAvailability;
 
     @BeforeEach
     void resetMock() {
@@ -103,11 +108,17 @@ class OrganisationVerificationIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.user.emailVerified").value(false))
                 .andExpect(jsonPath("$.actions[0]").value("VERIFY_EMAIL"))
+                // Optional verification: a recommendation the user may dismiss.
+                .andExpect(jsonPath("$.steps[0].action").value("VERIFY_EMAIL"))
+                .andExpect(jsonPath("$.steps[0].level").value("RECOMMENDED"))
+                .andExpect(jsonPath("$.steps[0].dismissible").value(true))
+                .andExpect(jsonPath("$.steps[0].target.channel").value("EMAIL"))
+                .andExpect(jsonPath("$.steps[0].target.masked").value("v*@example.com"))
                 .andReturn();
         String token = objectMapper.readTree(reg.getResponse().getContentAsString()).get("accessToken").asString();
 
         // request an OTP to the email
-        mockMvc.perform(post(orgAuth + "/verifications/request")
+        String verificationToken = objectMapper.readTree(mockMvc.perform(post(orgAuth + "/verifications/request")
                         .header("X-Client-Id", clientKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
@@ -115,16 +126,33 @@ class OrganisationVerificationIntegrationTest {
                                 "channel", "EMAIL", "purpose", "EMAIL_VERIFICATION", "delivery", "OTP"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.purpose").value("EMAIL_VERIFICATION"))
-                .andExpect(jsonPath("$.channel").value("EMAIL"));
+                .andExpect(jsonPath("$.channel").value("EMAIL"))
+                .andReturn().getResponse().getContentAsString()).get("accessToken").asString();
 
         String code = capturedCode();
-        // submit the code
+        Map<String, Object> verify = Map.of("organisationId", orgId, "identifier", "ve@example.com",
+                "purpose", "EMAIL_VERIFICATION", "code", code);
+        // the code alone is refused: it goes with the token returned when it was asked for
         mockMvc.perform(post(orgAuth + "/verifications/verify")
                         .header("X-Client-Id", clientKey)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "organisationId", orgId, "identifier", "ve@example.com",
-                                "purpose", "EMAIL_VERIFICATION", "code", code))))
+                        .content(json(verify)))
+                .andExpect(status().isBadRequest());
+        // and from the IP that asked for it
+        mockMvc.perform(post(orgAuth + "/verifications/verify")
+                        .header("X-Client-Id", clientKey)
+                        .header("Authorization", "Bearer " + verificationToken)
+                        .with(r -> { r.setRemoteAddr("203.0.113.9"); return r; })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(verify)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("network")));
+        // submit the code with its token: as the Authorization header here
+        mockMvc.perform(post(orgAuth + "/verifications/verify")
+                        .header("X-Client-Id", clientKey)
+                        .header("Authorization", "Bearer " + verificationToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(verify)))
                 .andExpect(status().isNoContent());
 
         // now verified
@@ -277,18 +305,20 @@ class OrganisationVerificationIntegrationTest {
                 .andReturn();
 
         // request a login OTP (the flow is public)
-        mockMvc.perform(post(orgAuth + "/verifications/request")
+        String verificationToken = objectMapper.readTree(mockMvc.perform(post(orgAuth + "/verifications/request")
                         .header("X-Client-Id", clientKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "organisationId", orgId, "identifier", "otp@example.com",
                                 "channel", "EMAIL", "purpose", "LOGIN_OTP", "delivery", "OTP"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("accessToken").asString();
 
         String code = capturedCode();
-        // sign in with the OTP instead of the password
+        // sign in with the OTP instead of the password, with the token it came with
         MvcResult login = mockMvc.perform(post(orgAuth + "/login")
                         .header("X-Client-Id", clientKey)
+                        .header("Authorization", "Bearer " + verificationToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "organisationId", orgId, "identifier", "otp@example.com",

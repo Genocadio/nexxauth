@@ -34,6 +34,10 @@ public class RefreshToken extends BaseEntity {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    /** The IP of the request that issued this token: the session's sign-in or last refresh. */
+    @Column(name = "ip_address", length = 45)
+    private String ipAddress;
+
     public boolean isExpired() {
         return expiresAt.isBefore(Instant.now());
     }

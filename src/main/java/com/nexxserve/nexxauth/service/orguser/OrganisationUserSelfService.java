@@ -61,8 +61,8 @@ public class OrganisationUserSelfService {
      * Completes the CHANGE_PASSWORD action: the temporary flag is cleared so the
      * next login issues a full session. */
     @Transactional
-    public void changePassword(String platformSlug, Long organisationId, OrgActor requester,
-                               ChangePasswordRequest request) {
+    public OrganisationUser changePassword(String platformSlug, Long organisationId, OrgActor requester,
+                                           ChangePasswordRequest request) {
         OrganisationUser user = access.own(platformSlug, organisationId, requester);
         if (user.getPasswordHash() != null && !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new InvalidCredentialsException();
@@ -75,6 +75,7 @@ public class OrganisationUserSelfService {
         authWebhookEmitter.userSessionRevoked(user, "PASSWORD_CHANGED");
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_PASSWORD_CHANGED,
                 OrgUserInput.auditName(user), user.getOrganisation().getSlug(), user.getOrganisation().getId(), null);
+        return user;
     }
 
     /** Self-service partial profile update (any org user, regardless of

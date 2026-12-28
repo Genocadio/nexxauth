@@ -19,6 +19,8 @@ export function useVerificationToggles(
   const [pendingFlag, setPendingFlag] = useState<PendingVerificationFlag | null>(null);
   const [enforceExisting, setEnforceExisting] = useState(false);
   const [enforceNew, setEnforceNew] = useState(false);
+  // Days existing accounts get before a required verification blocks sign-in (0: right away).
+  const [graceDays, setGraceDays] = useState(0);
 
   const toggleFlag = (key: string, value: unknown) => {
     if (!data) return;
@@ -83,13 +85,15 @@ export function useVerificationToggles(
     const key = pendingFlag;
     const shouldEnforceExisting = enforceExisting;
     const shouldEnforceNew = enforceNew;
+    const grace = shouldEnforceExisting && graceDays > 0 ? { verificationGraceDays: graceDays } : {};
     setPendingFlag(null);
     setEnforceExisting(false);
+    setGraceDays(0);
     try {
       if (key === "emailVerificationEnabled") {
         await update.mutateAsync({
           emailVerificationEnabled: true,
-          ...(shouldEnforceExisting ? { enforceEmailVerificationForExistingUsers: true } : {}),
+          ...(shouldEnforceExisting ? { enforceEmailVerificationForExistingUsers: true, ...grace } : {}),
           ...(shouldEnforceNew !== data.requireEmailVerificationOnRegister
             ? { requireEmailVerificationOnRegister: shouldEnforceNew }
             : {}),
@@ -97,7 +101,7 @@ export function useVerificationToggles(
       } else if (key === "phoneVerificationEnabled") {
         await update.mutateAsync({
           phoneVerificationEnabled: true,
-          ...(shouldEnforceExisting ? { enforcePhoneVerificationForExistingUsers: true } : {}),
+          ...(shouldEnforceExisting ? { enforcePhoneVerificationForExistingUsers: true, ...grace } : {}),
           ...(shouldEnforceNew !== data.requirePhoneVerificationOnRegister
             ? { requirePhoneVerificationOnRegister: shouldEnforceNew }
             : {}),
@@ -117,6 +121,8 @@ export function useVerificationToggles(
     setEnforceExisting,
     enforceNew,
     setEnforceNew,
+    graceDays,
+    setGraceDays,
     toggleFlag,
     confirmPendingFlag,
   };

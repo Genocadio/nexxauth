@@ -218,13 +218,41 @@ Content-Type: application/json
   identifier; otherwise no code is sent and sign-in is refused.
 - After a password check that needs a second step (2FA, or "verify your
   email/phone at next login"), the response has `status: "ACTION_REQUIRED"`, a
-  short-lived `actionToken` and `OTP_NEEDED`. Send the code to `/auth/login` with that token as
+  short-lived `actionToken` and a `REQUIRED` step with `codeSent: true`
+  (`OTP_NEEDED`, `VERIFY_EMAIL` or `VERIFY_PHONE`). Send the code to `/auth/login` with that token as
   `Authorization: Bearer ...`. That token only completes this step: it does
   not give access to any other endpoint.
-- The token returned by `/auth/verifications/request` is only a hint naming
-  the address the code was sent to. It never authenticates the user, and
-  `/auth/verifications/verify` with it verifies the address without signing
-  anyone in (`204`).
+- **A code goes back with its token, from the same IP.** Every code a client
+  asks for (`/auth/login` without a code, or `/auth/verifications/request`)
+  comes back with a short-lived verification token (`actionToken` from login,
+  `accessToken` from `/verifications/request`, valid as long as the code).
+  Send the code **with that token** and **from the IP that asked for it**;
+  otherwise it is refused with `400`, and a wrong IP counts as a failed
+  attempt and is logged (`ORG_CODE_IP_MISMATCH`). The token is the
+  `Authorization: Bearer` header, or, when that header already carries a
+  sign-in (gated or challenge) token, the `verificationToken` body field of
+  `/auth/verifications/verify`. The organisation's admins choose the IP
+  rule under Sign-in & security › Code IP check (`codeIpBinding` on the auth
+  config): same IP, same network (IPv4 /24, IPv6 /64) or off; by default the
+  server's setting (`VERIFICATION_IP_BINDING`, same IP unless changed).
+  While apps are being updated the operator can set
+  `VERIFICATION_CODE_TOKEN=LOG_ONLY`: a code sent without its token is then
+  accepted and logged (`ORG_CODE_TOKEN_MISSING`, with the client id), and a
+  wrong token is still refused.
+
+  ```http
+  POST /auth/login                      → 200 ACTION_REQUIRED, actionToken, step OTP_NEEDED
+  {"identifier": "a@x.com", "authType": "OTP"}
+
+  POST /auth/login                      → 200 AUTHENTICATED (access + refresh token)
+  Authorization: Bearer <actionToken>
+  {"identifier": "a@x.com", "authType": "OTP", "otpCode": "123456"}
+  ```
+- The verification token is only that: it names the address the code went
+  to and never authenticates anyone. `/auth/verifications/verify` with it
+  verifies the address without signing anyone in (`204`). Codes nobody asked
+  for on the user's behalf (sent by an admin, at sign-up, or as a link) are
+  not bound and need no token.
 - `authType` selects the authentication method and **defaults to `PASSWORD`**
   when omitted; today only `PASSWORD` exists, so `password` is always sent.
   Future methods (passkey, OTP, ...) will extend this field.
@@ -286,12 +314,111 @@ an address to verify, a temporary password to change); `actions` names it.
 | `user.authTypes` | the user's enabled auth methods, e.g. `["PASSWORD"]` — empty when the user has no auth configured |
 | `user.deletedAt` | ISO timestamp while the account is soft-deleted; `null` once restored |
 | `user.roles` | the role **names** the user holds — never ids, never permissions (permissions are resolved server-side on every request); `user` is left out while a sign-in code was sent before the account is identified |
-| `actions` | pending org-user actions: `CHANGE_PASSWORD` (gating) and `UPDATE_PROFILE` (advisory) |
+| `actions` | the names of the pending steps older clients know: `OTP_NEEDED`, `CHANGE_PASSWORD`, `UPDATE_PROFILE`, `VERIFY_EMAIL`, `VERIFY_PHONE`. Prefer `steps` |
+| `steps` | what the user should still do, how strongly and how, most pressing first (below) |
 
-> **Gating actions.** When `CHANGE_PASSWORD` is pending (the account has a
-> temporary password), the response is `ACTION_REQUIRED` with a 5-minute
-> `actionToken`, and the only endpoint it reaches is
-> `POST /users/me/change-password` until the user changes the password.
+#### Steps
+
+Every register, login, refresh and step response carries `steps`:
+
+```json
+"steps": [
+  {
+    "action": "VERIFY_EMAIL",
+    "level": "REQUIRED_SOON",
+    "reason": "VERIFICATION_REQUIRED",
+    "deadline": "2027-02-01T00:00:00Z",
+    "target": { "channel": "EMAIL", "addressId": 12, "masked": "a***@acme.com" },
+    "codeSent": false,
+    "start": { "method": "POST", "path": "/acme/auth/verifications/request" },
+    "dismissible": false
+  },
+  {
+    "action": "ADD_PHONE",
+    "level": "RECOMMENDED",
+    "reason": "NEW_SIGN_IN_METHOD",
+    "target": { "channel": "SMS", "addressId": null, "masked": null },
+    "codeSent": false,
+    "start": { "method": "POST", "path": "/acme/organisations/7/users/me/phones" },
+    "dismissible": true
+  }
+]
+```
+
+| `level` | Meaning | What the client does |
+|---|---|---|
+| `REQUIRED` | no session until it is done: `status` is `ACTION_REQUIRED` | call `start` with the `actionToken`; repeat with each new response |
+| `REQUIRED_SOON` | signed in; it becomes `REQUIRED` at `deadline` | show a countdown |
+| `RECOMMENDED` | a suggestion | show it; the user may hide it (`dismissible`) |
+
+- `action`: also `ADD_EMAIL` / `ADD_PHONE`, which appear only in `steps`, never
+  in `actions` or the token. Ignore actions you do not know.
+- `reason`: `SIGN_IN_CODE`, `TEMPORARY_PASSWORD`, `REQUIRED_PROFILE_FIELDS`,
+  `VERIFICATION_REQUIRED`, `VERIFICATION_RECOMMENDED`, `ACCOUNT_RECOVERY`,
+  `NEW_SIGN_IN_METHOD`.
+- `codeSent: true`: a code is already on its way to `target`. Ask for it and
+  send it to `start`. A sign-in code goes to `POST /auth/login` as
+  `{"verificationCode": "123456"}` with the `actionToken` as the bearer token.
+- `start` paths are absolute. Send the `actionToken` while `ACTION_REQUIRED`,
+  otherwise the access token.
+- **A verification is only ever required while its channel can send.** If the
+  organisation's email or SMS is not set up, the step is left out rather than
+  locking the user out. A passing NexxNotify outage does not lift it.
+
+> **Gating.** While a `REQUIRED` step is pending (a temporary password, or a
+> required verification past its deadline), the response is `ACTION_REQUIRED`
+> with a 5-minute `actionToken` and no refresh token. That token reaches only
+> the step's endpoints: `POST /users/me/change-password`, and for a
+> verification `GET /users/me` and the caller's own email/phone endpoints.
+> Each step endpoint called with it answers with the next `OrgAuthResponse`
+> (`/auth/verifications/verify` and `/users/me/change-password` answer `200`
+> with it, or `204` when called with an ordinary access token).
+
+Between sign-ins:
+
+| Endpoint | Does |
+|---|---|
+| `GET /organisations/{id}/users/me/steps` | the user's current steps (the token's `actions` claim is only as fresh as the token) |
+| `POST /organisations/{id}/users/me/steps/{action}/dismiss` | hides a `dismissible` step; body `{"days": 1–365}` (default 30). Answers the steps left; `400` for a step that cannot be dismissed |
+
+#### Sign-in options
+
+`GET /auth/options` (public, with `X-Client-Id`) says what this client's
+sign-in and sign-up offer, so a login screen can build itself rather than
+hard-code it. Only what can work right now is offered: a feature whose
+channel cannot send is reported off.
+
+```json
+{
+  "organisationId": 7,
+  "identifiers": ["USERNAME", "EMAIL"],
+  "passwordLogin": true,
+  "codeLogin": true,
+  "codeChannels": ["EMAIL"],
+  "registration": true,
+  "emailVerification": "REQUIRED",
+  "phoneVerification": "OFF",
+  "passwordReset": true,
+  "passwordResetChannels": ["EMAIL"],
+  "twoFactor": false,
+  "captchaRequired": false,
+  "verificationDelivery": "OTP"
+}
+```
+
+`emailVerification` / `phoneVerification` at sign-up: `REQUIRED` (no session
+until verified), `OPTIONAL` (offered as a `RECOMMENDED` step) or `OFF`.
+
+#### Recommended client flow
+
+1. Load `GET /auth/options` and build the login and sign-up screens from it.
+2. Sign in (`POST /auth/login`) or sign up.
+3. While `status` is `ACTION_REQUIRED`, do the first `REQUIRED` step at its
+   `start` endpoint with the `actionToken`, and continue with the response.
+4. Once `AUTHENTICATED`, show `REQUIRED_SOON` steps as a countdown and
+   `RECOMMENDED` ones as dismissible prompts. Refresh them with
+   `GET /users/me/steps` after the user acts.
+5. On your own API, see [§6.7](#67-asking-for-a-step-from-your-api).
 
 ### 4.4 Logout
 
@@ -388,7 +515,9 @@ endpoints below.
 | `POST /users` | create a user (optional `temporaryPassword`, `password`) | `SUPER_USER` · `PERM_ORGANISATION_USER_CREATE` |
 | `GET /users/me` | own profile | any org user |
 | `PATCH /users/me` | update own profile (first/last name, `metadata`) — completes `UPDATE_PROFILE` | any org user |
-| `POST /users/me/change-password` | change own password — completes `CHANGE_PASSWORD` | any org user |
+| `POST /users/me/change-password` | change own password — completes `CHANGE_PASSWORD`; with the sign-in's `actionToken` answers `200` with the next `OrgAuthResponse`, else `204` | any org user |
+| `GET /users/me/steps` | own pending steps ([§4.3](#43-response-shape-register-login-refresh)) | any org user |
+| `POST /users/me/steps/{action}/dismiss` | hide a recommended step for `days` (default 30) | any org user |
 | `POST /users/me/delete-code` | send a re-authentication code to the caller's own email/phone | any org user |
 | `DELETE /users/me` | soft-delete own account — body requires `password` or `verificationCode` (+ optional `channel`) | any org user + re-authentication |
 | `GET /users/{userId}` | read one user | read · `PERM_ORGANISATION_USER_READ` |
@@ -645,6 +774,24 @@ permission-level checks, call the API and let Nexxauth enforce them.
 
 ---
 
+### 6.7 Asking for a step from your API
+
+An access token carries `emailVerified`, `phoneVerified` and `actions`. When an
+endpoint of yours needs more than a valid token, such as a verified email before
+a payment, check the claim and answer with a body the client can act on:
+
+```http
+HTTP/1.1 403 Forbidden
+Content-Type: application/json
+
+{ "error": "action_required", "actions": ["VERIFY_EMAIL"] }
+```
+
+The client then runs the step (`GET /users/me/steps` gives its `start`
+endpoint), refreshes the token so the claims are current, and retries. The
+claims are only as fresh as the token: after the user verifies, a refresh
+gives the new values.
+
 ## 7. Refreshing tokens
 
 Refresh tokens are **opaque single-use** strings (≈43 base64url chars), **not
@@ -684,6 +831,9 @@ token is treated as token theft: Nexxauth revokes **every** outstanding refresh
 token of that user (all their sessions) and rejects the request. So:
 
 - Never reuse a refresh token.
+- A session is not tied to an IP: a refresh from another network works. The
+  move is logged (`ORG_REFRESH_IP_CHANGED`, from and to), and the session
+  list shows the IP it was last used from.
 - If you get an error after a refresh, stop the refresh loop and force a new
   login — the session family was revoked.
 - Check `status` on every login: an `ACTION_REQUIRED` response has no

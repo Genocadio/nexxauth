@@ -40,6 +40,10 @@ public class PlatformUser extends BaseEntity {
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 
+    /** Every sign-in also needs a code emailed to the account. */
+    @Column(name = "two_factor_enabled", nullable = false)
+    private boolean twoFactorEnabled = false;
+
     /** When the account first created or joined a platform; {@code null}
      * until then (such accounts are removed an hour after sign-up). */
     @Column(name = "first_joined_at")

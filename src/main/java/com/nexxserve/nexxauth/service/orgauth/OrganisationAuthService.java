@@ -4,6 +4,8 @@ import com.nexxserve.nexxauth.dto.request.ChallengeVerifyRequest;
 import com.nexxserve.nexxauth.dto.request.OrgLoginRequest;
 import com.nexxserve.nexxauth.dto.request.VerificationRequest;
 import com.nexxserve.nexxauth.dto.response.OrgAuthResponse;
+import com.nexxserve.nexxauth.dto.response.OrgAuthStep;
+import com.nexxserve.nexxauth.dto.response.VerificationRequestResponse;
 import com.nexxserve.nexxauth.entity.AuthType;
 import com.nexxserve.nexxauth.entity.LogCategory;
 import com.nexxserve.nexxauth.entity.LogLevel;
@@ -121,7 +123,7 @@ public class OrganisationAuthService {
         }
         if (hasCode) {
             return codeLogin.signIn(organisation, step.identifier(), step.identifierType(), code,
-                    step.challengeUserId(), client, requestInfo);
+                    step.challengeUserId(), authHeader, client, requestInfo);
         }
         if (method == AuthType.VERIFY) {
             throw new BadRequestException("Verification code is required for VERIFY mode");
@@ -183,6 +185,29 @@ public class OrganisationAuthService {
         }
         // Verified by the user who signed in with the password: same person.
         confirmPassword(user);
+        return continueSignIn(user, clientId, requestInfo);
+    }
+
+    /**
+     * After a step done with the sign-in's own action token (such as changing a
+     * temporary password): the sign-in goes on, to a session or the next step.
+     * Empty when {@code authHeader} is not that user's step token, e.g. an
+     * ordinary access token.
+     */
+    @Transactional
+    public Optional<OrgAuthResponse> continueAfterStep(OrganisationUser user, String clientId, String authHeader,
+                                                       RequestInfo requestInfo) {
+        Claims claims = parseStepToken(authHeader);
+        Long sessionUserId = claims == null ? null
+                : OrgJwtService.sessionUserIdOf(claims, user.getOrganisation().getId());
+        if (sessionUserId == null || !sessionUserId.equals(user.getId())) {
+            return Optional.empty();
+        }
+        return continueSignIn(user, clientId, requestInfo);
+    }
+
+    private Optional<OrgAuthResponse> continueSignIn(OrganisationUser user, String clientId,
+                                                     RequestInfo requestInfo) {
         OrganisationClient client = gate.client(clientId);
         OrganisationUser withRoles = userRepository.findWithRolesById(user.getId()).orElse(user);
         gate.requireRoleAllowed(client, withRoles);
@@ -197,11 +222,23 @@ public class OrganisationAuthService {
             throw new RefreshTokenException("Pending action required");
         }
         OrganisationClient client = refreshTokenService.clientOf(rawRefreshToken);
+        String lastIp = refreshTokenService.ipOf(rawRefreshToken);
         var rotation = refreshTokenService.rotateWithSubject(rawRefreshToken,
                 user -> sessionSettingsService.refreshTokenTtl(user.getOrganisation(), client));
         OrganisationUser user = rotation.subject();
+        Organisation organisation = user.getOrganisation();
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_REFRESH,
-                OrgUserInput.auditName(user), user.getOrganisation().getSlug(), user.getOrganisation().getId(), null);
+                OrgUserInput.auditName(user), organisation.getSlug(), organisation.getId(), null);
+        // A session is not tied to an IP (networks change), but a move is logged.
+        String ip = requestInfo == null ? null : requestInfo.ip();
+        if (ip != null && !ip.equals(lastIp)) {
+            refreshTokenService.recordIp(rotation.newToken(), ip);
+            if (lastIp != null) {
+                audit.logPersisted(LogLevel.INFO, LogCategory.SECURITY, AuthAuditService.ORG_REFRESH_IP_CHANGED,
+                        OrgUserInput.auditName(user), organisation.getSlug(), organisation.getId(),
+                        "from=" + lastIp + " to=" + ip);
+            }
+        }
         return sessionIssuer.refreshed(user, rotation.newToken(), client, requestInfo);
     }
 
@@ -220,13 +257,16 @@ public class OrganisationAuthService {
      * pending-step token the code is typed back with. */
     private OrgAuthResponse sendSignInCode(String platformSlug, Organisation organisation, Step step,
                                            OrgLoginRequest request, String clientId) {
-        verificationService.request(platformSlug, new VerificationRequest(step.identifier(), step.identifierType(),
-                null, VerificationPurpose.LOGIN_OTP, VerificationDelivery.OTP, request.organisationId()), clientId);
-        String actionToken = orgJwtService.generateVerificationToken(organisation, step.identifier(),
-                step.identifierType(), List.of(OrgUserAction.OTP_NEEDED), VerificationPurpose.LOGIN_OTP.name(),
-                OrgJwtService.ACTION_TOKEN_TTL);
-        return OrgAuthResponse.actionRequired(actionToken, OrgJwtService.ACTION_TOKEN_TTL.toSeconds(),
-                null, List.of(OrgUserAction.OTP_NEEDED));
+        // The code is bound to this request: it is typed back with this very
+        // token, from the same IP.
+        VerificationRequestResponse sent = verificationService.request(platformSlug,
+                new VerificationRequest(step.identifier(), step.identifierType(), null,
+                        VerificationPurpose.LOGIN_OTP, VerificationDelivery.OTP, request.organisationId()), clientId);
+        // The account is not identified yet, so the step names no address.
+        OrgAuthStep codeStep = new OrgAuthStep(OrgUserAction.OTP_NEEDED, OrgAuthStep.Level.REQUIRED,
+                OrgAuthStep.Reason.SIGN_IN_CODE, null, null, true,
+                new OrgAuthStep.Endpoint("POST", "/" + platformSlug + "/auth/login"), false);
+        return OrgAuthResponse.actionRequired(sent.accessToken(), sent.expiresInSeconds(), null, List.of(codeStep));
     }
 
     /**

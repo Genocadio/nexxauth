@@ -217,17 +217,18 @@ class OrganisationUserSettingsIntegrationTest {
                                 "identifierType", "USERNAME", "password", "oldpass1"))))
                 .andExpect(status().isUnauthorized());
 
-        mockMvc.perform(post(c.orgAuth() + "/verifications/request")
+        String codeToken1 = verificationToken(mockMvc.perform(post(c.orgAuth() + "/verifications/request")
                         .header("X-Client-Id", c.clientKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "organisationId", c.orgId(), "identifier", "clearme@example.com",
                                 "channel", "EMAIL", "purpose", "LOGIN_OTP", "delivery", "OTP"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk()));
 
         String code = capturedCode();
         mockMvc.perform(post(c.orgAuth() + "/login")
                         .header("X-Client-Id", c.clientKey())
+                        .header("Authorization", "Bearer " + codeToken1)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("organisationId", c.orgId(), "identifier", "clearme@example.com",
                                 "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))))
@@ -251,18 +252,19 @@ class OrganisationUserSettingsIntegrationTest {
                 .andExpect(jsonPath("$.authTypes.length()").value(1))
                 .andExpect(jsonPath("$.authTypes[0]").value("PASSWORD"));
 
-        mockMvc.perform(post(c.orgAuth() + "/verifications/request")
+        String codeToken1 = verificationToken(mockMvc.perform(post(c.orgAuth() + "/verifications/request")
                         .header("X-Client-Id", c.clientKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "organisationId", c.orgId(), "identifier", "method@example.com",
                                 "channel", "EMAIL", "purpose", "LOGIN_OTP", "delivery", "OTP"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk()));
 
         // the code is delivered but refused for a password-only user
         String code = capturedCode();
         mockMvc.perform(post(c.orgAuth() + "/login")
                         .header("X-Client-Id", c.clientKey())
+                        .header("Authorization", "Bearer " + codeToken1)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("organisationId", c.orgId(), "identifier", "method@example.com",
                                 "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))))
@@ -288,6 +290,7 @@ class OrganisationUserSettingsIntegrationTest {
 
         mockMvc.perform(post(c.orgAuth() + "/login")
                         .header("X-Client-Id", c.clientKey())
+                        .header("Authorization", "Bearer " + codeToken1)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("organisationId", c.orgId(), "identifier", "method@example.com",
                                 "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))))
@@ -454,5 +457,10 @@ class OrganisationUserSettingsIntegrationTest {
 
     private String json(Object value) throws Exception {
         return objectMapper.writeValueAsString(value);
+    }
+
+    private String verificationToken(org.springframework.test.web.servlet.ResultActions request) throws Exception {
+        return objectMapper.readTree(request.andReturn().getResponse().getContentAsString())
+                .get("accessToken").asString();
     }
 }

@@ -13,6 +13,7 @@ export const endpoints = {
     logout: `${API_BASE_URL}/auth/logout`,
     me: `${API_BASE_URL}/auth/me`,
     changePassword: `${API_BASE_URL}/auth/me/password`,
+    twoFactor: `${API_BASE_URL}/auth/me/two-factor`,
     options: `${API_BASE_URL}/auth/options`,
     verifyEmail: `${API_BASE_URL}/auth/email-verification/verify`,
     resendEmailVerification: `${API_BASE_URL}/auth/email-verification/resend`,

@@ -67,7 +67,8 @@ export function EmailCodeStep({ pending: initial, next, onBack }: EmailCodeStepP
         <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
         <p>
           We emailed a 6-digit code to <span className="font-medium">{pending.maskedEmail}</span>. Enter it to
-          verify your email and continue. It expires in {Math.round(pending.expiresInSeconds / 60)} minutes.
+          {pending.reason === "SIGN_IN_CODE" ? " finish signing in (two-step sign-in is on for this account)." : " verify your email and continue."}{" "}
+          It expires in {Math.round(pending.expiresInSeconds / 60)} minutes.
         </p>
       </div>
       <form

@@ -118,6 +118,15 @@ public class OrganisationUser extends BaseEntity {
     @Column(name = "require_phone_verification_at_next_login", nullable = false)
     private boolean requirePhoneVerificationAtNextLogin = false;
 
+    /** With {@link #requireEmailVerificationAtNextLogin}: from when it blocks
+     * sign-in. Before then the user is only told it is coming; null means now. */
+    @Column(name = "email_verification_due_at")
+    private Instant emailVerificationDueAt;
+
+    /** As {@link #emailVerificationDueAt}, for the phone. */
+    @Column(name = "phone_verification_due_at")
+    private Instant phoneVerificationDueAt;
+
     /** True while the password was set by someone who has not proven control
      * of the account's email/phone in the same flow (self-registration with an
      * unverified address). Cleared when an address is proven together with the
@@ -157,6 +166,18 @@ public class OrganisationUser extends BaseEntity {
         this.deletedAt = null;
         this.enabled = true;
         bumpDataHash();
+    }
+
+    /** The primary email address, or else the first; empty without any. */
+    public java.util.Optional<OrganisationUserEmail> primaryEmail() {
+        return emails.stream().filter(OrganisationUserEmail::isPrimary).findFirst()
+                .or(() -> emails.stream().findFirst());
+    }
+
+    /** The primary phone number, or else the first; empty without any. */
+    public java.util.Optional<OrganisationUserPhone> primaryPhone() {
+        return phones.stream().filter(OrganisationUserPhone::isPrimary).findFirst()
+                .or(() -> phones.stream().findFirst());
     }
 
     public String getPrimaryEmail() {

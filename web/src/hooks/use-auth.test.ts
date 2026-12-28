@@ -10,7 +10,8 @@ const user = {
   phone: null,
   enabled: true,
   platforms: [],
-  createdAt: "2026-01-01T00:00:00Z",
+    twoFactorEnabled: false,
+    createdAt: "2026-01-01T00:00:00Z",
 };
 
 describe("sessionOf", () => {
@@ -39,7 +40,7 @@ describe("sessionOf", () => {
       tokenType: null,
       expiresInSeconds: 0,
       user: null,
-      emailVerification: { ticket: "t", maskedEmail: "a**@example.com", expiresInSeconds: 600, resendInSeconds: 60 },
+      emailVerification: { ticket: "t", maskedEmail: "a**@example.com", expiresInSeconds: 600, resendInSeconds: 60, reason: "VERIFY_EMAIL" },
     };
     expect(sessionOf(data)).toBeNull();
   });

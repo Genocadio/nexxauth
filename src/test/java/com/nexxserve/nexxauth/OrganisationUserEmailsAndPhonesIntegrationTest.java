@@ -310,7 +310,7 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
                 .andExpect(status().isOk());
 
         // Request OTP verification specifically for secondary email
-        mockMvc.perform(post(orgAuth + "/verifications/request")
+        String codeToken1 = verificationToken(mockMvc.perform(post(orgAuth + "/verifications/request")
                         .header("X-Client-Id", clientKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
@@ -319,12 +319,13 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
                                 "channel", "EMAIL",
                                 "purpose", "EMAIL_VERIFICATION",
                                 "delivery", "OTP"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk()));
 
         String code = capturedCode();
         // Submit code
         mockMvc.perform(post(orgAuth + "/verifications/verify")
                         .header("X-Client-Id", clientKey)
+                        .header("Authorization", "Bearer " + codeToken1)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "organisationId", orgId,
@@ -404,5 +405,10 @@ class OrganisationUserEmailsAndPhonesIntegrationTest {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    private String verificationToken(org.springframework.test.web.servlet.ResultActions request) throws Exception {
+        return objectMapper.readTree(request.andReturn().getResponse().getContentAsString())
+                .get("accessToken").asString();
     }
 }

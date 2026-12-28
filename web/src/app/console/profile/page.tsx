@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Lock, UserRound } from "lucide-react";
+import { Loader2, Lock, ShieldCheck, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { authApi } from "@/api/auth";
@@ -11,7 +11,11 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useQueryClient } from "@tanstack/react-query";
+import { Badge } from "@/components/ui/badge";
 import { useMyProfile } from "@/hooks/queries";
+import { usePlatformAuthOptions } from "@/hooks/use-auth";
+import { queryKeys } from "@/lib/query-keys";
 import { useForm } from "@/hooks/use-form";
 import { changePasswordSchema, updateProfileSchema } from "@/lib/validation";
 import { clearPlatformSession, setPlatformUser } from "@/store/authSlice";
@@ -23,6 +27,7 @@ export default function ProfilePage() {
     <div className="space-y-6">
       <PageHeader title="Profile & security" description="Your account details and password." />
       <ProfileCard />
+      <TwoStepCard />
       <PasswordCard />
     </div>
   );
@@ -103,6 +108,85 @@ function ProfileCard() {
             <div className="flex justify-end">
               <Button type="submit" className="gap-2">
                 Save profile
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </FadeIn>
+  );
+}
+
+/**
+ * Two-step sign-in: a code emailed at every sign-in, on top of the password.
+ * Offered while email can be sent; once on it can always be turned off.
+ */
+function TwoStepCard() {
+  const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
+  const session = useAppSelector(selectPlatformSession);
+  const profile = useMyProfile();
+  const options = usePlatformAuthOptions();
+  const user = profile.data ?? session?.user;
+  const on = user?.twoFactorEnabled ?? false;
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  if (!user || (!on && !options.data?.emailVerification)) return null;
+
+  const submit = async () => {
+    setPending(true);
+    setError(null);
+    try {
+      const updated = await authApi.setTwoFactor({ enabled: !on, currentPassword: password });
+      dispatch(setPlatformUser(updated));
+      queryClient.setQueryData(queryKeys.me, updated);
+      setPassword("");
+      toast.success(updated.twoFactorEnabled ? "Two-step sign-in is on" : "Two-step sign-in is off");
+    } catch (e) {
+      setError(getErrorMessage(e));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <FadeIn delay={0.04}>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheck className="h-4 w-4 text-primary" /> Two-step sign-in
+            {on ? <Badge variant="outline" className="border-success/30 bg-success/10 text-success">On</Badge> : null}
+          </CardTitle>
+          <CardDescription>
+            {on
+              ? `Every sign-in asks for a code emailed to ${user.email}, as well as your password.`
+              : "Ask for a code emailed to you at every sign-in, so a stolen password alone cannot get in. Recommended for super users."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (password) void submit();
+            }}
+            className="space-y-4"
+          >
+            <FormField label="Current password" htmlFor="two-step-password" hint="Confirms the change">
+              <Input
+                id="two-step-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </FormField>
+            {error ? <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p> : null}
+            <div className="flex justify-end">
+              <Button type="submit" disabled={pending || !password} variant={on ? "outline" : "default"} className="gap-2">
+                {pending ? <Loader2 className="animate-spin" /> : null}
+                {on ? "Turn off" : "Turn on"}
               </Button>
             </div>
           </form>

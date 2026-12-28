@@ -84,6 +84,8 @@ public class SecurityConfig {
                         // started by the server after a password check and
                         // completed on a public endpoint.
                         .requestMatchers("/*/auth/challenges/verify").permitAll()
+                        // What an organisation's sign-in offers, for login screens.
+                        .requestMatchers(HttpMethod.GET, "/*/auth/options").permitAll()
                         // Public verification endpoints (OTP / magic link via
                         // nexxnotify): an unauthenticated user must be able to
                         // request, verify and consume a code or link.
@@ -118,7 +120,7 @@ public class SecurityConfig {
                         // Own-account endpoints are open to any signed-in account,
                         // with or without platforms, so they must be matched
                         // before the platform management rules below.
-                        .requestMatchers("/auth/me", "/auth/me/password").authenticated()
+                        .requestMatchers("/auth/me", "/auth/me/password", "/auth/me/two-factor").authenticated()
                         // Leaving a platform is open to every member, whatever their role.
                         .requestMatchers(HttpMethod.DELETE, "/*/members/me").hasAnyRole("SUPER_USER", "READ_ONLY")
                         // Platform management endpoints at the platform's root origin

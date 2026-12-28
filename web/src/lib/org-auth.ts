@@ -8,6 +8,8 @@
  * only safe in the Node runtime.
  */
 
+import { headers as incomingHeaders } from "next/headers";
+import { clientIpHeaders } from "@/lib/client-ip";
 import { resolveBackendOrigin } from "@/lib/backend-origin";
 import { decodeJwtPayload } from "@/lib/jwt";
 import type {
@@ -68,6 +70,11 @@ export function orgSlugFromToken(accessToken: string): string | undefined {
 
 type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status: number };
 
+/** The portal user's real IP for the server (see lib/client-ip): these calls leave from the console itself. */
+async function forwardedClientIp(): Promise<Record<string, string>> {
+  return clientIpHeaders(await incomingHeaders());
+}
+
 async function postJson<T>(
   path: string,
   body: unknown,
@@ -83,6 +90,7 @@ async function postJson<T>(
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...extraHeaders,
+        ...(await forwardedClientIp()),
       },
       body: JSON.stringify(body),
     });
@@ -152,7 +160,7 @@ async function getJson<T>(path: string, token: string): Promise<ApiResult<T>> {
   try {
     res = await fetch(apiPath(path), {
       method: "GET",
-      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}`, ...(await forwardedClientIp()) },
     });
   } catch {
     return { ok: false, error: "Could not reach the server. Please try again.", status: 0 };
@@ -170,6 +178,7 @@ async function deleteJson<T>(path: string, token: string, body?: unknown): Promi
         Accept: "application/json",
         Authorization: `Bearer ${token}`,
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(await forwardedClientIp()),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });

@@ -180,6 +180,8 @@ Overridable via environment variables.
 | `NEXXNOTIFY_TRACKING_WINDOW` | `24h` | how long after sending a notification is still tracked |
 | `NEXXNOTIFY_SEND_READ_TIMEOUT_MS` | `3000` | read timeout for sends, shorter than `NEXXNOTIFY_READ_TIMEOUT_MS`: a send holds a database connection while it waits |
 | `NEXXNOTIFY_MAX_CONCURRENT_SENDS` | `8` | sends in flight at once; at most half of `DB_POOL_SIZE` or nexxauth refuses to start. Beyond it a request gets a quick 503 instead of waiting |
+| `VERIFICATION_IP_BINDING` / `VERIFICATION_CODE_TOKEN` | `EXACT` / `REQUIRED` | default IP rule for requested codes (organisations may choose their own); `LOG_ONLY` accepts a code without its token and logs it, for the switch-over while client apps are updated |
+| `NEXXAUTH_PROXY_SECRET` | — | shared with the console (same value there): the console then sends each user's real IP, used for rate limits, lockouts, code IP checks and logs. Unset, console users share the console's IP (a warning is logged hourly) |
 | `APP_COUNTRY_HEADER` | — | the one country header your edge sets and overwrites (e.g. `CF-IPCountry`); unset, no country header is trusted |
 | `RETENTION_WEBHOOK_DELIVERIES` / `RETENTION_NOTIFICATION_DELIVERIES` | `30d` / `90d` | how long finished webhook deliveries and sent-notification records are kept |
 | `NEXXPAY_PENDING_TIMEOUT` / `NEXXPAY_STATUS_CHECK_INTERVAL_MS` | `15m` / `10000` | a payment still pending after the timeout expires; how often pending payments are checked with their provider |

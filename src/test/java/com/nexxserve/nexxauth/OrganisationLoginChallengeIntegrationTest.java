@@ -49,6 +49,10 @@ class OrganisationLoginChallengeIntegrationTest {
     @MockitoBean
     private NexxnotifyClient nexxnotifyClient;
 
+    /** Every channel sends (a mock's forOrganisation answers an empty map: no blocks). */
+    @MockitoBean
+    private com.nexxserve.nexxauth.service.notify.NotifyChannelAvailability channelAvailability;
+
     @BeforeEach
     void resetMock() {
         clearInvocations(nexxnotifyClient);

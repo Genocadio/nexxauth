@@ -57,13 +57,14 @@ class OrgCodeLogin {
     private final AuthRiskService authRiskService;
     private final WebhookOutbox authWebhookEmitter;
     private final AuthAuditService audit;
+    private final OrgVerificationCodes codes;
 
     OrgCodeLogin(OrgUserLookup userLookup, OrgAuthGate gate, OrgSessionIssuer sessionIssuer,
                  OrganisationVerificationTokenRepository tokenRepository, OrganisationUserRepository userRepository,
                  OrganisationAuthConfigService authConfigService,
                  OrganisationRefreshTokenService refreshTokenService, VerificationAttemptRecorder attemptRecorder,
                  AccountLockoutService accountLockout, AuthRiskService authRiskService,
-                 WebhookOutbox authWebhookEmitter, AuthAuditService audit) {
+                 WebhookOutbox authWebhookEmitter, AuthAuditService audit, OrgVerificationCodes codes) {
         this.userLookup = userLookup;
         this.gate = gate;
         this.sessionIssuer = sessionIssuer;
@@ -76,11 +77,17 @@ class OrgCodeLogin {
         this.authRiskService = authRiskService;
         this.authWebhookEmitter = authWebhookEmitter;
         this.audit = audit;
+        this.codes = codes;
     }
 
-    /** @param challengeUserId the user of a pending challenge, or null for passwordless sign-in */
+    /**
+     * @param challengeUserId the user of a pending challenge, or null for passwordless sign-in
+     * @param authHeader      the step token sent with the code: for a passwordless sign-in, the
+     *                        verification token returned when the code was requested
+     */
     OrgAuthResponse signIn(Organisation organisation, String identifier, OrgIdentifierType identifierType,
-                           String code, Long challengeUserId, OrganisationClient client, RequestInfo requestInfo) {
+                           String code, Long challengeUserId, String authHeader, OrganisationClient client,
+                           RequestInfo requestInfo) {
         if (code == null || code.isBlank()) {
             throw new BadRequestException("A verification code is required");
         }
@@ -95,6 +102,12 @@ class OrgCodeLogin {
         }
         OrganisationVerificationToken token = findToken(organisation, channel, address, challengeUserId)
                 .orElseThrow(() -> failure(organisation, identifier, "otp_no_token"));
+        if (!challenge && token.getBindingHash() == null) {
+            // Only a code asked for to sign in, and typed back with its token,
+            // signs in: never one sent for something else (account deletion).
+            throw failure(organisation, identifier, "otp_unbound");
+        }
+        codes.requireBinding(organisation, token, challenge ? null : codes.bindingOf(authHeader));
         if (!OrgVerificationCodes.matches(code, token)) {
             // Own transaction: the throw rolls this request back, which would
             // otherwise erase the attempt and disable max-attempts.

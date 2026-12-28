@@ -129,6 +129,22 @@ public class OrganisationRefreshTokenService
         return rawToken;
     }
 
+    /** The IP the session was last used from (sign-in or last refresh), or null. */
+    @Transactional
+    public String ipOf(String rawToken) {
+        return refreshTokenRepository.findByTokenHash(RefreshTokens.hash(rawToken))
+                .map(OrganisationRefreshToken::getIpAddress)
+                .orElse(null);
+    }
+
+    /** Records the IP a rotated token was refreshed from, so the session shows
+     * where it was last used and the next change is noticed against it. */
+    @Transactional
+    public void recordIp(String rawToken, String ip) {
+        refreshTokenRepository.findByTokenHash(RefreshTokens.hash(rawToken))
+                .ifPresent(token -> token.setIpAddress(ip));
+    }
+
     /** Returns the client that originally issued this token, or null. */
     @Transactional
     public OrganisationClient clientOf(String rawToken) {

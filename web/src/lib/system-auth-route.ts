@@ -3,6 +3,7 @@
  * to the backend and, on success, keep the returned token in the session
  * cookie only. Server-only.
  */
+import { clientIpHeaders } from "@/lib/client-ip";
 import { NextResponse, type NextRequest } from "next/server";
 import { SYSTEM_COOKIE, backendUrl, errorBody, isSameOrigin, systemCookieOptions } from "@/lib/system-session";
 import type { Schemas } from "@/types/schema";
@@ -17,7 +18,7 @@ export async function exchangeForSession(request: NextRequest, backendPath: stri
   try {
     res = await fetch(backendUrl(backendPath), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...clientIpHeaders(request.headers) },
       body: await request.text(),
       cache: "no-store",
     });

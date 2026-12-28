@@ -73,8 +73,10 @@ public class OrgLoginChallengeService {
         codes.enforceResendInterval(organisation, purpose, channel, identifier, Instant.now());
 
         String value = codes.generateOtp();
-        codes.store(organisation, user, purpose, channel, VerificationDelivery.OTP, identifier, value,
+        var stored = codes.store(organisation, user, purpose, channel, VerificationDelivery.OTP, identifier, value,
                 codes.properties().getOtpTtl(), true);
+        // Entered back by whoever signed in with the password: from the same IP.
+        codes.lockToRequesterIp(stored);
         codes.deliver(organisation, purpose, VerificationDelivery.OTP, channel, identifier, value);
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_VERIFICATION_SENT,
                 identifier, organisation.getSlug(), organisation.getId(),
@@ -107,6 +109,7 @@ public class OrgLoginChallengeService {
                             identifier, organisation.getSlug(), organisation.getId(), purpose + "_no_token");
                     return new InvalidCredentialsException();
                 });
+        codes.requireBinding(organisation, token, null);
         if (!OrgVerificationCodes.matches(code.trim(), token)) {
             audit.logPersisted(LogLevel.WARN, LogCategory.SECURITY, AuthAuditService.ORG_LOGIN_FAILURE,
                     identifier, organisation.getSlug(), organisation.getId(), purpose + "_invalid");

@@ -46,6 +46,8 @@ public class OrgJwtService {
     public static final String CLAIM_IDENTIFIER = "identifier";
     public static final String CLAIM_IDENTIFIER_TYPE = "identifierType";
     public static final String CLAIM_PURPOSE = "purpose";
+    /** In a verification token: the nonce its code is bound to (only its hash is stored). */
+    public static final String CLAIM_BINDING = "bind";
     public static final Duration ACTION_TOKEN_TTL = Duration.ofMinutes(5);
 
     /**
@@ -111,8 +113,18 @@ public class OrgJwtService {
                                             OrgIdentifierType identifierType,
                                             List<OrgUserAction> actions,
                                             String purpose, Duration ttl) {
+        return generateVerificationToken(organisation, identifier, identifierType, actions, purpose, ttl, null);
+    }
+
+    /** A verification token carrying {@code binding}: the code sent with it is
+     * only accepted together with this token. */
+    public String generateVerificationToken(Organisation organisation,
+                                            String identifier,
+                                            OrgIdentifierType identifierType,
+                                            List<OrgUserAction> actions,
+                                            String purpose, Duration ttl, String binding) {
         return generateActionToken(organisation, identifier, identifierType, null, actions, purpose, ttl,
-                STAGE_VERIFICATION);
+                STAGE_VERIFICATION, binding);
     }
 
     private String generateActionToken(Organisation organisation,
@@ -123,6 +135,19 @@ public class OrgJwtService {
                                        String purpose,
                                        Duration ttl,
                                        String stage) {
+        return generateActionToken(organisation, identifier, identifierType, userId, actions, purpose, ttl,
+                stage, null);
+    }
+
+    private String generateActionToken(Organisation organisation,
+                                       String identifier,
+                                       OrgIdentifierType identifierType,
+                                       Long userId,
+                                       List<OrgUserAction> actions,
+                                       String purpose,
+                                       Duration ttl,
+                                       String stage,
+                                       String binding) {
         Instant now = Instant.now();
         Duration tokenTtl = ttl != null ? ttl : ACTION_TOKEN_TTL;
         var builder = Jwts.builder()
@@ -141,6 +166,9 @@ public class OrgJwtService {
         }
         if (purpose != null) {
             builder.claim(CLAIM_PURPOSE, purpose);
+        }
+        if (binding != null) {
+            builder.claim(CLAIM_BINDING, binding);
         }
         return builder.signWith(tokenKeys.actionTokenKey(), Jwts.SIG.HS256).compact();
     }

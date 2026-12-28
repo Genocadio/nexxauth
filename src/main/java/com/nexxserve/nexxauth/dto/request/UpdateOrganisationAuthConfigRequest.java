@@ -82,6 +82,13 @@ public record UpdateOrganisationAuthConfigRequest(
          * optional for existing accounts (normal tokens + VERIFY_PHONE action). */
         Boolean enforcePhoneVerificationForExistingUsers,
 
+        /** With an enforce flag above: days before the verification blocks
+         * sign-in (0 to 90, default 0). Meanwhile existing users keep their
+         * sessions and see the step as REQUIRED_SOON with its deadline. */
+        @jakarta.validation.constraints.Min(value = 0, message = "Grace period must be at least 0 days")
+        @jakarta.validation.constraints.Max(value = 90, message = "Grace period must be at most 90 days")
+        Integer verificationGraceDays,
+
         Boolean passwordRequireUppercase,
         Boolean passwordRequireLowercase,
         Boolean passwordRequireDigit,
@@ -93,6 +100,10 @@ public record UpdateOrganisationAuthConfigRequest(
         String passwordExpiryMessage,
 
         @Size(max = 500, message = "passwordRotationMessage must be at most 500 characters")
-        String passwordRotationMessage
+        String passwordRotationMessage,
+
+        /** How a requested code is tied to the IP that asked for it; DEFAULT
+         * follows the server's setting. Omitted: unchanged. */
+        com.nexxserve.nexxauth.entity.CodeIpBinding codeIpBinding
 ) {
 }

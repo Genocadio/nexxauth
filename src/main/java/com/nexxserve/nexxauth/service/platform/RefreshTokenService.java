@@ -6,7 +6,12 @@ import com.nexxserve.nexxauth.entity.PlatformUser;
 import com.nexxserve.nexxauth.entity.RefreshToken;
 import com.nexxserve.nexxauth.repository.RefreshTokenRepository;
 import com.nexxserve.nexxauth.security.jwt.JwtProperties;
+import com.nexxserve.nexxauth.util.ClientIps;
+import com.nexxserve.nexxauth.util.RefreshTokens;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Instant;
@@ -37,7 +42,22 @@ public class RefreshTokenService extends AbstractRefreshTokenService<PlatformUse
         token.setTokenHash(tokenHash);
         token.setPlatformUser(subject);
         token.setExpiresAt(expiresAt);
+        token.setIpAddress(currentIp());
         return token;
+    }
+
+    /** The IP the session was last used from, or null (unknown, or a token from before it was recorded). */
+    @Transactional(readOnly = true)
+    public String ipOf(String rawToken) {
+        return refreshTokenRepository.findByTokenHash(RefreshTokens.hash(rawToken))
+                .map(RefreshToken::getIpAddress)
+                .orElse(null);
+    }
+
+    /** The IP of the request being served, or null outside one. */
+    public static String currentIp() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                ? ClientIps.resolve(attributes.getRequest()) : null;
     }
 
     @Override

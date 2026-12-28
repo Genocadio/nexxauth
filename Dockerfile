@@ -60,8 +60,13 @@ EXPOSE 8080
 
 USER nexxauth
 
+# MALLOC_ARENA_MAX: glibc otherwise gives many threads a malloc arena of its
+# own (up to 8 per CPU), which adds tens of MB outside every Java limit; on a
+# 512 MB Heroku dyno that alone keeps the app over quota (R14). The Heroku
+# Java buildpack sets 2; a Docker deploy has to set it itself.
 ENV SPRING_PROFILES_ACTIVE=prod \
     SPRING_DOCKER_COMPOSE_ENABLED=false \
+    MALLOC_ARENA_MAX=2 \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50"
 
 # Heap sizing lives in JAVA_TOOL_OPTIONS rather than the command line so a

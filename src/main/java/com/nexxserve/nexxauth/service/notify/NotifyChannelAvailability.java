@@ -6,6 +6,9 @@ import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.PlatformService;
 import com.nexxserve.nexxauth.service.platform.PlatformServicePolicy;
 import java.util.EnumMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.time.Instant;
+import java.time.Duration;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -25,8 +28,15 @@ public class NotifyChannelAvailability {
 
     private static final Logger log = LoggerFactory.getLogger(NotifyChannelAvailability.class);
 
+    /** How long NexxNotify's answer is reused: sign-ins ask on every attempt. */
+    private static final Duration CACHE_TTL = Duration.ofSeconds(15);
+
     private final NexxnotifyAdminApi nexxnotify;
     private final PlatformServicePolicy policy;
+    private final Map<String, Cached> cache = new ConcurrentHashMap<>();
+
+    private record Cached(Instant at, Map<NotifyChannel, NotifyChannelBlock> blocks) {
+    }
 
     public NotifyChannelAvailability(NexxnotifyAdminApi nexxnotify, PlatformServicePolicy policy) {
         this.nexxnotify = nexxnotify;
@@ -71,10 +81,33 @@ public class NotifyChannelAvailability {
         return !forOrganisation(organisation).containsKey(channel);
     }
 
+    /**
+     * Whether a step that needs {@code channel} may be required, given
+     * {@code blocks} from {@link #forOrganisation}: the channel sends, or
+     * NexxNotify is only unreachable for now. A passing outage must not lift a
+     * requirement; a channel that is not set up must not lock users out.
+     */
+    public static boolean canRequire(Map<NotifyChannel, NotifyChannelBlock> blocks, NotifyChannel channel) {
+        NotifyChannelBlock block = blocks.get(channel);
+        return block == null || block == NotifyChannelBlock.NEXXNOTIFY_UNREACHABLE;
+    }
+
     private Map<NotifyChannel, NotifyChannelBlock> remote(@Nullable String tenantId) {
         if (!nexxnotify.configured()) {
             return all(NotifyChannelBlock.NEXXNOTIFY_NOT_CONFIGURED);
         }
+        String key = tenantId == null ? "" : tenantId;
+        Instant now = Instant.now();
+        Cached cached = cache.get(key);
+        if (cached != null && now.isBefore(cached.at().plus(CACHE_TTL))) {
+            return new EnumMap<>(cached.blocks());
+        }
+        Map<NotifyChannel, NotifyChannelBlock> blocks = fetch(tenantId);
+        cache.put(key, new Cached(now, blocks));
+        return new EnumMap<>(blocks);
+    }
+
+    private Map<NotifyChannel, NotifyChannelBlock> fetch(@Nullable String tenantId) {
         Map<NotifyChannel, Boolean> states;
         try {
             states = nexxnotify.channelStates(tenantId);

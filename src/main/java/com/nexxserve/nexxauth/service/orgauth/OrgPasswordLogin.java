@@ -49,11 +49,13 @@ class OrgPasswordLogin {
     private final AccountLockoutService accountLockout;
     private final AuthRiskService authRiskService;
     private final AuthAuditService audit;
+    private final OrgUserActions orgUserActions;
 
     OrgPasswordLogin(OrgUserLookup userLookup, OrgAuthGate gate, OrgSessionIssuer sessionIssuer,
                      OrgLoginChallengeService loginChallenges, OrganisationAuthConfigService authConfigService,
                      PasswordEncoder passwordEncoder, AuthTiming authTiming, AccountLockoutService accountLockout,
-                     AuthRiskService authRiskService, AuthAuditService audit) {
+                     AuthRiskService authRiskService, AuthAuditService audit, OrgUserActions orgUserActions) {
+        this.orgUserActions = orgUserActions;
         this.userLookup = userLookup;
         this.gate = gate;
         this.sessionIssuer = sessionIssuer;
@@ -105,12 +107,12 @@ class OrgPasswordLogin {
      * so a code an admin forced is consumed before the standing MFA rule.
      */
     LoginObligation firstPendingObligation(OrganisationAuthConfig config, OrganisationUser user) {
-        if (user.isRequireEmailVerificationAtNextLogin()
-                && user.getPrimaryEmail() != null && !user.isEmailVerified()) {
+        // Only once its deadline has passed, and only while a code can be sent:
+        // demanding one that cannot be sent would lock the user out.
+        if (orgUserActions.verificationRequiredNow(user, VerificationChannel.EMAIL)) {
             return new LoginObligation(VerificationPurpose.EMAIL_VERIFICATION, VerificationChannel.EMAIL);
         }
-        if (user.isRequirePhoneVerificationAtNextLogin()
-                && user.getPrimaryPhone() != null && !user.isPhoneVerified()) {
+        if (orgUserActions.verificationRequiredNow(user, VerificationChannel.SMS)) {
             return new LoginObligation(VerificationPurpose.PHONE_VERIFICATION, VerificationChannel.SMS);
         }
         if (!config.isTwoFactorEnabled()) {
