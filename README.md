@@ -163,7 +163,7 @@ Overridable via environment variables.
 | `app.rate-limit.refresh.capacity` / `refill-per-minute` | `10` / `2` | platform + org refresh bucket |
 | `server.forward-headers-strategy` | `native` | client IP/scheme from `X-Forwarded-*`, trusting only proxies in `server.tomcat.remoteip.internal-proxies` (private ranges by default) |
 | `app.rate-limit.store` | `in-memory` | bucket store: `in-memory` (single instance, Caffeine) or `redis` (shared store for horizontal scaling — see below) |
-| `CAVGO_AUTH_WEBHOOK_URL` (or `CAVGO_WEBHOOK_URL`) | — | optional signed lifecycle webhook receiver (e.g. `https://api.gocavgo.com/main/webhooks/nexxauth/events`); tokens are RS256-signed with the org key and carry `aud: org:<id>`. Default receiver: an organisation's own `webhookUrl` (`PATCH .../organisations/{id}`, public https only) takes precedence |
+| `CAVGO_AUTH_WEBHOOK_URL` (or `CAVGO_WEBHOOK_URL`) | — | optional signed lifecycle webhook receiver (e.g. `https://api.gocavgo.com/main/webhooks/nexxauth/events`); tokens are RS256-signed with the org key and carry `aud: org:<id>`. It gets user and step events only for organisations with no endpoint for them (see *Webhooks to tenants*) |
 | `SIGNING_KEY_ENCRYPTION_KEY` | derived from `JWT_SECRET` | base64 of 32 bytes; encrypts organisation private signing keys and tenants' own payment credentials in the database |
 | `SIGNING_KEY_PREVIOUS_ENCRYPTION_KEYS` | empty | comma-separated older keys still readable during a rotation (see below) |
 | `METRICS_SCRAPE_TOKEN` | empty (scrapes refused) | bearer token Prometheus sends to `GET /actuator/prometheus` |
@@ -174,6 +174,7 @@ Overridable via environment variables.
 | `NEXXPAY_ENABLED` / `NEXXPAY_SANDBOX` | `false` / `true` | offer NexxPay at all; in sandbox payments are simulated (live provider integrations come later) |
 | `NEXXPAY_METHODS` / `NEXXPAY_CURRENCIES` | — / `RWF` | comma lists: methods offered to platforms (`MOMO`, `AIRTEL_MONEY`, `CARD`) and allowed currencies |
 | `WEBHOOK_DISPATCH_INTERVAL_MS` | `2000` | how often queued webhooks are sent; failures retry for about a day (30 s … 12 h, 9 attempts) |
+| `WEBHOOK_DISABLE_AFTER_FAILING` | `3d` | an endpoint whose every delivery has failed for this long is turned off, and the platform's super users are emailed |
 | `SCHEDULER_POOL_SIZE` | `4` | threads for scheduled jobs (webhooks, payment status checks, maintenance), so one slow job never holds up the others |
 | `NEXXNOTIFY_CALLBACK_SECRET` | empty (off) | shared secret nexxnotify signs delivery reports with; comma-separate two while rotating |
 | `NEXXNOTIFY_STATUS_POLLING` | `true` | also poll nexxnotify for reports on notifications still `SENT` |
@@ -244,12 +245,26 @@ fields that do not apply are left out or set to `null`, as documented per field.
 | Method & path | Auth | Description |
 |---|---|---|
 | `POST /auth/register` | public | creates a console account (no platform yet), returns tokens |
-| `POST /auth/login` | public | email + password → tokens |
+| `POST /auth/login` | public | email + password → tokens; or, with two-step sign-in, `authenticator` (a ticket for the app's code) or `emailVerification` (a ticket for an emailed code) instead |
+| `POST /auth/authenticator/verify` | public | `{ticket, code}`: the authenticator app's code or a recovery code (each works once) → tokens; 5 tries per sign-in |
 | `POST /auth/refresh` | public | rotates the refresh token, returns fresh tokens |
 | `POST /auth/logout` | public | revokes the refresh token (idempotent, 204) |
 | `GET /auth/me` | any platform user | own profile, with `platforms` (slug, name, role of each membership) |
 | `PATCH /auth/me` | any platform user | update own first/last name, phone |
 | `POST /auth/me/password` | any platform user | change own password; revokes all sessions |
+| `POST /auth/me/authenticator` | any platform user | `{currentPassword}` → a new authenticator secret and its `otpauth://` URI (QR code); unused until confirmed |
+| `POST /auth/me/authenticator/confirm` | any platform user | `{code}`: its first code turns it on → 10 recovery codes, shown once |
+| `POST /auth/me/authenticator/recovery-codes` | any platform user | `{currentPassword}` → 10 new recovery codes; the old ones stop working |
+| `POST /auth/me/authenticator/remove` | any platform user | `{currentPassword}`: removes it (refused while two-step sign-in is required and email codes cannot be sent) |
+
+An account with an authenticator app signs in with its code; otherwise, with
+two-step sign-in on (`PUT /auth/me/two-factor`) or required, with an emailed
+code. The system owner can require two-step sign-in for a platform's super
+users (`PUT /system/platforms/{slug}/super-user-two-step`, `{"enabled": true}`):
+from their next sign-in, those without an app get an emailed code and cannot
+turn it off. With no app and no email to send through, their sign-in fails
+(503) until NexxNotify can send email. Secrets are sealed with the signing-key
+encryption key; recovery codes are kept hashed.
 
 ### Platforms, members and invitations
 
@@ -370,7 +385,7 @@ else succeeded at once.
 `failureReason`; nothing in a response names or quotes the provider. To follow
 a pending payment, poll it or listen for the webhook (`PAYMENT_SUCCEEDED`,
 `PAYMENT_FAILED`, `PAYMENT_EXPIRED`). Payment webhooks go only to the tenant's
-own `webhookUrl`, never to the deployment-wide receiver other tenants share.
+own endpoints, never to the deployment-wide receiver other tenants share.
 
 `needsReview: true` (webhook `PAYMENT_NEEDS_REVIEW`) means a provider reported
 success after the payment had already failed or expired: money may have moved,
@@ -386,15 +401,46 @@ a key shipped in an app cannot push payment prompts to people's phones.
 
 ### Webhooks to tenants
 
-Events (`USER_SIGNED_IN`, `USER_SESSION_REVOKED`, `USER_NEW_DEVICE`, the
-`PAYMENT_*` events) are stored in the same transaction as the change they
+Events (`USER_SIGNED_IN`, `USER_SESSION_REVOKED`, `USER_NEW_DEVICE`,
+`USER_TWO_FACTOR_ENABLED` / `_DISABLED`, the step events `USER_STEP_REQUIRED` /
+`_COMPLETED` / `_REMOVED` and `USERS_STEP_REQUIRED` / `_REMOVED` (see
+`docs/CLIENT_API.md` §4.3), the `PAYMENT_*` events) are stored in the same transaction as the change they
 report, then sent by a background dispatcher, so a receiver outage or a restart
 loses nothing and no request waits on a receiver. A failed attempt (non-2xx,
 timeout) is retried after 30 s, 2 m, 10 m, 30 m, 1 h, 3 h, 6 h and 12 h, then
-marked failed. Sign-in events may go to the deployment-wide receiver when the
-tenant has none; payment events never do.
+marked failed.
 
-Each request: `POST` with body `{"id", "event", "createdAt", "data"}`, headers
+**Endpoints.** An organisation has up to **5** endpoints (`GET/POST
+.../webhooks/endpoints`, `PATCH/DELETE .../webhooks/endpoints/{id}`), each an
+https URL at a public address subscribed to event groups: `USERS` (sign-ins,
+sessions, devices, account and two-step changes), `STEPS` (`USER_STEP_*`,
+`USERS_STEP_*`), `PAYMENTS` and `NOTIFICATIONS`. A group goes to at most **2**
+endpoints, so one event is never posted more than twice; each copy carries the
+same event id and body. Each endpoint is sent to in its own order, so a failing
+one holds up only its own events. Turning an endpoint off or removing it ends
+its pending deliveries (a turned-off endpoint's can be sent again once it is
+back on; a removed one's stay in the list as "Removed endpoint"). Only a
+platform super user in the console can add, change or remove endpoints; the
+organisation's SERVER client given `WEBHOOKS` can read them and send tests.
+Migration V61 turned each organisation's former single `webhookUrl` into its
+first endpoint, subscribed to every group. User and step events go to the
+deployment-wide receiver only when the organisation has no endpoint for them;
+payment and notification events never do.
+
+**Failing endpoints.** An endpoint whose every delivery has failed for 3 days
+(`WEBHOOK_DISABLE_AFTER_FAILING`) is turned off: its pending deliveries end,
+its `disabledReason` says why, and the platform's super users are emailed
+(through NexxNotify, when it is set up). While it fails, `failingSince` says
+since when. Turning it back on clears both; its failed deliveries can then be
+sent again.
+
+**Event catalog.** `GET .../webhooks/events` lists every event: its group,
+what it means and its `data` fields (name, type, optional, description), with
+the body `version`.
+
+Each request: `POST` with body `{"version", "id", "event", "createdAt", "data"}`
+(`version` is 1; it changes only when a body changes incompatibly; new events
+and new fields can be added at any time, so ignore what you do not know), headers
 `X-Webhook-Id` (the event id, the same on every retry: drop repeats) and
 `X-Webhook-Attempt`, and `Authorization: Bearer <token>` signed RS256 with the
 organisation's key (check it against the organisation's JWKS). A receiver must
@@ -404,9 +450,10 @@ the body only through that hash.
 
 Tenants see their own webhooks at
 `GET /{slug}/organisations/{id}/webhooks/deliveries` (newest first, `status`
-filter; the body only on `GET .../deliveries/{deliveryId}`), can send a finished
+and `endpointId` filters; each delivery names its `receiver`; the body only on `GET .../deliveries/{deliveryId}`), can send a finished
 one again with `POST .../deliveries/{deliveryId}/redeliver` (same event id, a
-fresh set of attempts) and check their receiver with `POST .../webhooks/test`
+fresh set of attempts) and check their endpoints with `POST .../webhooks/test` (every endpoint that is on)
+or `POST .../webhooks/endpoints/{id}/test` (one)
 (a `WEBHOOK_TEST` event; 5 at once per organisation, then 429 with
 `Retry-After`). Readable by the organisation's SERVER client with `WEBHOOKS` or
 a platform member; redelivery and tests by that client or a super user.

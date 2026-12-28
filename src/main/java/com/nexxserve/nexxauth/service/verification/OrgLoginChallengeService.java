@@ -1,6 +1,7 @@
 package com.nexxserve.nexxauth.service.verification;
 
 import java.util.Optional;
+import com.nexxserve.nexxauth.service.orgauth.OrgStepEvents;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.dto.response.LoginChallenge;
 import com.nexxserve.nexxauth.entity.LogCategory;
@@ -50,10 +51,13 @@ public class OrgLoginChallengeService {
     private final TokenKeys tokenKeys;
     private final AuthAuditService audit;
 
+    private final OrgStepEvents stepEvents;
+
     public OrgLoginChallengeService(OrgVerificationCodes codes, OrganisationRepository organisationRepository,
                                     OrganisationUserRepository userRepository,
                                     OrganisationVerificationTokenRepository tokenRepository,
-                                    TokenKeys tokenKeys, AuthAuditService audit) {
+                                    TokenKeys tokenKeys, AuthAuditService audit, OrgStepEvents stepEvents) {
+        this.stepEvents = stepEvents;
         this.codes = codes;
         this.organisationRepository = organisationRepository;
         this.userRepository = userRepository;
@@ -130,6 +134,7 @@ public class OrgLoginChallengeService {
      * clears the matching "verify at next login" flag. */
     @Transactional
     public void completeVerification(OrganisationUser user, VerificationPurpose purpose, Instant now) {
+        OrgStepEvents.Snapshot steps = OrgStepEvents.before(user);
         if (purpose == VerificationPurpose.EMAIL_VERIFICATION) {
             user.getEmails().stream().filter(OrganisationUserEmail::isPrimary).findFirst()
                     .ifPresent(e -> e.setVerifiedAt(now));
@@ -145,6 +150,7 @@ public class OrgLoginChallengeService {
             }
             user.setRequirePhoneVerificationAtNextLogin(false);
         }
+        stepEvents.after(user, steps);
         user.bumpDataHash();
         userRepository.save(user);
     }

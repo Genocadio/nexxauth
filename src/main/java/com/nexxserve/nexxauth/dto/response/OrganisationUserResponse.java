@@ -41,6 +41,8 @@ public record OrganisationUserResponse(
         /** True while the user's next password login must verify their phone
          * before completing (admin-set). Cleared automatically once verified. */
         boolean requirePhoneVerificationAtNextLogin,
+        /** The user turned on two-step sign-in for their own account. */
+        boolean twoFactorEnabled,
         /** The credentials this user can actually use right now, derived from
          * {@link #loginMethod} and what is stored: PASSWORD only when a hash
          * exists, OTP only when the user has a reachable address. Empty means

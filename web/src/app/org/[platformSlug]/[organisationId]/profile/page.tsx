@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { AuthShell, ORG_PORTAL_ASIDE } from "@/components/auth/auth-shell";
 import { OrgDeleteAccountForm } from "@/components/org/org-delete-account-form";
 import { OrgLogoutButton } from "@/components/org/org-logout-button";
+import { OrgStepsCard } from "@/components/org/org-steps-card";
+import { OrgTwoFactorCard } from "@/components/org/org-two-factor-card";
 import { CopyButton } from "@/components/shared/copy-button";
 import { InitialsAvatar } from "@/components/shared/initials-avatar";
 import { UserRoles } from "@/components/shared/status-badge";
@@ -11,9 +13,15 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { platformApiUrl } from "@/lib/api-url";
 import { formatDate } from "@/lib/constants";
-import { ORG_ACCESS_COOKIE, orgSlugFromToken, serverOrgSessions, type OrgSessionInfo } from "@/lib/org-auth";
+import {
+  ORG_ACCESS_COOKIE,
+  orgSlugFromToken,
+  serverOrgSessions,
+  serverOrgSteps,
+  type OrgSessionInfo,
+} from "@/lib/org-auth";
 import { fetchOrgSession } from "@/lib/org-session";
-import { fullName, type OrganisationUserResponse } from "@/types/api";
+import { fullName, type OrgAuthStep, type OrganisationUserResponse } from "@/types/api";
 
 /**
  * Server-rendered org user profile. The session is verified server-side via
@@ -50,6 +58,9 @@ export default async function OrgProfilePage({
   if (sessionsResult.ok) {
     sessions = sessionsResult.data.content;
   }
+  // Best effort: a failure only leaves the card out.
+  const stepsResult = await serverOrgSteps(platformSlug, organisationId, accessToken);
+  const steps = stepsResult.ok ? stepsResult.data : [];
 
   return (
     <OrgProfile
@@ -59,6 +70,7 @@ export default async function OrgProfilePage({
       organisationId={organisationId}
       projectUrl={projectUrl}
       sessions={sessions}
+      steps={steps}
     />
   );
 }
@@ -70,6 +82,7 @@ function OrgProfile({
   organisationId,
   projectUrl,
   sessions,
+  steps,
 }: {
   user: OrganisationUserResponse;
   organisationSlug: string;
@@ -77,6 +90,7 @@ function OrgProfile({
   organisationId: number;
   projectUrl: string | null;
   sessions: OrgSessionInfo[];
+  steps: OrgAuthStep[];
 }) {
   const name = fullName(user);
 
@@ -88,6 +102,7 @@ function OrgProfile({
       footer={<OrgLogoutButton platformSlug={platformSlug} organisationId={organisationId} />}
     >
       <div className="space-y-4">
+        <OrgStepsCard platformSlug={platformSlug} organisationId={organisationId} steps={steps} />
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-3 text-base">
@@ -126,6 +141,13 @@ function OrgProfile({
           </CardContent>
         </Card>
       </div>
+
+      <OrgTwoFactorCard
+        platformSlug={platformSlug}
+        organisationId={organisationId}
+        enabled={user.twoFactorEnabled}
+        canEnable={user.emailVerified || user.phoneVerified}
+      />
 
       {/* Self-service account deletion with re-authentication */}
       <OrgDeleteAccountForm

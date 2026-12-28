@@ -688,11 +688,14 @@ deliveries after 30 days and notification records after 90.
 A tenant reads its own webhook deliveries (`GET /{slug}/organisations/{id}/webhooks/deliveries`,
 `.../deliveries/{deliveryId}` with the exact body), redelivers a finished one
 (`POST .../redeliver`: back to `PENDING`, attempts reset, same event id) and
-queues a `WEBHOOK_TEST` to its own receiver (`POST .../webhooks/test`, 409 when it
-has no webhook URL). Another tenant's delivery id answers 404. The dispatcher
-takes up to 200 due deliveries a round, groups them by organisation and sends up
-to 8 organisations at once, each in order; after a failure the rest of that
-organisation's deliveries wait for the next round.
+queues a `WEBHOOK_TEST` to its endpoints (`POST .../webhooks/test` to every one
+that is on, 409 when there is none; `POST .../webhooks/endpoints/{id}/test` to
+one). Another tenant's delivery id answers 404. An event is written once per
+endpoint subscribed to its group (at most 5 endpoints, a group to at most 2).
+The dispatcher takes up to 200 due deliveries a round, groups them by receiver
+(endpoint, or the organisation for the shared receiver) and sends up to 8
+receivers at once, each in order; after a failure the rest of that receiver's
+deliveries wait for the next round.
 
 ### Closing a payment review
 

@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { WebhookDelivery, WebhookStatus } from "@/api/webhooks";
-import { useRedeliverWebhook, useWebhookDeliveries } from "@/hooks/use-webhooks";
+import { useRedeliverWebhook, useWebhookDeliveries, useWebhookEndpoints } from "@/hooks/use-webhooks";
 import { formatDateTime } from "@/lib/constants";
 import { getErrorMessage } from "@/types/errors";
 import { WebhookDeliveryDialog } from "./webhook-delivery-dialog";
@@ -21,10 +21,13 @@ type StatusFilter = WebhookStatus | "ALL";
 /** Recent deliveries, newest first, with their details and a way to send one again. */
 export function WebhookDeliveriesCard({ organisationId, canEdit }: { organisationId: number; canEdit: boolean }) {
   const [status, setStatus] = useState<StatusFilter>("ALL");
+  const [endpoint, setEndpoint] = useState<string>("ALL");
+  const endpoints = useWebhookEndpoints(organisationId);
   const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState<number | null>(null);
   const deliveries = useWebhookDeliveries(organisationId, {
     status: status === "ALL" ? undefined : status,
+    endpointId: endpoint === "ALL" ? undefined : Number(endpoint),
     page,
     size: PAGE_SIZE,
   });
@@ -39,6 +42,24 @@ export function WebhookDeliveriesCard({ organisationId, canEdit }: { organisatio
             Failed attempts are retried for about a day. Receivers should drop repeats by event id.
           </CardDescription>
         </div>
+        <div className="flex gap-2">
+        {endpoints.data && endpoints.data.endpoints.length > 1 ? (
+          <Select
+            value={endpoint}
+            onValueChange={(v) => {
+              setEndpoint(v);
+              setPage(0);
+            }}
+          >
+            <SelectTrigger className="w-40" aria-label="Filter by endpoint"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All endpoints</SelectItem>
+              {endpoints.data.endpoints.map((e) => (
+                <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
         <Select
           value={status}
           onValueChange={(v) => {
@@ -54,6 +75,7 @@ export function WebhookDeliveriesCard({ organisationId, canEdit }: { organisatio
             <SelectItem value="FAILED">Failed</SelectItem>
           </SelectContent>
         </Select>
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
         {deliveries.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
@@ -66,6 +88,7 @@ export function WebhookDeliveriesCard({ organisationId, canEdit }: { organisatio
             <TableHeader>
               <TableRow>
                 <TableHead>Event</TableHead>
+                <TableHead>Endpoint</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Attempts</TableHead>
                 <TableHead>Created</TableHead>
@@ -114,6 +137,7 @@ function DeliveryRow({
           {d.event}
         </button>
       </TableCell>
+      <TableCell className="max-w-40 truncate text-xs" title={d.receiver}>{d.receiver}</TableCell>
       <TableCell>
         <Badge variant={WEBHOOK_STATUS_VARIANT[d.status]} title={WEBHOOK_STATUS_HINT[d.status]}>{d.status}</Badge>
       </TableCell>

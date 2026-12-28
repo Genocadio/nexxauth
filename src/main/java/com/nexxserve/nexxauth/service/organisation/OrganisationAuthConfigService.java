@@ -1,11 +1,13 @@
 package com.nexxserve.nexxauth.service.organisation;
 
+import com.nexxserve.nexxauth.service.orgauth.OrgStepEvents;
 import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import com.nexxserve.nexxauth.service.orgauth.OrganisationRefreshTokenService;
 import com.nexxserve.nexxauth.service.verification.VerificationProperties;
 import com.nexxserve.nexxauth.dto.request.UpdateOrganisationAuthConfigRequest;
 import com.nexxserve.nexxauth.dto.response.OrganisationAuthConfigResponse;
 import com.nexxserve.nexxauth.entity.CodeIpBinding;
+import com.nexxserve.nexxauth.entity.OrgUserAction;
 import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.OrganisationAuthConfig;
 import com.nexxserve.nexxauth.entity.OrganisationPasswordHistory;
@@ -51,6 +53,8 @@ public class OrganisationAuthConfigService {
     private final PasswordPolicyService passwordPolicyService;
     private final VerificationProperties verificationProperties;
 
+    private final OrgStepEvents stepEvents;
+
     public OrganisationAuthConfigService(OrganisationAuthConfigRepository configRepository,
                                          OrganisationPasswordHistoryRepository historyRepository,
                                          OrganisationUserRepository userRepository,
@@ -59,7 +63,8 @@ public class OrganisationAuthConfigService {
                                          PasswordEncoder passwordEncoder,
                                          NexxnotifyClient nexxnotifyClient,
                                          PasswordPolicyService passwordPolicyService,
-                                         VerificationProperties verificationProperties) {
+                                         VerificationProperties verificationProperties, OrgStepEvents stepEvents) {
+        this.stepEvents = stepEvents;
         this.configRepository = configRepository;
         this.historyRepository = historyRepository;
         this.userRepository = userRepository;
@@ -224,11 +229,15 @@ public class OrganisationAuthConfigService {
             List<Long> ids = userRepository.findIdsToRequireEmailVerification(orgId);
             inSlices(ids, slice -> userRepository.requireEmailVerification(slice, dataHash, now, due));
             changed.addAll(ids);
+            stepEvents.forUsers(organisation, OrgStepEvents.REQUIRED_FOR_USERS, OrgUserAction.VERIFY_EMAIL, due,
+                    ids.size());
         }
         if (enforcePhone) {
             List<Long> ids = userRepository.findIdsToRequirePhoneVerification(orgId);
             inSlices(ids, slice -> userRepository.requirePhoneVerification(slice, dataHash, now, due));
             changed.addAll(ids);
+            stepEvents.forUsers(organisation, OrgStepEvents.REQUIRED_FOR_USERS, OrgUserAction.VERIFY_PHONE, due,
+                    ids.size());
         }
         if (due == null) {
             inSlices(List.copyOf(changed), refreshTokenService::revokeAllForUsers);
@@ -240,10 +249,12 @@ public class OrganisationAuthConfigService {
         Instant now = Instant.now();
         String dataHash = UUID.randomUUID().toString();
         if (clearEmail) {
-            userRepository.clearEmailVerificationRequirement(organisation.getId(), dataHash, now);
+            stepEvents.forUsers(organisation, OrgStepEvents.REMOVED_FOR_USERS, OrgUserAction.VERIFY_EMAIL, null,
+                    userRepository.clearEmailVerificationRequirement(organisation.getId(), dataHash, now));
         }
         if (clearPhone) {
-            userRepository.clearPhoneVerificationRequirement(organisation.getId(), dataHash, now);
+            stepEvents.forUsers(organisation, OrgStepEvents.REMOVED_FOR_USERS, OrgUserAction.VERIFY_PHONE, null,
+                    userRepository.clearPhoneVerificationRequirement(organisation.getId(), dataHash, now));
         }
     }
 

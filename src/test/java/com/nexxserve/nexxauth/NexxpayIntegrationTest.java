@@ -84,6 +84,9 @@ class NexxpayIntegrationTest {
     private OrganisationRepository organisations;
 
     @Autowired
+    private com.nexxserve.nexxauth.repository.WebhookEndpointRepository webhookEndpoints;
+
+    @Autowired
     private NotificationDeliveryRepository notifications;
 
     @Autowired
@@ -218,8 +221,7 @@ class NexxpayIntegrationTest {
         platformMethod(f, "MOMO", true, false).andExpect(status().isOk());
         tenantMethod(f, "MOMO", true, "MANAGED").andExpect(status().isOk());
         Organisation org = organisations.findById(f.orgId()).orElseThrow();
-        org.setWebhookUrl("https://93.184.216.34/hooks");
-        organisations.save(org);
+        TestTenants.endpoint(webhookEndpoints, org, "https://93.184.216.34/hooks");
 
         // Payers ending in 1111 approve later; 2222 never answer.
         Map<String, Object> slow = Map.of("method", "MOMO", "amount", 700, "currency", "RWF",

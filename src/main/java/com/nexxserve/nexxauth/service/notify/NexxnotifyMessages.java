@@ -57,6 +57,20 @@ final class NexxnotifyMessages {
                                 + "<p>It expires in 10 minutes. If you did not ask for it, ignore this email.</p>"))));
     }
 
+    /** Notices to console accounts (an endpoint turned off, ...): a title and a message. */
+    static CreateFlowRequest consoleNoticeFlow(String flowId) {
+        return new CreateFlowRequest(flowId, "NexxAuth console notices", true,
+                new InputContract(false, true, Map.of(
+                        "title", Map.of("type", "string", "required", true),
+                        "message", Map.of("type", "string", "required", true))),
+                List.of(CreateChannelRequest.withContent("email", Map.of(
+                        "subject", "NexxAuth: {{title}}",
+                        "body", "{{message}}\n\nYou get this because you are a super user of this platform "
+                                + "in the NexxAuth console.",
+                        "html", "<p>{{message}}</p><p style=\"color:#666\">You get this because you are a super "
+                                + "user of this platform in the NexxAuth console.</p>"))));
+    }
+
     static CreateChannelRequest smsChannel(Organisation organisation) {
         return CreateChannelRequest.withContent("sms",
                 Map.of("body", codeText(NexxnotifyClient.displayName(organisation))));

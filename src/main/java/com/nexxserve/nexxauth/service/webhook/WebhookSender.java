@@ -92,10 +92,12 @@ public class WebhookSender {
 
     /** One attempt; returns null when the receiver accepted it, otherwise why it failed. */
     public String send(WebhookDelivery delivery, int attempt) {
-        Organisation organisation = delivery.getOrganisation();
-        WebhookTargets.Target target = targets.resolve(organisation, delivery.isSharedReceiverAllowed());
-        if (target == null) {
-            return "No receiver configured";
+        WebhookTargets.Target target;
+        switch (targets.resolve(delivery)) {
+            case WebhookTargets.Send send -> target = send.target();
+            case WebhookTargets.Unsendable unsendable -> {
+                return unsendable.reason();
+            }
         }
         RestClient client = target.tenantOwned() ? tenantClient : operatorClient;
         try {

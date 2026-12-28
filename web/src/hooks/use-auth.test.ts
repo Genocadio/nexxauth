@@ -10,8 +10,11 @@ const user = {
   phone: null,
   enabled: true,
   platforms: [],
-    twoFactorEnabled: false,
-    createdAt: "2026-01-01T00:00:00Z",
+  twoFactorEnabled: false,
+  authenticatorEnabled: false,
+  recoveryCodesLeft: 0,
+  twoStepRequired: false,
+  createdAt: "2026-01-01T00:00:00Z",
 };
 
 describe("sessionOf", () => {
@@ -23,6 +26,7 @@ describe("sessionOf", () => {
       expiresInSeconds: 900,
       user,
       emailVerification: null,
+      authenticator: null,
     };
     expect(sessionOf(data)).toEqual({
       accessToken: "a",
@@ -41,6 +45,7 @@ describe("sessionOf", () => {
       expiresInSeconds: 0,
       user: null,
       emailVerification: { ticket: "t", maskedEmail: "a**@example.com", expiresInSeconds: 600, resendInSeconds: 60, reason: "VERIFY_EMAIL" },
+      authenticator: null,
     };
     expect(sessionOf(data)).toBeNull();
   });

@@ -331,7 +331,8 @@ Every register, login, refresh and step response carries `steps`:
     "target": { "channel": "EMAIL", "addressId": 12, "masked": "a***@acme.com" },
     "codeSent": false,
     "start": { "method": "POST", "path": "/acme/auth/verifications/request" },
-    "dismissible": false
+    "dismissible": false,
+    "message": "Verify your email address a***@acme.com by 1 Feb 2027; after that you will need to before you can sign in."
   },
   {
     "action": "ADD_PHONE",
@@ -340,7 +341,8 @@ Every register, login, refresh and step response carries `steps`:
     "target": { "channel": "SMS", "addressId": null, "masked": null },
     "codeSent": false,
     "start": { "method": "POST", "path": "/acme/organisations/7/users/me/phones" },
-    "dismissible": true
+    "dismissible": true,
+    "message": "Add a phone number so you can sign in with a text message code."
   }
 ]
 ```
@@ -359,6 +361,9 @@ Every register, login, refresh and step response carries `steps`:
 - `codeSent: true`: a code is already on its way to `target`. Ask for it and
   send it to `start`. A sign-in code goes to `POST /auth/login` as
   `{"verificationCode": "123456"}` with the `actionToken` as the bearer token.
+- `message`: a sentence to show the user as is (English), saying what to do
+  and by when. Translate from `action`, `level` and `reason` if you need
+  another language.
 - `start` paths are absolute. Send the `actionToken` while `ACTION_REQUIRED`,
   otherwise the access token.
 - **A verification is only ever required while its channel can send.** If the
@@ -380,6 +385,31 @@ Between sign-ins:
 |---|---|
 | `GET /organisations/{id}/users/me/steps` | the user's current steps (the token's `actions` claim is only as fresh as the token) |
 | `POST /organisations/{id}/users/me/steps/{action}/dismiss` | hides a `dismissible` step; body `{"days": 1–365}` (default 30). Answers the steps left; `400` for a step that cannot be dismissed |
+
+**Webhooks.** Apps need not wait for the next sign-in to hear about steps. The
+organisation's webhook endpoints subscribed to `STEPS` get:
+
+| Event | When | `data` |
+|---|---|---|
+| `USER_STEP_REQUIRED` | an administrator sets a temporary password or asks for a verification | `userId`, `orgId`, `action`, `level` (`REQUIRED` / `REQUIRED_SOON`), `deadline` |
+| `USER_STEP_COMPLETED` | the user changed the temporary password or proved the address | `userId`, `orgId`, `action` |
+| `USER_STEP_REMOVED` | an administrator lifted the requirement | `userId`, `orgId`, `action` |
+| `USERS_STEP_REQUIRED` / `USERS_STEP_REMOVED` | the organisation started (or stopped) requiring verification of all existing accounts | `orgId`, `action`, `level`, `deadline`, `users` (how many) |
+
+A step that becomes `REQUIRED` when its deadline passes sends no event of its
+own: the `deadline` in `USER_STEP_REQUIRED` already says when.
+
+**Two-step sign-in per user.** Where the organisation does not require
+two-factor for everyone, a user can turn it on for their own account:
+`PUT /organisations/{id}/users/me/two-factor` with
+`{"enabled": true, "currentPassword": "..."}` (an access token, not an action
+token). It needs password sign-in and a verified email or phone the
+organisation can send codes to (`400` otherwise; `401` for a wrong password).
+From then on every password sign-in answers `OTP_NEEDED` with a code sent to
+that address. `user.twoFactorEnabled` shows it. An administrator can only turn
+it off (`PATCH /organisations/{id}/users/{userId}` with
+`{"twoFactorEnabled": false}`), for a user who lost that address. Changes are
+sent as `USER_TWO_FACTOR_ENABLED` / `USER_TWO_FACTOR_DISABLED` webhooks.
 
 #### Sign-in options
 
@@ -812,6 +842,19 @@ Response: a fresh `OrgAuthResponse` — new `accessToken` **and** a new
 moment it is used, so only the returned one is valid.** TTLs come from the
 organisation's session settings (defaults: access 900 s, refresh 604800 s).
 
+Every refresh answers with the user's `steps` (see [§4.3](#43-response-shape-register-login-refresh)),
+so show each `message` to the user:
+
+- **Not blocking** (`REQUIRED_SOON`, `RECOMMENDED`): a new session as usual,
+  plus the steps to show ("Verify your email by 1 Feb").
+- **Blocking** (a `REQUIRED` step: a temporary password, or a verification
+  past its deadline): **no new session.** The answer is `200` with
+  `"status": "ACTION_REQUIRED"`, an `actionToken` for the step endpoints and
+  the steps, and no `accessToken` or `refreshToken`. The refresh token you sent
+  is **not** used up: keep it. Once the user has done the step (with the
+  `actionToken`, or by signing in again), it refreshes as before. Logged as
+  `ORG_REFRESH_BLOCKED`. (Before, this was a `401` with no explanation.)
+
 ```json
 {
   "status": "AUTHENTICATED",
@@ -836,7 +879,7 @@ token of that user (all their sessions) and rejects the request. So:
   list shows the IP it was last used from.
 - If you get an error after a refresh, stop the refresh loop and force a new
   login — the session family was revoked.
-- Check `status` on every login: an `ACTION_REQUIRED` response has no
+- Check `status` on every login and refresh: an `ACTION_REQUIRED` response has no
   `refreshToken` (see [§4.3](#43-response-shape-register-login-refresh)).
 
 ### 7.3 Logout

@@ -2,19 +2,24 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import {
   ORG_ACCESS_COOKIE,
+  ORG_CHALLENGE_COOKIE,
   ORG_REFRESH_COOKIE,
   orgCookieOptions,
   serverOrgDeleteAccount,
+  serverOrgDismissStep,
   serverOrgLogin,
+  serverOrgLoginCode,
   serverOrgLogout,
   serverOrgRequestDeletionCode,
+  serverOrgSetTwoFactor,
 } from "@/lib/org-auth";
 import { fetchOrgSession } from "@/lib/org-session";
 import { orgLoginSchema } from "@/lib/validation";
 import type { DeleteOwnAccountRequest } from "@/types/requests";
-import type { VerificationRequestResponse } from "@/types/api";
+import type { OrgAuthResponse, OrgAuthStep, VerificationRequestResponse } from "@/types/api";
 
 export interface OrgLoginInput {
   platformSlug: string;
@@ -23,7 +28,14 @@ export interface OrgLoginInput {
   password: string;
 }
 
-export type OrgLoginResult = { ok: true } | { ok: false; error: string };
+/**
+ * A sign-in that did not finish: an error, or {@code codeSent} when the user
+ * must type the code just sent to them ({@code message} says where).
+ */
+export type OrgLoginResult =
+  | { ok: true }
+  | { ok: false; error: string }
+  | { ok: false; codeSent: true; message: string };
 
 /**
  * Sign an organisation user in: authenticates against the backend, stores the
@@ -45,16 +57,58 @@ export async function loginOrg(input: OrgLoginInput): Promise<OrgLoginResult> {
   const userAgent = headerStore.get("user-agent") ?? undefined;
   const result = await serverOrgLogin(platformSlug, { organisationId, identifier, password }, userAgent);
   if (!result.ok) return { ok: false, error: result.error };
-  if (result.data.status !== "AUTHENTICATED") {
-    // This page signs in with a password only; codes and address checks are finished in the tenant's own app.
-    return { ok: false, error: "This account has a sign-in step to finish first. Sign in from your app." };
-  }
+  return finishSignIn(platformSlug, organisationId, result.data);
+}
 
+/** Finishes a sign-in that is waiting for its code (sent by {@link loginOrg}). */
+export async function confirmOrgSignInCode(
+  platformSlug: string,
+  organisationId: number,
+  code: string,
+): Promise<OrgLoginResult> {
+  if (!/^\d{4,10}$/.test(code.trim())) return { ok: false, error: "Enter the code from the message." };
   const cookieStore = await cookies();
-  cookieStore.set(ORG_ACCESS_COOKIE, result.data.accessToken, orgCookieOptions);
-  cookieStore.set(ORG_REFRESH_COOKIE, result.data.refreshToken, orgCookieOptions);
+  const actionToken = cookieStore.get(ORG_CHALLENGE_COOKIE)?.value;
+  if (!actionToken) return { ok: false, error: "This sign-in timed out. Sign in again." };
+  const userAgent = (await headers()).get("user-agent") ?? undefined;
+  const result = await serverOrgLoginCode(platformSlug, actionToken, code.trim(), userAgent);
+  if (!result.ok) {
+    return { ok: false, error: result.status === 401 ? "This sign-in timed out. Sign in again." : result.error };
+  }
+  return finishSignIn(platformSlug, organisationId, result.data);
+}
 
-  redirect(`/org/${platformSlug}/${organisationId}/profile`);
+/**
+ * A session: cookies set, on to the profile. A sent code: its action token
+ * kept in a short httpOnly cookie for {@link confirmOrgSignInCode}. Any other
+ * required step cannot be done here: its message says what to do.
+ */
+async function finishSignIn(
+  platformSlug: string,
+  organisationId: number,
+  data: OrgAuthResponse,
+): Promise<OrgLoginResult> {
+  const cookieStore = await cookies();
+  if (data.status === "AUTHENTICATED") {
+    cookieStore.set(ORG_CHALLENGE_COOKIE, "", { ...orgCookieOptions, maxAge: 0 });
+    cookieStore.set(ORG_ACCESS_COOKIE, data.accessToken, orgCookieOptions);
+    cookieStore.set(ORG_REFRESH_COOKIE, data.refreshToken, orgCookieOptions);
+    redirect(`/org/${platformSlug}/${organisationId}/profile`);
+  }
+  const steps = data.steps ?? [];
+  const code = steps.find((step) => step.action === "OTP_NEEDED" && step.codeSent);
+  if (code) {
+    cookieStore.set(ORG_CHALLENGE_COOKIE, data.actionToken, { ...orgCookieOptions, maxAge: data.expiresInSeconds });
+    return { ok: false, codeSent: true, message: code.message };
+  }
+  cookieStore.set(ORG_CHALLENGE_COOKIE, "", { ...orgCookieOptions, maxAge: 0 });
+  const required = steps.filter((step) => step.level === "REQUIRED").map((step) => step.message);
+  return {
+    ok: false,
+    error: required.length > 0
+      ? `${required.join(" ")} Do this in your app, then sign in here.`
+      : "This account has a sign-in step to finish first. Sign in from your app.",
+  };
 }
 
 function clearOrgCookies(): Promise<void> {
@@ -110,3 +164,41 @@ export async function deleteOrgAccount(
 }
 
 export type OrgActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+/** The signed-in user's access token, or null once the session has ended. */
+async function liveAccessToken(platformSlug: string): Promise<string | null> {
+  const session = await fetchOrgSession(platformSlug);
+  const accessToken = (await cookies()).get(ORG_ACCESS_COOKIE)?.value;
+  return session.authenticated && accessToken ? accessToken : null;
+}
+
+/** Turns the user's own two-step sign-in on or off; the current password confirms it. */
+export async function setOrgTwoFactor(
+  platformSlug: string,
+  organisationId: number,
+  enabled: boolean,
+  currentPassword: string,
+): Promise<OrgActionResult<null>> {
+  const accessToken = await liveAccessToken(platformSlug);
+  if (!accessToken) return { ok: false, error: "Your session has expired." };
+  const result = await serverOrgSetTwoFactor(platformSlug, organisationId, accessToken, { enabled, currentPassword });
+  if (!result.ok) {
+    return { ok: false, error: result.status === 401 ? "That password is not right." : result.error };
+  }
+  revalidatePath(`/org/${platformSlug}/${organisationId}/profile`);
+  return { ok: true, data: null };
+}
+
+/** Hides a recommended step for 30 days. */
+export async function dismissOrgStep(
+  platformSlug: string,
+  organisationId: number,
+  action: OrgAuthStep["action"],
+): Promise<OrgActionResult<null>> {
+  const accessToken = await liveAccessToken(platformSlug);
+  if (!accessToken) return { ok: false, error: "Your session has expired." };
+  const result = await serverOrgDismissStep(platformSlug, organisationId, accessToken, action);
+  if (!result.ok) return { ok: false, error: result.error };
+  revalidatePath(`/org/${platformSlug}/${organisationId}/profile`);
+  return { ok: true, data: null };
+}

@@ -87,6 +87,12 @@ public class OrganisationUser extends BaseEntity {
     @Column(name = "enabled", nullable = false)
     private boolean enabled = true;
 
+    /** The user's own two-step sign-in: every password sign-in also needs a
+     * code sent to a verified address, even when the organisation does not
+     * require two-factor for everyone. */
+    @Column(name = "two_factor_enabled", nullable = false)
+    private boolean twoFactorEnabled = false;
+
     /** When the account was soft-deleted. Soft-deleted accounts cannot log in,
      * and are permanently purged after 30 days. */
     @Column(name = "deleted_at")

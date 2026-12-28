@@ -2,7 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
-import { loginOrg } from "@/app/org/[platformSlug]/[organisationId]/actions";
+import { confirmOrgSignInCode, loginOrg } from "@/app/org/[platformSlug]/[organisationId]/actions";
 import { FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,17 +22,36 @@ interface OrgLoginFormProps {
 export function OrgLoginForm({ platformSlug, organisationId }: OrgLoginFormProps) {
   const form = useForm(orgLoginSchema, { identifier: "", password: "" });
   const [pending, setPending] = useState(false);
+  // Set once the password is right and a code was sent: says where.
+  const [codeMessage, setCodeMessage] = useState<string | null>(null);
 
   const submit = async (values: { identifier: string; password: string }) => {
     setPending(true);
     try {
       const result = await loginOrg({ platformSlug, organisationId, ...values });
-      if (!result.ok) form.setSubmitError(result.error);
       // On success the action redirects to the profile — nothing to do here.
+      if (result.ok) return;
+      if ("codeSent" in result) {
+        form.setSubmitError(null);
+        setCodeMessage(result.message);
+      } else {
+        form.setSubmitError(result.error);
+      }
     } finally {
       setPending(false);
     }
   };
+
+  if (codeMessage) {
+    return (
+      <OrgCodeStep
+        platformSlug={platformSlug}
+        organisationId={organisationId}
+        message={codeMessage}
+        onBack={() => setCodeMessage(null)}
+      />
+    );
+  }
 
   return (
     <form onSubmit={form.handleSubmit(submit)} className="space-y-4">
@@ -66,6 +85,59 @@ export function OrgLoginForm({ platformSlug, organisationId }: OrgLoginFormProps
       <Button type="submit" className="w-full" disabled={pending}>
         {pending ? <Loader2 className="animate-spin" /> : null}
         Sign in
+      </Button>
+    </form>
+  );
+}
+
+/** Two-step sign-in: the code sent to the user, checked by the server action. */
+function OrgCodeStep({
+  platformSlug,
+  organisationId,
+  message,
+  onBack,
+}: OrgLoginFormProps & { message: string; onBack: () => void }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const submit = async () => {
+    setPending(true);
+    setError(null);
+    try {
+      const result = await confirmOrgSignInCode(platformSlug, organisationId, code);
+      if (!result.ok) setError("codeSent" in result ? result.message : result.error);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (code.trim()) void submit();
+      }}
+      className="space-y-4"
+    >
+      <p className="rounded-md border bg-muted/40 px-3 py-3 text-sm">{message}</p>
+      <FormField label="Code" htmlFor="org-code">
+        <Input
+          id="org-code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))}
+        />
+      </FormField>
+      {error ? <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p> : null}
+      <Button type="submit" className="w-full" disabled={pending || !code.trim()}>
+        {pending ? <Loader2 className="animate-spin" /> : null}
+        Continue
+      </Button>
+      <Button type="button" variant="ghost" className="w-full" disabled={pending} onClick={onBack}>
+        Start again
       </Button>
     </form>
   );

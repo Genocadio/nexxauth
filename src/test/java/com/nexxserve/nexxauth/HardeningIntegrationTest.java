@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -445,25 +446,53 @@ class HardeningIntegrationTest {
     // --- webhook URL -----------------------------------------------------
 
     @Test
-    void organisationWebhookUrlMustBePublicHttps() throws Exception {
+    void webhookEndpointsMustBePublicHttpsAndStayWithinTheirLimits() throws Exception {
         Fixture f = otpOrg("hd-hook");
+        String endpoints = f.org + "/webhooks/endpoints";
         for (String bad : new String[]{"http://example.com/hook", "https://localhost/hook",
                 "https://user:pw@example.com/hook", "not a url"}) {
-            mockMvc.perform(patch(f.org).header("Authorization", bearer(f.boss))
+            mockMvc.perform(post(endpoints).header("Authorization", bearer(f.boss))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(json(Map.of("webhookUrl", bad))))
+                            .content(json(Map.of("url", bad, "groups", List.of("USERS")))))
                     .andExpect(status().isBadRequest());
         }
-        mockMvc.perform(patch(f.org).header("Authorization", bearer(f.boss))
+        // A group goes to at most two endpoints.
+        for (int i = 1; i <= 2; i++) {
+            mockMvc.perform(post(endpoints).header("Authorization", bearer(f.boss))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(Map.of("url", "https://hooks" + i + ".example.com/n",
+                                    "groups", List.of("PAYMENTS")))))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.name").value("hooks" + i + ".example.com"));
+        }
+        mockMvc.perform(post(endpoints).header("Authorization", bearer(f.boss))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("webhookUrl", "https://hooks.example.com/nexxauth"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.webhookUrl").value("https://hooks.example.com/nexxauth"));
-        mockMvc.perform(patch(f.org).header("Authorization", bearer(f.boss))
+                        .content(json(Map.of("url", "https://hooks3.example.com/n",
+                                "groups", List.of("USERS", "PAYMENTS")))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("PAYMENTS events already go to 2")));
+        // The same URL twice is refused.
+        mockMvc.perform(post(endpoints).header("Authorization", bearer(f.boss))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("webhookUrl", ""))))
+                        .content(json(Map.of("url", "https://hooks1.example.com/n", "groups", List.of("USERS")))))
+                .andExpect(status().isConflict());
+        // At most five endpoints.
+        for (int i = 3; i <= 5; i++) {
+            mockMvc.perform(post(endpoints).header("Authorization", bearer(f.boss))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(Map.of("url", "https://hooks" + i + ".example.com/n",
+                                    "groups", List.of(i == 3 ? "USERS" : i == 4 ? "STEPS" : "NOTIFICATIONS")))))
+                    .andExpect(status().isCreated());
+        }
+        mockMvc.perform(post(endpoints).header("Authorization", bearer(f.boss))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("url", "https://hooks6.example.com/n", "groups", List.of("USERS")))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get(endpoints).header("Authorization", bearer(f.boss)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.webhookUrl").doesNotExist());
+                .andExpect(jsonPath("$.endpoints.length()").value(5))
+                .andExpect(jsonPath("$.maxEndpoints").value(5))
+                .andExpect(jsonPath("$.maxPerGroup").value(2));
     }
 
     private record Fixture(String platform, long orgId, String org, String clientKey, String boss) {

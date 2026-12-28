@@ -123,7 +123,7 @@ function SectionContent({
     case "clients":
       return <OrgClientsTab {...scope} />;
     case "webhooks":
-      return <OrgWebhooksTab platformSlug={platformSlug} org={org} />;
+      return <OrgWebhooksTab org={org} />;
     case "settings":
       return <OrgSettingsTab {...scope} />;
   }

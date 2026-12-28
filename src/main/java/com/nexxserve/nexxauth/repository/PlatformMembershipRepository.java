@@ -29,6 +29,9 @@ public interface PlatformMembershipRepository extends JpaRepository<PlatformMemb
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<PlatformMembership> findByPlatformIdAndRole(Long platformId, Role role);
 
+    /** Whether the account has this role on a platform that requires two-step sign-in for super users. */
+    boolean existsByPlatformUserIdAndRoleAndPlatformSuperUserTwoStepRequiredTrue(Long platformUserId, Role role);
+
     boolean existsByPlatformIdAndPlatformUserEmail(Long platformId, String email);
 
     long countByPlatformId(Long platformId);

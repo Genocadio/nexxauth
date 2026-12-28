@@ -59,12 +59,15 @@ class OrgCodeLogin {
     private final AuthAuditService audit;
     private final OrgVerificationCodes codes;
 
+    private final OrgStepEvents stepEvents;
+
     OrgCodeLogin(OrgUserLookup userLookup, OrgAuthGate gate, OrgSessionIssuer sessionIssuer,
                  OrganisationVerificationTokenRepository tokenRepository, OrganisationUserRepository userRepository,
                  OrganisationAuthConfigService authConfigService,
                  OrganisationRefreshTokenService refreshTokenService, VerificationAttemptRecorder attemptRecorder,
                  AccountLockoutService accountLockout, AuthRiskService authRiskService,
-                 WebhookOutbox authWebhookEmitter, AuthAuditService audit, OrgVerificationCodes codes) {
+                 WebhookOutbox authWebhookEmitter, AuthAuditService audit, OrgVerificationCodes codes, OrgStepEvents stepEvents) {
+        this.stepEvents = stepEvents;
         this.userLookup = userLookup;
         this.gate = gate;
         this.sessionIssuer = sessionIssuer;
@@ -180,12 +183,14 @@ class OrgCodeLogin {
     /** A code for an address-verification step also proves the address. */
     private void markAddressVerified(OrganisationUser user, VerificationPurpose purpose, String identifier) {
         Instant now = Instant.now();
+        OrgStepEvents.Snapshot steps = OrgStepEvents.before(user);
         if (purpose == VerificationPurpose.EMAIL_VERIFICATION) {
             user.getEmails().stream().filter(e -> e.getEmail().equalsIgnoreCase(identifier)).findFirst()
                     .ifPresentOrElse(e -> e.setVerifiedAt(now), () -> {
                         if (user.getEmails().isEmpty()) user.addEmail(identifier, true, now);
                     });
             user.setRequireEmailVerificationAtNextLogin(false);
+            stepEvents.after(user, steps);
             userRepository.save(user);
         } else if (purpose == VerificationPurpose.PHONE_VERIFICATION) {
             user.getPhones().stream().filter(p -> p.getPhone().equals(identifier)).findFirst()
@@ -193,6 +198,7 @@ class OrgCodeLogin {
                         if (user.getPhones().isEmpty()) user.addPhone(identifier, true, now);
                     });
             user.setRequirePhoneVerificationAtNextLogin(false);
+            stepEvents.after(user, steps);
             userRepository.save(user);
         }
     }

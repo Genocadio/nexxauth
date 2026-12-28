@@ -80,11 +80,16 @@ public class SystemMetrics {
 
     public List<SystemPlatformMember> members(Long platformId) {
         return jdbc.query("""
-                select u.id, u.email, u.first_name, u.last_name, u.enabled, m.role
+                select u.id, u.email, u.first_name, u.last_name, u.enabled, u.two_factor_enabled, m.role,
+                       a.enabled_at is not null as authenticator
                 from platform_memberships m join platform_users u on u.id = m.platform_user_id
+                left join platform_user_authenticators a on a.platform_user_id = u.id
                 where m.platform_id = ? order by u.email""", (rs, i) -> new SystemPlatformMember(
                 rs.getLong("id"), rs.getString("email"), rs.getString("first_name"), rs.getString("last_name"),
-                Role.valueOf(rs.getString("role")), rs.getBoolean("enabled")), platformId);
+                Role.valueOf(rs.getString("role")), rs.getBoolean("enabled"),
+                rs.getBoolean("authenticator") ? SystemPlatformMember.TwoStep.AUTHENTICATOR
+                        : rs.getBoolean("two_factor_enabled") ? SystemPlatformMember.TwoStep.EMAIL
+                        : SystemPlatformMember.TwoStep.NONE), platformId);
     }
 
     public List<SystemOrganisationSummary> organisations(Long platformId) {

@@ -43,6 +43,21 @@ public class TenantBackendAccess {
         return organisation;
     }
 
+    /**
+     * The organisation, if {@code actor} is a super user of its platform in the
+     * console: for settings an API client must not change, such as where
+     * webhooks go.
+     */
+    public Organisation consoleOnly(String platformSlug, Long organisationId, OrgActor actor, String what) {
+        Platform platform = platformAccess.findPlatform(platformSlug);
+        Organisation organisation = organisationAccess.findOrganisationById(platform, organisationId);
+        if (actor == null || !actor.isPlatformUser()) {
+            throw new ForbiddenException(what + " can only be changed in the console, by a platform super user");
+        }
+        platformAccess.requireSuperUser(platform, actor);
+        return organisation;
+    }
+
     public void requireRead(Platform platform, Organisation organisation, ClientService service, OrgActor actor) {
         if (!clientMayUse(organisation, service, actor)) {
             platformAccess.requireMember(platform, console(actor, organisation, service));

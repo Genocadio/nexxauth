@@ -49,10 +49,6 @@ public class Organisation extends BaseEntity {
     @Column(name = "email_can_login", nullable = false)
     private boolean emailCanLogin = false;
 
-    /** Receiver of this organisation's signed lifecycle webhooks; null = the
-     * deployment-wide default URL. */
-    @Column(name = "webhook_url", length = 500)
-    private String webhookUrl;
 
     @Column(name = "username_can_login", nullable = false)
     private boolean usernameCanLogin = true;

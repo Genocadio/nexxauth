@@ -60,6 +60,9 @@ class NotificationDeliveryStatusIntegrationTest {
     private ObjectMapper objectMapper;
     @Autowired
     private OrganisationRepository organisations;
+
+    @Autowired
+    private com.nexxserve.nexxauth.repository.WebhookEndpointRepository webhookEndpoints;
     @Autowired
     private NotificationDeliveryService deliveryService;
     @Autowired
@@ -182,7 +185,7 @@ class NotificationDeliveryStatusIntegrationTest {
     private Tenant tenant(String slug) throws Exception {
         TestTenants.Tenant created = TestTenants.create(mockMvc, objectMapper, slug);
         Organisation organisation = organisations.findById(created.orgId()).orElseThrow();
-        organisation.setWebhookUrl("https://93.184.216.34/hooks");
-        return new Tenant(slug, created.boss(), organisations.save(organisation));
+        TestTenants.endpoint(webhookEndpoints, organisation, "https://93.184.216.34/hooks");
+        return new Tenant(slug, created.boss(), organisation);
     }
 }

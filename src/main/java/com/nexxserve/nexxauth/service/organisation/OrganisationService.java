@@ -142,10 +142,6 @@ public class OrganisationService {
         if (request.onboardingStep() != null) {
             organisation.setOnboardingStep(request.onboardingStep());
         }
-        if (request.webhookUrl() != null) {
-            organisation.setWebhookUrl(request.webhookUrl().isBlank()
-                    ? null : WebhookUrls.validate(request.webhookUrl()));
-        }
         if (!organisation.hasLoginIdentifier()) {
             throw new BadRequestException(
                     "At least one sign-in identifier (email, username or phone) must be enabled for login");

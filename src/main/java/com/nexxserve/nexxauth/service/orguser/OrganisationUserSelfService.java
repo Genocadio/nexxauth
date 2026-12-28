@@ -1,6 +1,13 @@
 package com.nexxserve.nexxauth.service.orguser;
 
+import com.nexxserve.nexxauth.service.orgauth.OrgStepEvents;
 import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
+import com.nexxserve.nexxauth.dto.request.OrgTwoFactorRequest;
+import com.nexxserve.nexxauth.entity.NotifyChannel;
+import com.nexxserve.nexxauth.entity.NotifyChannelBlock;
+import com.nexxserve.nexxauth.entity.Organisation;
+import com.nexxserve.nexxauth.exception.BadRequestException;
+import com.nexxserve.nexxauth.service.notify.NotifyChannelAvailability;
 import com.nexxserve.nexxauth.dto.request.UpdateOwnProfileRequest;
 import com.nexxserve.nexxauth.dto.response.OrganisationUserResponse;
 import com.nexxserve.nexxauth.entity.LogCategory;
@@ -18,6 +25,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
+
 /** What any org user may do with their own account, whatever their permissions: read it, edit it, change its password. */
 @Service
 public class OrganisationUserSelfService {
@@ -32,13 +41,19 @@ public class OrganisationUserSelfService {
     private final AuthAuditService audit;
     private final WebhookOutbox authWebhookEmitter;
 
+    private final OrgStepEvents stepEvents;
+    private final NotifyChannelAvailability availability;
+
     public OrganisationUserSelfService(OrgUserAccess access, OrganisationUserRepository userRepository,
                                        OrganisationUserMapper userMapper,
                                        OrganisationUserFieldService userFieldService,
                                        OrganisationAuthConfigService authConfigService,
                                        OrganisationRefreshTokenService refreshTokenService,
                                        PasswordEncoder passwordEncoder, AuthAuditService audit,
-                                       WebhookOutbox authWebhookEmitter) {
+                                       WebhookOutbox authWebhookEmitter, OrgStepEvents stepEvents,
+                                       NotifyChannelAvailability availability) {
+        this.stepEvents = stepEvents;
+        this.availability = availability;
         this.access = access;
         this.userRepository = userRepository;
         this.userMapper = userMapper;
@@ -68,7 +83,9 @@ public class OrganisationUserSelfService {
             throw new InvalidCredentialsException();
         }
         authConfigService.setPassword(user, request.newPassword());
+        OrgStepEvents.Snapshot steps = OrgStepEvents.before(user);
         user.setTemporaryPassword(false);
+        stepEvents.after(user, steps);
         userRepository.save(user);
         // Invalidate all other sessions so stolen tokens can't ride on the password change.
         refreshTokenService.revokeAllForUser(user.getId());
@@ -76,6 +93,46 @@ public class OrganisationUserSelfService {
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_PASSWORD_CHANGED,
                 OrgUserInput.auditName(user), user.getOrganisation().getSlug(), user.getOrganisation().getId(), null);
         return user;
+    }
+
+    /**
+     * The user's own two-step sign-in: every password sign-in also asks for a
+     * code. Confirmed by the current password. Turning it on needs password
+     * sign-in and a verified email or phone the organisation can send codes
+     * to, so it cannot lock the user out; turning it off is always allowed.
+     */
+    @Transactional
+    public OrganisationUserResponse setTwoFactor(String platformSlug, Long organisationId, OrgActor requester,
+                                                 OrgTwoFactorRequest request) {
+        OrganisationUser user = access.own(platformSlug, organisationId, requester);
+        if (user.getPasswordHash() == null
+                || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new InvalidCredentialsException();
+        }
+        boolean enable = Boolean.TRUE.equals(request.enabled());
+        Organisation organisation = user.getOrganisation();
+        if (enable && !user.isTwoFactorEnabled()) {
+            if (!authConfigService.configOf(organisation).isPasswordEnabled()) {
+                throw new BadRequestException("Two-step sign-in protects password sign-in, which this organisation does not use");
+            }
+            Map<NotifyChannel, NotifyChannelBlock> blocks = availability.forOrganisation(organisation);
+            boolean reachable = (user.isEmailVerified() && NotifyChannelAvailability.canRequire(blocks, NotifyChannel.EMAIL))
+                    || (user.isPhoneVerified() && NotifyChannelAvailability.canRequire(blocks, NotifyChannel.SMS));
+            if (!reachable) {
+                throw new BadRequestException("Verify an email address or phone number this organisation can send codes to first");
+            }
+        }
+        if (user.isTwoFactorEnabled() != enable) {
+            user.setTwoFactorEnabled(enable);
+            user.bumpDataHash();
+            userRepository.save(user);
+            String event = enable ? AuthAuditService.ORG_TWO_FACTOR_ENABLED : AuthAuditService.ORG_TWO_FACTOR_DISABLED;
+            audit.logPersisted(enable ? LogLevel.INFO : LogLevel.WARN, LogCategory.SECURITY, event,
+                    OrgUserInput.auditName(user), organisation.getSlug(), organisation.getId(), null);
+            authWebhookEmitter.securityEvent(user, enable ? "USER_TWO_FACTOR_ENABLED" : "USER_TWO_FACTOR_DISABLED",
+                    "SELF");
+        }
+        return userMapper.toResponse(user, userFieldService.readMetadata(user.getId()));
     }
 
     /** Self-service partial profile update (any org user, regardless of

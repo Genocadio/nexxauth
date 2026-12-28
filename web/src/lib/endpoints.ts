@@ -14,6 +14,11 @@ export const endpoints = {
     me: `${API_BASE_URL}/auth/me`,
     changePassword: `${API_BASE_URL}/auth/me/password`,
     twoFactor: `${API_BASE_URL}/auth/me/two-factor`,
+    authenticator: `${API_BASE_URL}/auth/me/authenticator`,
+    authenticatorConfirm: `${API_BASE_URL}/auth/me/authenticator/confirm`,
+    authenticatorRemove: `${API_BASE_URL}/auth/me/authenticator/remove`,
+    recoveryCodes: `${API_BASE_URL}/auth/me/authenticator/recovery-codes`,
+    verifyAuthenticator: `${API_BASE_URL}/auth/authenticator/verify`,
     options: `${API_BASE_URL}/auth/options`,
     verifyEmail: `${API_BASE_URL}/auth/email-verification/verify`,
     resendEmailVerification: `${API_BASE_URL}/auth/email-verification/resend`,
@@ -71,6 +76,10 @@ export const endpoints = {
       delivery: (deliveryId: number) => `${base}/deliveries/${deliveryId}`,
       redeliver: (deliveryId: number) => `${base}/deliveries/${deliveryId}/redeliver`,
       test: `${base}/test`,
+      endpoints: `${base}/endpoints`,
+      events: `${base}/events`,
+      endpoint: (endpointId: number) => `${base}/endpoints/${endpointId}`,
+      endpointTest: (endpointId: number) => `${base}/endpoints/${endpointId}/test`,
     };
   },
 

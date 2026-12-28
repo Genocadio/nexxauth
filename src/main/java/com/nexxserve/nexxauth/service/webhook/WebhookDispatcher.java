@@ -50,11 +50,13 @@ public class WebhookDispatcher {
     private final WebhookSender sender;
     private final JobLock jobLock;
     private final OperationsMetrics metrics;
+    private final WebhookEndpointHealth endpointHealth;
     private final ExecutorService workers = Executors.newFixedThreadPool(PARALLEL_RECEIVERS,
             Thread.ofPlatform().name("webhook-sender-", 0).daemon().factory());
 
     public WebhookDispatcher(WebhookDeliveryRepository repository, WebhookSender sender, JobLock jobLock,
-                             OperationsMetrics metrics) {
+                             OperationsMetrics metrics, WebhookEndpointHealth endpointHealth) {
+        this.endpointHealth = endpointHealth;
         this.repository = repository;
         this.sender = sender;
         this.jobLock = jobLock;
@@ -77,15 +79,21 @@ public class WebhookDispatcher {
         List<WebhookDelivery> due = repository.findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(
                 WebhookStatus.PENDING, now, PageRequest.of(0, BATCH));
         Instant deadline = Instant.now().plus(ROUND_BUDGET);
-        Map<Long, List<WebhookDelivery>> byOrganisation = due.stream().collect(Collectors.groupingBy(
-                delivery -> delivery.getOrganisation().getId(), LinkedHashMap::new, Collectors.toList()));
-        List<Future<?>> rounds = byOrganisation.values().stream()
+        // One round per receiver: a slow or failing endpoint holds up only its own events.
+        Map<String, List<WebhookDelivery>> byReceiver = due.stream().collect(Collectors.groupingBy(
+                WebhookDispatcher::receiverOf, LinkedHashMap::new, Collectors.toList()));
+        List<Future<?>> rounds = byReceiver.values().stream()
                 .<Future<?>>map(deliveries -> workers.submit(() -> attemptInOrder(deliveries, now, deadline)))
                 .toList();
         for (Future<?> round : rounds) {
             await(round);
         }
         return due.size();
+    }
+
+    private static String receiverOf(WebhookDelivery delivery) {
+        return delivery.getEndpoint() != null ? "endpoint:" + delivery.getEndpoint().getId()
+                : "organisation:" + delivery.getOrganisation().getId();
     }
 
     /** One receiver's deliveries, oldest first, until one fails or the round runs out of time. */
@@ -133,6 +141,15 @@ public class WebhookDispatcher {
             repository.save(delivery);
         } catch (ObjectOptimisticLockingFailureException changed) {
             log.info("Webhook {} changed while being sent; keeping the newer state", delivery.getEventId());
+        }
+        // Only a real attempt counts: not one skipped because its endpoint was off or removed.
+        if (delivery.getEndpoint() != null && delivery.getEndpoint().isEnabled()) {
+            try {
+                endpointHealth.record(delivery.getEndpoint().getId(), error == null, now);
+            } catch (RuntimeException e) {
+                log.warn("Could not record the health of webhook endpoint {}: {}", delivery.getEndpoint().getId(),
+                        e.getMessage());
+            }
         }
         return error == null;
     }

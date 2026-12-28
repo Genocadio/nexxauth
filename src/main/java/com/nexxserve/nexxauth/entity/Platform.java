@@ -21,4 +21,8 @@ public class Platform extends BaseEntity {
 
     @Column(name = "slug", nullable = false, unique = true, length = 100)
     private String slug;
+
+    /** Set by the system owner: the platform's super users must sign in in two steps. */
+    @Column(name = "super_user_two_step_required", nullable = false)
+    private boolean superUserTwoStepRequired = false;
 }

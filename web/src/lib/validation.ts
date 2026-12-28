@@ -126,14 +126,6 @@ export const paymentReviewSchema = z.object({
   note: z.string().trim().min(1, "Say how it was settled").max(200, "At most 200 characters"),
 });
 
-/** The organisation's webhook receiver: an https URL, or empty to clear it. */
-export const webhookReceiverSchema = z.object({
-  webhookUrl: z.union([
-    z.literal(""),
-    z.url({ protocol: /^https$/, message: "Enter an https:// URL" }).max(500, "At most 500 characters"),
-  ]),
-});
-
 // ---------------------------------------------------------------------------
 // Organisation auth (org user portal)
 // ---------------------------------------------------------------------------

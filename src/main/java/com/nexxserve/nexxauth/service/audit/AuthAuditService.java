@@ -56,6 +56,12 @@ public class AuthAuditService {
     public static final String PLATFORM_SIGN_IN_CODE_CONFIRMED = "PLATFORM_SIGN_IN_CODE_CONFIRMED";
     public static final String PLATFORM_TWO_FACTOR_ENABLED = "PLATFORM_TWO_FACTOR_ENABLED";
     public static final String PLATFORM_TWO_FACTOR_DISABLED = "PLATFORM_TWO_FACTOR_DISABLED";
+    public static final String PLATFORM_AUTHENTICATOR_ADDED = "PLATFORM_AUTHENTICATOR_ADDED";
+    public static final String PLATFORM_AUTHENTICATOR_REMOVED = "PLATFORM_AUTHENTICATOR_REMOVED";
+    public static final String PLATFORM_AUTHENTICATOR_CONFIRMED = "PLATFORM_AUTHENTICATOR_CONFIRMED";
+    public static final String PLATFORM_AUTHENTICATOR_FAILED = "PLATFORM_AUTHENTICATOR_FAILED";
+    public static final String PLATFORM_RECOVERY_CODE_USED = "PLATFORM_RECOVERY_CODE_USED";
+    public static final String PLATFORM_RECOVERY_CODES_REPLACED = "PLATFORM_RECOVERY_CODES_REPLACED";
     /** A console session was refreshed from another IP than its last one. */
     public static final String PLATFORM_REFRESH_IP_CHANGED = "PLATFORM_REFRESH_IP_CHANGED";
     public static final String PLATFORM_LOGOUT = "PLATFORM_LOGOUT";
@@ -73,6 +79,7 @@ public class AuthAuditService {
     public static final String SYSTEM_OWNER_PASSWORD_RESET = "SYSTEM_OWNER_PASSWORD_RESET";
     public static final String SYSTEM_OWNER_PASSWORD_CHANGED = "SYSTEM_OWNER_PASSWORD_CHANGED";
     public static final String SYSTEM_SERVICE_CHANGED = "SYSTEM_SERVICE_CHANGED";
+    public static final String SYSTEM_SUPER_USER_TWO_STEP_CHANGED = "SYSTEM_SUPER_USER_TWO_STEP_CHANGED";
     public static final String SYSTEM_NOTIFY_CHANNEL_CHANGED = "SYSTEM_NOTIFY_CHANNEL_CHANGED";
     public static final String SYSTEM_PLATFORM_USER_CHANGED = "SYSTEM_PLATFORM_USER_CHANGED";
     public static final String SYSTEM_CLIENT_CHANGED = "SYSTEM_CLIENT_CHANGED";
@@ -105,6 +112,13 @@ public class AuthAuditService {
     public static final String ORG_CODE_TOKEN_MISSING = "ORG_CODE_TOKEN_MISSING";
     /** A session was refreshed from another IP than its last one. */
     public static final String ORG_REFRESH_IP_CHANGED = "ORG_REFRESH_IP_CHANGED";
+    public static final String ORG_REFRESH_BLOCKED = "ORG_REFRESH_BLOCKED";
+    public static final String WEBHOOK_ENDPOINT_ADDED = "WEBHOOK_ENDPOINT_ADDED";
+    public static final String WEBHOOK_ENDPOINT_CHANGED = "WEBHOOK_ENDPOINT_CHANGED";
+    public static final String WEBHOOK_ENDPOINT_REMOVED = "WEBHOOK_ENDPOINT_REMOVED";
+    public static final String WEBHOOK_ENDPOINT_AUTO_DISABLED = "WEBHOOK_ENDPOINT_AUTO_DISABLED";
+    public static final String ORG_TWO_FACTOR_ENABLED = "ORG_TWO_FACTOR_ENABLED";
+    public static final String ORG_TWO_FACTOR_DISABLED = "ORG_TWO_FACTOR_DISABLED";
     public static final String ORG_IDENTIFIER_VERIFIED = "ORG_IDENTIFIER_VERIFIED";
     public static final String ORG_PASSWORD_RESET = "ORG_PASSWORD_RESET";
     public static final String ORG_PASSWORD_RESET_FAILURE = "ORG_PASSWORD_RESET_FAILURE";

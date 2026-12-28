@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.service.orguser;
 
+import com.nexxserve.nexxauth.service.orgauth.OrgStepEvents;
 import com.nexxserve.nexxauth.entity.NotifyChannel;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.service.notify.NotifyChannelAvailability;
@@ -51,6 +52,8 @@ public class OrganisationUserAddressService {
     private final OrgVerificationCodes codes;
     private final NotifyChannelAvailability availability;
 
+    private final OrgStepEvents stepEvents;
+
     public OrganisationUserAddressService(OrgUserAccess access, OrganisationUserRepository userRepository,
                                           OrganisationUserEmailRepository emailRepository,
                                           OrganisationUserPhoneRepository phoneRepository,
@@ -58,7 +61,8 @@ public class OrganisationUserAddressService {
                                           OrganisationUserFieldService userFieldService,
                                           OrganisationVerificationService verificationService,
                                           AuthAuditService audit, OrgVerificationCodes codes,
-                                          NotifyChannelAvailability availability) {
+                                          NotifyChannelAvailability availability, OrgStepEvents stepEvents) {
+        this.stepEvents = stepEvents;
         this.codes = codes;
         this.availability = availability;
         this.access = access;
@@ -281,11 +285,13 @@ public class OrganisationUserAddressService {
         }
         // A forced "verify at next login" is satisfied once the address is proven,
         // so clear it rather than challenging the user for a no-op.
+        OrgStepEvents.Snapshot steps = OrgStepEvents.before(user);
         if (verified && email) {
             user.setRequireEmailVerificationAtNextLogin(false);
         } else if (verified) {
             user.setRequirePhoneVerificationAtNextLogin(false);
         }
+        stepEvents.after(user, steps);
         user.bumpDataHash();
         OrganisationUser saved = userRepository.save(user);
         audit.logPersisted(verified ? LogLevel.WARN : LogLevel.INFO, LogCategory.SECURITY,

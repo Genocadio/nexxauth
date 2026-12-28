@@ -69,6 +69,8 @@ export const systemApi = {
     call<PlatformServices>("PUT", `/platforms/${encodeURIComponent(slug)}/services/${service}`, { enabled }),
   setChannelAccess: (slug: string, channel: NotifyChannel, allowed: boolean) =>
     call<PlatformServices>("PUT", `/platforms/${encodeURIComponent(slug)}/notify-channels/${channel}`, { allowed }),
+  setSuperUserTwoStep: (slug: string, required: boolean) =>
+    call<SystemPlatformDetail>("PUT", `/platforms/${encodeURIComponent(slug)}/super-user-two-step`, { enabled: required }),
   setMemberEnabled: (slug: string, userId: number, enabled: boolean) =>
     call<void>("PUT", `/platforms/${encodeURIComponent(slug)}/members/${userId}`, { enabled }),
   setClientEnabled: (slug: string, orgId: number, clientId: number, enabled: boolean) =>

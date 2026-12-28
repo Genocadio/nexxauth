@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { AuthenticatorCodeStep } from "@/components/auth/authenticator-code-step";
 import { EmailCodeStep } from "@/components/auth/email-code-step";
 import { InviteeProgress } from "@/components/setup/journey-progress";
 import { isInvitationReturn } from "@/lib/setup-journey";
@@ -16,7 +17,7 @@ import { safeNextPath, usePlatformAuthOptions, usePlatformLogin } from "@/hooks/
 import { useForm } from "@/hooks/use-form";
 import { loginSchema } from "@/lib/validation";
 import { selectPlatformSession, useAppSelector } from "@/store/store";
-import type { EmailVerificationPending } from "@/types/api";
+import type { AuthenticatorChallenge, EmailVerificationPending } from "@/types/api";
 
 export default function LoginPage() {
   return (
@@ -31,7 +32,8 @@ function LoginForm() {
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
   const [pending, setPending] = useState<EmailVerificationPending | null>(null);
-  const login = usePlatformLogin(next, setPending);
+  const [challenge, setChallenge] = useState<AuthenticatorChallenge | null>(null);
+  const login = usePlatformLogin(next, setPending, setChallenge);
   // "Forgot password?" is offered only while NexxNotify can email the reset code.
   const options = usePlatformAuthOptions();
   const router = useRouter();
@@ -45,6 +47,18 @@ function LoginForm() {
   }, [mounted, session, router, next]);
 
   if (!mounted || session) return null;
+
+  if (challenge) {
+    return (
+      <AuthShell
+        progress={isInvitationReturn(next) ? <InviteeProgress current="Account" /> : undefined}
+        title="Two-step sign-in"
+        subtitle="Your password was right. One more step."
+      >
+        <AuthenticatorCodeStep challenge={challenge} next={next} onBack={() => setChallenge(null)} />
+      </AuthShell>
+    );
+  }
 
   if (pending) {
     return (

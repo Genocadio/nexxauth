@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
  *                    A sent sign-in code goes back to {@code /auth/login} as
  *                    {@code {"verificationCode": "..."}}
  * @param dismissible whether {@code POST /users/me/steps/{action}/dismiss} may hide it
+ * @param message     a sentence to show the user, saying what to do (English)
  */
 public record OrgAuthStep(
         OrgUserAction action,
@@ -34,8 +35,53 @@ public record OrgAuthStep(
         @Nullable Target target,
         boolean codeSent,
         Endpoint start,
-        boolean dismissible
+        boolean dismissible,
+        String message
 ) {
+
+    /** A step whose {@code message} is written from its other parts. */
+    public OrgAuthStep(OrgUserAction action, Level level, Reason reason, @Nullable Instant deadline,
+                       @Nullable Target target, boolean codeSent, Endpoint start, boolean dismissible) {
+        this(action, level, reason, deadline, target, codeSent, start, dismissible,
+                messageOf(action, level, reason, deadline, target, codeSent));
+    }
+
+    /** True when the step stops a session: no tokens until it is done. */
+    public boolean blocking() {
+        return level == Level.REQUIRED;
+    }
+
+    static String messageOf(OrgUserAction action, Level level, Reason reason, @Nullable Instant deadline,
+                            @Nullable Target target, boolean codeSent) {
+        String address = target != null && target.masked() != null ? " " + target.masked() : "";
+        String by = deadline != null
+                ? " by " + java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
+                        .withZone(java.time.ZoneOffset.UTC).format(deadline)
+                        + "; after that you will need to before you can sign in"
+                : "";
+        return switch (action) {
+            case OTP_NEEDED -> "Enter the sign-in code we sent to" + (address.isEmpty() ? " you" : address) + ".";
+            case CHANGE_PASSWORD -> "Your password is temporary. Choose a new one to continue.";
+            case UPDATE_PROFILE -> "Complete your profile: some required details are missing.";
+            case VERIFY_EMAIL, VERIFY_PHONE -> {
+                String what = action == OrgUserAction.VERIFY_EMAIL ? "email address" : "phone number";
+                if (codeSent) {
+                    yield "Enter the code we sent to verify your " + what + address + ".";
+                }
+                yield switch (level) {
+                    case REQUIRED -> "Verify your " + what + address + " to continue.";
+                    case REQUIRED_SOON -> "Verify your " + what + address + by + ".";
+                    case RECOMMENDED -> "Verify your " + what + address + " so you can use it to recover your account.";
+                };
+            }
+            case ADD_EMAIL -> reason == Reason.NEW_SIGN_IN_METHOD
+                    ? "Add an email address so you can sign in with a code."
+                    : "Add an email address so you can recover your account.";
+            case ADD_PHONE -> reason == Reason.NEW_SIGN_IN_METHOD
+                    ? "Add a phone number so you can sign in with a text message code."
+                    : "Add a phone number so you can recover your account.";
+        };
+    }
 
     public enum Level { REQUIRED, REQUIRED_SOON, RECOMMENDED }
 

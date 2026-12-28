@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.service.verification;
 
+import com.nexxserve.nexxauth.service.orgauth.OrgStepEvents;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.service.organisation.OrganisationAuthConfigService;
 import com.nexxserve.nexxauth.dto.request.VerificationRequest;
@@ -55,11 +56,14 @@ public class OrganisationVerificationService {
     private final OrgJwtService orgJwtService;
     private final AuthAuditService audit;
 
+    private final OrgStepEvents stepEvents;
+
     public OrganisationVerificationService(OrgVerificationCodes codes,
                                            OrganisationUserRepository userRepository,
                                            OrganisationVerificationTokenRepository tokenRepository,
                                            OrganisationAuthConfigService authConfigService,
-                                           OrgJwtService orgJwtService, AuthAuditService audit) {
+                                           OrgJwtService orgJwtService, AuthAuditService audit, OrgStepEvents stepEvents) {
+        this.stepEvents = stepEvents;
         this.codes = codes;
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
@@ -383,6 +387,7 @@ public class OrganisationVerificationService {
     }
 
     private void markVerified(OrganisationUser user, VerificationPurpose purpose, String identifier, Instant now) {
+        OrgStepEvents.Snapshot steps = OrgStepEvents.before(user);
         if (purpose == VerificationPurpose.EMAIL_VERIFICATION) {
             user.getEmails().stream()
                     .filter(e -> e.getEmail().equalsIgnoreCase(identifier))
@@ -400,6 +405,7 @@ public class OrganisationVerificationService {
                 user.setRequirePhoneVerificationAtNextLogin(false);
             }
         }
+        stepEvents.after(user, steps);
         user.bumpDataHash();
         userRepository.save(user);
     }

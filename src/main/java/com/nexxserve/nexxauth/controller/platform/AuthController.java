@@ -1,5 +1,10 @@
 package com.nexxserve.nexxauth.controller.platform;
 
+import com.nexxserve.nexxauth.dto.request.AuthenticatorCodeRequest;
+import com.nexxserve.nexxauth.dto.request.AuthenticatorSignInRequest;
+import com.nexxserve.nexxauth.dto.request.CurrentPasswordRequest;
+import com.nexxserve.nexxauth.dto.response.AuthenticatorSetupResponse;
+import com.nexxserve.nexxauth.dto.response.RecoveryCodesResponse;
 import com.nexxserve.nexxauth.dto.request.EmailVerificationCodeRequest;
 import com.nexxserve.nexxauth.dto.request.EmailVerificationResendRequest;
 import com.nexxserve.nexxauth.dto.request.PlatformPasswordResetConfirmRequest;
@@ -84,6 +89,11 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/authenticator/verify")
+    public AuthResponse verifyAuthenticator(@Valid @RequestBody AuthenticatorSignInRequest request) {
+        return authService.verifyAuthenticator(request);
+    }
+
     @PostMapping("/refresh")
     public AuthResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return authService.refresh(request.refreshToken());
@@ -112,6 +122,31 @@ public class AuthController {
     public PlatformUserResponse setTwoFactor(@AuthenticationPrincipal AuthenticatedUser requester,
                                              @Valid @RequestBody PlatformTwoFactorRequest request) {
         return authService.setTwoFactor(requester, request);
+    }
+
+    @PostMapping("/me/authenticator")
+    public AuthenticatorSetupResponse setUpAuthenticator(@AuthenticationPrincipal AuthenticatedUser requester,
+                                                         @Valid @RequestBody CurrentPasswordRequest request) {
+        return authService.setUpAuthenticator(requester, request);
+    }
+
+    @PostMapping("/me/authenticator/confirm")
+    public RecoveryCodesResponse confirmAuthenticator(@AuthenticationPrincipal AuthenticatedUser requester,
+                                                      @Valid @RequestBody AuthenticatorCodeRequest request) {
+        return authService.confirmAuthenticator(requester, request);
+    }
+
+    @PostMapping("/me/authenticator/recovery-codes")
+    public RecoveryCodesResponse replaceRecoveryCodes(@AuthenticationPrincipal AuthenticatedUser requester,
+                                                      @Valid @RequestBody CurrentPasswordRequest request) {
+        return authService.replaceRecoveryCodes(requester, request);
+    }
+
+    /** A body on DELETE: the current password confirms it. */
+    @PostMapping("/me/authenticator/remove")
+    public PlatformUserResponse removeAuthenticator(@AuthenticationPrincipal AuthenticatedUser requester,
+                                                    @Valid @RequestBody CurrentPasswordRequest request) {
+        return authService.removeAuthenticator(requester, request);
     }
 
     @PostMapping("/me/password")

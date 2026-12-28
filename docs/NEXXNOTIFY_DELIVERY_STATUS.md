@@ -131,6 +131,6 @@ latest status per result:
 - Records the status on the notification. Tenants read it with
   `GET /{slug}/organisations/{id}/notifications`; `completedAt` says when it
   became final.
-- Sends the tenant's own webhook receiver `NOTIFICATION_DELIVERED` or
+- Sends the tenant's webhook endpoints subscribed to `NOTIFICATIONS` `NOTIFICATION_DELIVERED` or
   `NOTIFICATION_FAILED`, with `failureCode` and `failureReason` in nexxauth's
   words, so a tenant can offer another channel when an SMS does not arrive.

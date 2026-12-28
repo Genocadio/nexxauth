@@ -15,9 +15,15 @@ import {
 import { useAppDispatch, useAppSelector, selectPlatformSession } from "@/store/store";
 import { getErrorMessage } from "@/types/errors";
 import { queryKeys } from "@/lib/query-keys";
-import type { AuthResponse, EmailVerificationPending, PlatformSignInResponse } from "@/types/api";
+import type {
+  AuthResponse,
+  AuthenticatorChallenge,
+  EmailVerificationPending,
+  PlatformSignInResponse,
+} from "@/types/api";
 import type {
   CreatePlatformRequest,
+  AuthenticatorSignInRequest,
   EmailVerificationCodeRequest,
   LoginRequest,
   RegisterRequest,
@@ -72,13 +78,18 @@ function useStartSession(next?: string) {
  * send email) gets no session yet: {@code onVerify} receives the pending
  * verification, finished with {@link useVerifyEmail}.
  */
-export function usePlatformLogin(next?: string, onVerify?: (pending: EmailVerificationPending) => void) {
+export function usePlatformLogin(
+  next?: string,
+  onVerify?: (pending: EmailVerificationPending) => void,
+  onAuthenticator?: (challenge: AuthenticatorChallenge) => void,
+) {
   const start = useStartSession(next);
   return useMutation({
     mutationFn: (body: LoginRequest) => authApi.login(body),
     onSuccess: (data) => {
       const session = sessionOf(data);
       if (session) start(session, `Welcome back, ${session.user.firstName}`);
+      else if (data.authenticator) onAuthenticator?.(data.authenticator);
       else if (data.emailVerification) onVerify?.(data.emailVerification);
     },
     // Errors are shown inline by the login form — no duplicate toast.
@@ -105,6 +116,16 @@ export function useVerifyEmail(next?: string) {
   return useMutation({
     mutationFn: (body: EmailVerificationCodeRequest) => authApi.verifyEmail(body),
     onSuccess: (data) => start(data, "Email verified"),
+    // Errors are shown inline by the code form.
+  });
+}
+
+/** Finishes a sign-in with the authenticator app's code (or a recovery code). */
+export function useVerifyAuthenticator(next?: string) {
+  const start = useStartSession(next);
+  return useMutation({
+    mutationFn: (body: AuthenticatorSignInRequest) => authApi.verifyAuthenticator(body),
+    onSuccess: (data) => start(data, `Welcome back, ${data.user.firstName}`),
     // Errors are shown inline by the code form.
   });
 }

@@ -49,6 +49,15 @@ public class WebhookDelivery extends BaseEntity {
     @Column(name = "shared_receiver_allowed", nullable = false)
     private boolean sharedReceiverAllowed;
 
+    /** The endpoint it goes to; null once that endpoint is removed, and for the shared receiver. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "endpoint_id")
+    private WebhookEndpoint endpoint;
+
+    /** It goes to the deployment-wide receiver: the organisation had no endpoint for it. */
+    @Column(name = "to_shared_receiver", nullable = false)
+    private boolean toSharedReceiver;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private WebhookStatus status = WebhookStatus.PENDING;

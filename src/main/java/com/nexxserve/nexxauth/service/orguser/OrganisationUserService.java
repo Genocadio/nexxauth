@@ -1,6 +1,7 @@
 package com.nexxserve.nexxauth.service.orguser;
 
 import java.util.HashSet;
+import com.nexxserve.nexxauth.service.orgauth.OrgStepEvents;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.service.webhook.WebhookOutbox;
 import com.nexxserve.nexxauth.service.organisation.OrganisationAuthConfigService;
@@ -20,6 +21,7 @@ import com.nexxserve.nexxauth.repository.OrganisationRoleRepository;
 import com.nexxserve.nexxauth.repository.OrganisationUserRepository;
 import com.nexxserve.nexxauth.security.OrgActor;
 import com.nexxserve.nexxauth.entity.UserLoginMethod;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +49,8 @@ public class OrganisationUserService {
     private final AuthAuditService audit;
     private final WebhookOutbox authWebhookEmitter;
 
+    private final OrgStepEvents stepEvents;
+
     public OrganisationUserService(OrgUserAccess access, OrgIdentifierRules identifierRules,
                                    OrganisationUserRepository userRepository,
                                    OrganisationRoleRepository roleRepository,
@@ -55,7 +59,8 @@ public class OrganisationUserService {
                                    OrganisationRefreshTokenService refreshTokenService,
                                    OrganisationUserFieldService userFieldService,
                                    AuthAuditService audit,
-                                   WebhookOutbox authWebhookEmitter) {
+                                   WebhookOutbox authWebhookEmitter, OrgStepEvents stepEvents) {
+        this.stepEvents = stepEvents;
         this.access = access;
         this.identifierRules = identifierRules;
         this.userRepository = userRepository;
@@ -163,6 +168,7 @@ public class OrganisationUserService {
         boolean revoked = applyEnabled(organisation, user, request.enabled());
         revoked |= applyCredentials(organisation, user, request);
         revoked |= applySignInRequirements(user, request);
+        applyTwoFactor(organisation, user, request.twoFactorEnabled());
         if (request.metadata() != null) {
             userFieldService.setMetadata(user, request.metadata());
         }
@@ -283,6 +289,17 @@ public class OrganisationUserService {
      * session so the next sign-in goes through it. */
     private boolean applySignInRequirements(OrganisationUser user, UpdateOrganisationUserRequest request) {
         boolean revoked = false;
+        OrgStepEvents.Snapshot steps = OrgStepEvents.before(user);
+        try {
+            revoked = applyRequirements(user, request);
+        } finally {
+            stepEvents.after(user, steps);
+        }
+        return revoked;
+    }
+
+    private boolean applyRequirements(OrganisationUser user, UpdateOrganisationUserRequest request) {
+        boolean revoked = false;
         if (request.temporaryPassword() != null) {
             user.setTemporaryPassword(request.temporaryPassword());
             revoked = request.temporaryPassword() && revokeSessions(user);
@@ -298,6 +315,20 @@ public class OrganisationUserService {
             revoked |= request.requirePhoneVerificationAtNextLogin() && revokeSessions(user);
         }
         return revoked;
+    }
+
+    /** An administrator may turn a user's two-step sign-in off, never on: that is the user's choice. */
+    private void applyTwoFactor(Organisation organisation, OrganisationUser user, @Nullable Boolean enabled) {
+        if (enabled == null || enabled == user.isTwoFactorEnabled()) {
+            return;
+        }
+        if (enabled) {
+            throw new BadRequestException("Only the user can turn on two-step sign-in");
+        }
+        user.setTwoFactorEnabled(false);
+        audit.logPersisted(LogLevel.WARN, LogCategory.SECURITY, AuthAuditService.ORG_TWO_FACTOR_DISABLED,
+                OrgUserInput.auditName(user), organisation.getSlug(), organisation.getId(), "by=administrator");
+        authWebhookEmitter.securityEvent(user, "USER_TWO_FACTOR_DISABLED", "ADMIN");
     }
 
     /** Ends every session of the user; always true, for the callers' bookkeeping. */

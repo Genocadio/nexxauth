@@ -5,6 +5,7 @@ import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.dto.request.AddUserEmailRequest;
 import com.nexxserve.nexxauth.dto.request.AddUserPhoneRequest;
 import com.nexxserve.nexxauth.dto.request.ChangePasswordRequest;
+import com.nexxserve.nexxauth.dto.request.OrgTwoFactorRequest;
 import com.nexxserve.nexxauth.dto.request.CreateOrganisationUserRequest;
 import com.nexxserve.nexxauth.dto.request.DeleteOwnAccountRequest;
 import com.nexxserve.nexxauth.dto.request.DismissStepRequest;
@@ -144,6 +145,14 @@ public class OrganisationUserController {
         return authService.continueAfterStep(user, clientId, authHeader, RequestInfo.of(httpRequest))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** The user's own two-step sign-in: a code at every password sign-in. The current password confirms it. */
+    @PutMapping("/me/two-factor")
+    public OrganisationUserResponse setTwoFactor(@PathVariable String slug, @PathVariable Long organisationId,
+                                                 @AuthenticationPrincipal OrgActor requester,
+                                                 @Valid @RequestBody OrgTwoFactorRequest request) {
+        return selfService.setTwoFactor(slug, organisationId, requester, request);
     }
 
     /** What the signed-in user should still do, as a sign-in would answer now. */

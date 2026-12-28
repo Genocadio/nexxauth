@@ -55,6 +55,9 @@ export async function GET(request: NextRequest) {
       // cookies. Any other failure is transient and keeps them.
       return rotated.status === 401 ? unauthenticated() : transient();
     }
+    // A required step is open (a temporary password, a verification past its
+    // deadline): no session until it is done. Signing in again shows the step.
+    if (rotated.data.status !== "AUTHENTICATED") return unauthenticated();
 
     const retry = await serverOrgMe(platformSlug, organisationId, rotated.data.accessToken);
     if (retry.ok) {

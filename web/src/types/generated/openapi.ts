@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/{slug}/organisations/{organisationId}/users/me/two-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setTwoFactor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/{slug}/organisations/{organisationId}/users/me/phones/{phoneId}/primary": {
         parameters: {
             query?: never;
@@ -180,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/platforms/{slug}/super-user-two-step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setSuperUserTwoStep"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/platforms/{slug}/services/{service}": {
         parameters: {
             query?: never;
@@ -252,7 +284,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["setTwoFactor"];
+        put: operations["setTwoFactor_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -763,9 +795,53 @@ export interface paths {
         put?: never;
         /**
          * Send a test event
-         * @description Posts a WEBHOOK_TEST event to your receiver to check its URL and signature checks. Who may call: your SERVER client given WEBHOOKS, or a platform super user.
+         * @description Posts a WEBHOOK_TEST event to each turned-on endpoint to check its URL and signature checks. Who may call: your SERVER client given WEBHOOKS, or a platform super user.
          */
         post: operations["test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{platformSlug}/organisations/{organisationId}/webhooks/endpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List webhook endpoints
+         * @description Oldest first, with the limits: at most 5 endpoints, each event group sent to at most 2. Who may call: your SERVER client given WEBHOOKS, or any platform member.
+         */
+        get: operations["listEndpoints"];
+        put?: never;
+        /**
+         * Add a webhook endpoint
+         * @description An https URL at a public address and the event groups it gets. 400 past 5 endpoints, or when a group already goes to 2; 409 for a URL already used. Who may call: a platform super user, in the console only.
+         */
+        post: operations["addEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{platformSlug}/organisations/{organisationId}/webhooks/endpoints/{endpointId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test event to one endpoint
+         * @description Even a turned-off one. Who may call: your SERVER client given WEBHOOKS, or a platform super user.
+         */
+        post: operations["testEndpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1108,6 +1184,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/me/authenticator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["setUpAuthenticator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/authenticator/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["removeAuthenticator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/authenticator/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["replaceRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/authenticator/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmAuthenticator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -1166,6 +1306,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["resendEmailVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/authenticator/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["verifyAuthenticator"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1374,6 +1530,30 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["changeRole"];
+        trace?: never;
+    };
+    "/{platformSlug}/organisations/{organisationId}/webhooks/endpoints/{endpointId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a webhook endpoint
+         * @description Its pending deliveries end; past ones stay in the delivery list. Who may call: a platform super user, in the console only.
+         */
+        delete: operations["removeEndpoint"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a webhook endpoint
+         * @description Only the parts sent change. Turning it off ends its pending deliveries (they can be sent again later). Who may call: a platform super user, in the console only.
+         */
+        patch: operations["updateEndpoint"];
         trace?: never;
     };
     "/auth/me": {
@@ -1736,6 +1916,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/{platformSlug}/organisations/{organisationId}/webhooks/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List webhook events
+         * @description Every event, its group and the fields of its data, with the body version. Who may call: your SERVER client given WEBHOOKS, or any platform member.
+         */
+        get: operations["events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/{platformSlug}/organisations/{organisationId}/webhooks/deliveries": {
         parameters: {
             query?: never;
@@ -1745,7 +1945,7 @@ export interface paths {
         };
         /**
          * List webhook deliveries
-         * @description Newest first, optionally only one status. Who may call: your SERVER client given WEBHOOKS, or any platform member.
+         * @description Newest first, optionally only one status or one endpoint. Who may call: your SERVER client given WEBHOOKS, or any platform member.
          */
         get: operations["list_11"];
         put?: never;
@@ -1807,7 +2007,7 @@ export interface paths {
          * A payment's history
          * @description Every status it reached, oldest first, with its source and message. Who may call: your SERVER client given PAYMENTS, or any platform member.
          */
-        get: operations["events"];
+        get: operations["events_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2237,6 +2437,7 @@ export interface components {
             phones: components["schemas"]["OrganisationUserPhoneResponse"][];
             requireEmailVerificationAtNextLogin: boolean;
             requirePhoneVerificationAtNextLogin: boolean;
+            twoFactorEnabled: boolean;
             authTypes: ("PASSWORD" | "OTP" | "PASSWORDLESS" | "VERIFY")[];
             roles: string[];
             /** Format: date-time */
@@ -2244,6 +2445,10 @@ export interface components {
             metadata: {
                 [key: string]: string;
             } | null;
+        };
+        OrgTwoFactorRequest: {
+            enabled: boolean;
+            currentPassword: string;
         };
         UpdateOrganisationTemplatesRequest: {
             emailSubject?: string;
@@ -2320,6 +2525,58 @@ export interface components {
                 [key: string]: string;
             };
         };
+        SystemClientSummary: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @enum {string} */
+            type: "WEB" | "ANDROID" | "IOS" | "SERVER";
+            enabled: boolean;
+        };
+        SystemOrganisationSummary: {
+            /** Format: int64 */
+            id: number;
+            slug: string;
+            name: string;
+            /** Format: int64 */
+            users: number;
+            clients: components["schemas"]["SystemClientSummary"][];
+        };
+        SystemPlatformDetail: {
+            summary: components["schemas"]["SystemPlatformSummary"];
+            services: components["schemas"]["PlatformServicesResponse"];
+            members: components["schemas"]["SystemPlatformMember"][];
+            organisations: components["schemas"]["SystemOrganisationSummary"][];
+            superUserTwoStepRequired: boolean;
+        };
+        SystemPlatformMember: {
+            /** Format: int64 */
+            userId: number;
+            email: string;
+            firstName: string | null;
+            lastName: string | null;
+            /** @enum {string} */
+            role: "SUPER_USER" | "READ_ONLY";
+            enabled: boolean;
+            /** @enum {string} */
+            twoStep: "NONE" | "EMAIL" | "AUTHENTICATOR";
+        };
+        SystemPlatformSummary: {
+            slug: string;
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            organisations: number;
+            /** Format: int64 */
+            members: number;
+            /** Format: int64 */
+            organisationUsers: number;
+            /** Format: int64 */
+            clients: number;
+            nexxnotifyEnabled: boolean;
+            nexxpayEnabled: boolean;
+        };
         ChannelAccessRequest: {
             allowed: boolean;
         };
@@ -2347,6 +2604,10 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             twoFactorEnabled: boolean;
+            authenticatorEnabled: boolean;
+            /** Format: int32 */
+            recoveryCodesLeft: number;
+            twoStepRequired: boolean;
         };
         CreateOrganisationRequest: {
             name: string;
@@ -2370,7 +2631,6 @@ export interface components {
             useEmailAsUsername: boolean;
             /** Format: date-time */
             createdAt: string;
-            webhookUrl: string | null;
         };
         CreateOrganisationUserRequest: {
             firstName: string;
@@ -2449,6 +2709,7 @@ export interface components {
             codeSent: boolean;
             start: components["schemas"]["Endpoint"];
             dismissible: boolean;
+            message: string;
         };
         Target: {
             /** @enum {string} */
@@ -2721,6 +2982,9 @@ export interface components {
             id: number;
             eventId: string;
             event: string;
+            /** Format: int64 */
+            endpointId: number | null;
+            receiver: string;
             /** @enum {string} */
             status: "PENDING" | "DELIVERED" | "FAILED";
             /** Format: int32 */
@@ -2735,6 +2999,25 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             payload: string | null;
+        };
+        WebhookEndpointRequest: {
+            name?: string;
+            url?: string;
+            groups?: ("USERS" | "STEPS" | "PAYMENTS" | "NOTIFICATIONS")[];
+            enabled?: boolean;
+        };
+        WebhookEndpointResponse: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            url: string;
+            groups: ("USERS" | "STEPS" | "PAYMENTS" | "NOTIFICATIONS")[];
+            enabled: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            failingSince: string | null;
+            disabledReason: string | null;
         };
         CreatePaymentRequest: {
             /**
@@ -2872,6 +3155,11 @@ export interface components {
             password: string;
             phone?: string;
         };
+        AuthenticatorChallenge: {
+            ticket: string;
+            /** Format: int64 */
+            expiresInSeconds: number;
+        };
         EmailVerificationPending: {
             ticket: string;
             maskedEmail: string;
@@ -2890,6 +3178,7 @@ export interface components {
             expiresInSeconds: number;
             user: components["schemas"]["PlatformUserResponse"] | null;
             emailVerification: components["schemas"]["EmailVerificationPending"] | null;
+            authenticator: components["schemas"]["AuthenticatorChallenge"] | null;
         };
         AuthResponse: {
             accessToken: string;
@@ -2909,6 +3198,19 @@ export interface components {
             code: string;
             newPassword: string;
         };
+        CurrentPasswordRequest: {
+            currentPassword: string;
+        };
+        AuthenticatorSetupResponse: {
+            secret: string;
+            otpauthUri: string;
+        };
+        RecoveryCodesResponse: {
+            codes: string[];
+        };
+        AuthenticatorCodeRequest: {
+            code: string;
+        };
         LoginRequest: {
             /** Format: email */
             email: string;
@@ -2920,6 +3222,10 @@ export interface components {
         };
         EmailVerificationResendRequest: {
             ticket: string;
+        };
+        AuthenticatorSignInRequest: {
+            ticket: string;
+            code: string;
         };
         UpdateOrganisationRequest: {
             name?: string;
@@ -2934,7 +3240,6 @@ export interface components {
             phoneCanLogin?: boolean;
             /** Format: int32 */
             onboardingStep?: number;
-            webhookUrl?: string;
         };
         UpdateOrganisationUserRequest: {
             firstName?: string;
@@ -2951,6 +3256,7 @@ export interface components {
             temporaryPassword?: boolean;
             requireEmailVerificationAtNextLogin?: boolean;
             requirePhoneVerificationAtNextLogin?: boolean;
+            twoFactorEnabled?: boolean;
             metadata?: {
                 [key: string]: string;
             };
@@ -3396,6 +3702,31 @@ export interface components {
             configured: boolean;
             available: boolean;
         };
+        Event: {
+            event: string;
+            /** @enum {string|null} */
+            group: "USERS" | "STEPS" | "PAYMENTS" | "NOTIFICATIONS" | null;
+            description: string;
+            data: components["schemas"]["Field"][];
+        };
+        Field: {
+            name: string;
+            type: string;
+            optional: boolean;
+            description: string;
+        };
+        WebhookEventsResponse: {
+            /** Format: int32 */
+            version: number;
+            events: components["schemas"]["Event"][];
+        };
+        WebhookEndpointsResponse: {
+            endpoints: components["schemas"]["WebhookEndpointResponse"][];
+            /** Format: int32 */
+            maxEndpoints: number;
+            /** Format: int32 */
+            maxPerGroup: number;
+        };
         PageResponseWebhookDeliveryResponse: {
             content: components["schemas"]["WebhookDeliveryResponse"][];
             page: components["schemas"]["PageInfo"];
@@ -3446,55 +3777,6 @@ export interface components {
             sandbox: boolean;
             currencies: string[];
             methods: components["schemas"]["OrganisationPaymentMethodResponse"][];
-        };
-        SystemPlatformSummary: {
-            slug: string;
-            name: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: int64 */
-            organisations: number;
-            /** Format: int64 */
-            members: number;
-            /** Format: int64 */
-            organisationUsers: number;
-            /** Format: int64 */
-            clients: number;
-            nexxnotifyEnabled: boolean;
-            nexxpayEnabled: boolean;
-        };
-        SystemClientSummary: {
-            /** Format: int64 */
-            id: number;
-            name: string;
-            /** @enum {string} */
-            type: "WEB" | "ANDROID" | "IOS" | "SERVER";
-            enabled: boolean;
-        };
-        SystemOrganisationSummary: {
-            /** Format: int64 */
-            id: number;
-            slug: string;
-            name: string;
-            /** Format: int64 */
-            users: number;
-            clients: components["schemas"]["SystemClientSummary"][];
-        };
-        SystemPlatformDetail: {
-            summary: components["schemas"]["SystemPlatformSummary"];
-            services: components["schemas"]["PlatformServicesResponse"];
-            members: components["schemas"]["SystemPlatformMember"][];
-            organisations: components["schemas"]["SystemOrganisationSummary"][];
-        };
-        SystemPlatformMember: {
-            /** Format: int64 */
-            userId: number;
-            email: string;
-            firstName: string | null;
-            lastName: string | null;
-            /** @enum {string} */
-            role: "SUPER_USER" | "READ_ONLY";
-            enabled: boolean;
         };
         SystemOverviewResponse: {
             /** Format: int64 */
@@ -3612,6 +3894,69 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrganisationUserResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                organisationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgTwoFactorRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -4344,6 +4689,68 @@ export interface operations {
             };
         };
     };
+    setSuperUserTwoStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SystemPlatformDetail"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     setService: {
         parameters: {
             query?: never;
@@ -4593,7 +5000,7 @@ export interface operations {
             };
         };
     };
-    setTwoFactor: {
+    setTwoFactor_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -7013,8 +7420,199 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The organisation has no webhook receiver set */
+            /** @description The organisation has no turned-on webhook endpoint */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many test events; see `Retry-After` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listEndpoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platformSlug: string;
+                organisationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WebhookEndpointsResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    addEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platformSlug: string;
+                organisationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookEndpointRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WebhookEndpointResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    testEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platformSlug: string;
+                organisationId: number;
+                endpointId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued; the dispatcher sends it within seconds */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WebhookDeliveryResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8350,6 +8948,246 @@ export interface operations {
             };
         };
     };
+    setUpAuthenticator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuthenticatorSetupResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeAuthenticator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformUserResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    replaceRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecoveryCodesResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirmAuthenticator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthenticatorCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecoveryCodesResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     logout_1: {
         parameters: {
             query?: never;
@@ -8548,6 +9386,66 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EmailVerificationPending"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    verifyAuthenticator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthenticatorSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuthResponse"];
                 };
             };
             /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
@@ -10297,6 +11195,128 @@ export interface operations {
             };
         };
     };
+    removeEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platformSlug: string;
+                organisationId: number;
+                endpointId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platformSlug: string;
+                organisationId: number;
+                endpointId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookEndpointRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WebhookEndpointResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     me_1: {
         parameters: {
             query?: never;
@@ -11729,10 +12749,70 @@ export interface operations {
             };
         };
     };
+    events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platformSlug: string;
+                organisationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WebhookEventsResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_11: {
         parameters: {
             query?: {
                 status?: "PENDING" | "DELIVERED" | "FAILED";
+                endpointId?: number;
                 page?: number;
                 size?: number;
             };
@@ -11912,7 +12992,7 @@ export interface operations {
             };
         };
     };
-    events: {
+    events_1: {
         parameters: {
             query?: never;
             header?: never;

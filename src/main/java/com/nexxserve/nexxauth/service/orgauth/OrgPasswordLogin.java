@@ -115,10 +115,14 @@ class OrgPasswordLogin {
         if (orgUserActions.verificationRequiredNow(user, VerificationChannel.SMS)) {
             return new LoginObligation(VerificationPurpose.PHONE_VERIFICATION, VerificationChannel.SMS);
         }
-        if (!config.isTwoFactorEnabled()) {
+        // Organisation-wide, or the user's own choice.
+        if (!config.isTwoFactorEnabled() && !user.isTwoFactorEnabled()) {
             return null;
         }
-        VerificationChannel channel = user.getPrimaryEmail() != null ? VerificationChannel.EMAIL
+        // A verified address first: the code must reach the user, not whoever typed the address.
+        VerificationChannel channel = user.isEmailVerified() ? VerificationChannel.EMAIL
+                : user.isPhoneVerified() ? VerificationChannel.SMS
+                : user.getPrimaryEmail() != null ? VerificationChannel.EMAIL
                 : user.getPrimaryPhone() != null ? VerificationChannel.SMS : null;
         if (channel == null) {
             throw new BadRequestException("Two-factor authentication requires a verified email or phone number");

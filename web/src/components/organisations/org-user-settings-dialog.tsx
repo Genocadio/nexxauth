@@ -838,6 +838,19 @@ function SecurityTab({
           onChange={(checked) => save({ requirePhoneVerificationAtNextLogin: checked })}
         />
         ) : null}
+        {/* The user's own choice: an administrator can only turn it off, for
+            someone who lost the mailbox or phone its codes go to. */}
+        {user.twoFactorEnabled ? (
+        <ToggleRow
+          id="ous-two-factor"
+          label="Two-step sign-in (set by the user)"
+          description="Every password sign-in also asks for a code. Turn off only if they lost access to their email or phone; they can turn it on again themselves."
+          checked
+          onChange={(checked) => {
+            if (!checked) void save({ twoFactorEnabled: false });
+          }}
+        />
+        ) : null}
         <ToggleRow
           id="ous-enabled"
           label="Account enabled"

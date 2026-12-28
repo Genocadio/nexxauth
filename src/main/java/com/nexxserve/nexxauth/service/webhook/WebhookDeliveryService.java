@@ -4,6 +4,7 @@ import com.nexxserve.nexxauth.dto.response.PageResponse;
 import com.nexxserve.nexxauth.dto.response.WebhookDeliveryResponse;
 import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.WebhookDelivery;
+import com.nexxserve.nexxauth.entity.WebhookEndpoint;
 import com.nexxserve.nexxauth.entity.WebhookStatus;
 import com.nexxserve.nexxauth.exception.ConflictException;
 import com.nexxserve.nexxauth.exception.ResourceNotFoundException;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * A tenant's view of its webhooks: what was sent, how each attempt went, and
@@ -46,12 +48,10 @@ public class WebhookDeliveryService {
 
     /** Newest first; only those in {@code status} when it is given. */
     @Transactional(readOnly = true)
-    public Page<WebhookDeliveryResponse> list(Organisation organisation, WebhookStatus status, int page, int size) {
+    public Page<WebhookDeliveryResponse> list(Organisation organisation, WebhookStatus status, Long endpointId,
+                                              int page, int size) {
         PageRequest pageable = PageResponse.request(page, size, Sort.unsorted());
-        Page<WebhookDelivery> found = status == null
-                ? repository.findPageByOrganisationIdOrderByCreatedAtDesc(organisation.getId(), pageable)
-                : repository.findByOrganisationIdAndStatusOrderByCreatedAtDesc(organisation.getId(), status, pageable);
-        return found.map(mapper::toSummary);
+        return repository.search(organisation.getId(), status, endpointId, pageable).map(mapper::toSummary);
     }
 
     @Transactional(readOnly = true)
@@ -70,6 +70,12 @@ public class WebhookDeliveryService {
         if (delivery.getStatus() == WebhookStatus.PENDING) {
             throw new ConflictException("This webhook is still being delivered");
         }
+        if (delivery.getEndpoint() == null && !delivery.isToSharedReceiver()) {
+            throw new ConflictException("Its endpoint was removed");
+        }
+        if (delivery.getEndpoint() != null && !delivery.getEndpoint().isEnabled()) {
+            throw new ConflictException("Turn its endpoint on first");
+        }
         delivery.setStatus(WebhookStatus.PENDING);
         delivery.setAttempts(0);
         delivery.setNextAttemptAt(Instant.now());
@@ -81,16 +87,30 @@ public class WebhookDeliveryService {
         }
     }
 
-    /** Queues a {@code WEBHOOK_TEST} event for the organisation's own receiver. */
+    /** Queues a {@code WEBHOOK_TEST} event for each turned-on endpoint; answers the first. */
     @Transactional
     public WebhookDeliveryResponse sendTest(Organisation organisation) {
+        limitTests(organisation);
+        List<WebhookDelivery> queued = outbox.testEvent(organisation);
+        if (queued.isEmpty()) {
+            throw new ConflictException("Add a webhook endpoint first");
+        }
+        return mapper.toSummary(queued.getFirst());
+    }
+
+    /** Queues a {@code WEBHOOK_TEST} event for one endpoint, even a turned-off one. */
+    @Transactional
+    public WebhookDeliveryResponse sendTest(Organisation organisation, WebhookEndpoint endpoint) {
+        limitTests(organisation);
+        return mapper.toSummary(outbox.testEvent(organisation, endpoint));
+    }
+
+    private void limitTests(Organisation organisation) {
         rateLimits.tryConsume("webhook-tests:" + organisation.getId(), rateLimitProperties.getWebhookTests())
                 .ifPresent(retryAfter -> {
                     throw new TooManyRequestsException("Too many test webhooks, retry in " + retryAfter + "s",
                             retryAfter);
                 });
-        return mapper.toSummary(outbox.testEvent(organisation)
-                .orElseThrow(() -> new ConflictException("Set the organisation's webhook URL first")));
     }
 
     private WebhookDelivery find(Organisation organisation, Long id) {

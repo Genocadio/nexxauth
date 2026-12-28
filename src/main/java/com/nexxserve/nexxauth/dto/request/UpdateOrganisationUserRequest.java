@@ -1,6 +1,7 @@
 package com.nexxserve.nexxauth.dto.request;
 
 import com.nexxserve.nexxauth.entity.UserLoginMethod;
+import org.jspecify.annotations.Nullable;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
 
@@ -62,6 +63,10 @@ public record UpdateOrganisationUserRequest(
         /** When true, the user's next password login does not complete until
          * their phone is verified (same challenge flow). */
         Boolean requirePhoneVerificationAtNextLogin,
+
+        /** Only {@code false}: turns off the user's own two-step sign-in, for a
+         * user who lost the address its codes go to. Only the user can turn it on. */
+        @Nullable Boolean twoFactorEnabled,
 
         /** Optional user-field values: partial, only the keys present are
          * touched. A null or blank value removes the field from the user;

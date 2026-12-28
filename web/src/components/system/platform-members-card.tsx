@@ -11,6 +11,12 @@ import { usePlatformChange } from "@/hooks/use-system";
 
 type Member = SystemPlatformDetail["members"][number];
 
+const TWO_STEP: Record<Member["twoStep"], string> = {
+  NONE: "Off",
+  EMAIL: "Email code",
+  AUTHENTICATOR: "Authenticator app",
+};
+
 /** The platform's console accounts; disabling one signs it out of every platform it belongs to. */
 export function PlatformMembersCard({ slug, members }: { slug: string; members: Member[] }) {
   const [disabling, setDisabling] = useState<Member | null>(null);
@@ -27,7 +33,7 @@ export function PlatformMembersCard({ slug, members }: { slug: string; members: 
       <CardContent className="p-0">
         <Table>
           <TableHeader>
-            <TableRow><TableHead>Account</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead><TableHead /></TableRow>
+            <TableRow><TableHead>Account</TableHead><TableHead>Role</TableHead><TableHead>Two-step</TableHead><TableHead>Status</TableHead><TableHead /></TableRow>
           </TableHeader>
           <TableBody>
             {members.map((m) => (
@@ -37,6 +43,7 @@ export function PlatformMembersCard({ slug, members }: { slug: string; members: 
                   <span className="block text-xs text-muted-foreground">{m.email}</span>
                 </TableCell>
                 <TableCell><RoleBadge role={m.role} /></TableCell>
+                <TableCell className="text-xs">{TWO_STEP[m.twoStep]}</TableCell>
                 <TableCell><EnabledBadge enabled={m.enabled} /></TableCell>
                 <TableCell className="text-right">
                   {m.enabled ? (

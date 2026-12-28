@@ -56,6 +56,13 @@ public class SystemPlatformController {
         return platforms.setService(owner, slug, service, request.enabled());
     }
 
+    @PutMapping("/platforms/{slug}/super-user-two-step")
+    public SystemPlatformDetail setSuperUserTwoStep(@AuthenticationPrincipal SystemOwnerPrincipal owner,
+                                                    @PathVariable String slug,
+                                                    @Valid @RequestBody EnabledRequest request) {
+        return platforms.setSuperUserTwoStep(owner, slug, request.enabled());
+    }
+
     @PutMapping("/platforms/{slug}/notify-channels/{channel}")
     public PlatformServicesResponse setChannelAccess(@AuthenticationPrincipal SystemOwnerPrincipal owner,
                                                      @PathVariable String slug, @PathVariable NotifyChannel channel,

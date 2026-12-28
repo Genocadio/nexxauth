@@ -32,6 +32,9 @@ class WebhookDeliveryApiIntegrationTest {
     private ObjectMapper objectMapper;
     @Autowired
     private OrganisationRepository organisations;
+
+    @Autowired
+    private com.nexxserve.nexxauth.repository.WebhookEndpointRepository webhookEndpoints;
     @Autowired
     private WebhookDeliveryRepository deliveries;
 
@@ -45,8 +48,7 @@ class WebhookDeliveryApiIntegrationTest {
         // No receiver yet: a test event has nowhere to go.
         asBackend(post(own + "/test"), backend).andExpect(status().isConflict());
         Organisation organisation = organisations.findById(tenant.orgId()).orElseThrow();
-        organisation.setWebhookUrl("https://93.184.216.34/hooks");
-        organisations.save(organisation);
+        TestTenants.endpoint(webhookEndpoints, organisation, "https://93.184.216.34/hooks");
         long id = objectMapper.readTree(asBackend(post(own + "/test"), backend)
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.event").value("WEBHOOK_TEST"))

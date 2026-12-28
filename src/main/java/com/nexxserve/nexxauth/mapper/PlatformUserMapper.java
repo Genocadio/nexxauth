@@ -19,7 +19,8 @@ import java.util.List;
 public interface PlatformUserMapper {
 
     @Mapping(target = "platforms", source = "platforms")
-    PlatformUserResponse toResponse(PlatformUser user, List<PlatformMembership> platforms);
+    PlatformUserResponse toResponse(PlatformUser user, List<PlatformMembership> platforms,
+                                    boolean authenticatorEnabled, int recoveryCodesLeft, boolean twoStepRequired);
 
     @Mapping(target = "id", source = "platform.id")
     @Mapping(target = "name", source = "platform.name")

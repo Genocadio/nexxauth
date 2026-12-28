@@ -92,7 +92,22 @@ public class SystemPlatformService {
         Platform platform = platform(slug);
         return new SystemPlatformDetail(summary(metrics.platform(platform.getId())),
                 policy.describe(platform.getId(), availability.system()), metrics.members(platform.getId()),
-                metrics.organisations(platform.getId()));
+                metrics.organisations(platform.getId()), platform.isSuperUserTwoStepRequired());
+    }
+
+    /**
+     * Requires (or stops requiring) two-step sign-in for the platform's super
+     * users, from their next sign-in: their authenticator app, else an emailed
+     * code, which they can then no longer turn off.
+     */
+    @Transactional
+    public SystemPlatformDetail setSuperUserTwoStep(SystemOwnerPrincipal owner, String slug, boolean required) {
+        Platform platform = platform(slug);
+        platform.setSuperUserTwoStepRequired(required);
+        platforms.save(platform);
+        record(owner, platform, AuthAuditService.SYSTEM_SUPER_USER_TWO_STEP_CHANGED,
+                required ? "required" : "optional");
+        return detail(slug);
     }
 
     @Transactional

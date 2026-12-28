@@ -101,6 +101,9 @@ class WebhookDispatcherIntegrationTest {
     @Autowired
     private OrganisationRepository organisations;
 
+    @Autowired
+    private com.nexxserve.nexxauth.repository.WebhookEndpointRepository webhookEndpoints;
+
     @Test
     void aSignInIsQueuedThenDeliveredSignedOverTheExactBody() throws Exception {
         long orgId = signUpUser("wh-sign", "signer");
@@ -189,9 +192,10 @@ class WebhookDispatcherIntegrationTest {
         long orgId = signUpUser("wh-internal", "internal");
         // As if its name had been rebound to an internal address after the URL was saved.
         var organisation = organisations.findById(orgId).orElseThrow();
-        organisation.setWebhookUrl("http://127.0.0.1:" + RECEIVER.getAddress().getPort() + "/hook");
-        organisations.save(organisation);
-        WebhookDelivery delivery = latestFor(orgId);
+        TestTenants.endpoint(webhookEndpoints, organisation,
+                "http://127.0.0.1:" + RECEIVER.getAddress().getPort() + "/hook");
+        deliveries.deleteAll(deliveries.findByOrganisationIdOrderByCreatedAtDesc(orgId, PageRequest.of(0, 50)));
+        WebhookDelivery delivery = outbox.testEvent(organisation).getFirst();
         RECEIVED.clear();
 
         dispatcher.dispatch(Instant.now());

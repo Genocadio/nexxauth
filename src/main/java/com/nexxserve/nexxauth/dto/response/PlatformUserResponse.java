@@ -16,6 +16,12 @@ public record PlatformUserResponse(
         List<PlatformMembershipSummary> platforms,
         Instant createdAt,
         /** Every sign-in also needs a code emailed to the account. */
-        boolean twoFactorEnabled
+        boolean twoFactorEnabled,
+        /** Sign-in asks for a code from an authenticator app (instead of an emailed one). */
+        boolean authenticatorEnabled,
+        /** Unused recovery codes for the authenticator app. */
+        int recoveryCodesLeft,
+        /** A platform where this account is a super user requires two-step sign-in: it cannot be turned off. */
+        boolean twoStepRequired
 ) {
 }

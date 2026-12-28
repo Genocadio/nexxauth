@@ -30,6 +30,7 @@ export function WebhookDeliveryDialog({ organisationId, deliveryId, onClose }: W
         {d ? (
           <div className="space-y-4">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-[13px]">
+              <Fact label="Endpoint">{d.receiver}</Fact>
               <Fact label="Status"><Badge variant={WEBHOOK_STATUS_VARIANT[d.status]}>{d.status}</Badge></Fact>
               <Fact label="Attempts">{d.attempts}</Fact>
               <Fact label="Created">{formatDateTime(d.createdAt)}</Fact>

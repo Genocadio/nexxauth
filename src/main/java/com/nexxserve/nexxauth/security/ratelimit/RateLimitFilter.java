@@ -57,7 +57,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             Pattern.compile("^/auth/(email-verification/resend|password-reset/request)$");
     /** Console flows that check an emailed code. */
     private static final Pattern PLATFORM_CODE_VERIFY_PATH =
-            Pattern.compile("^/auth/(email-verification/verify|password-reset/confirm)$");
+            Pattern.compile("^/auth/(email-verification/verify|password-reset/confirm|authenticator/verify)$");
     // Platform auth is /auth/...; org auth is /{slug}/auth/... — one extra path
     // segment, which is how the two are told apart below.
 

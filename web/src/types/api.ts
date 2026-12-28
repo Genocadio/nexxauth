@@ -30,6 +30,10 @@ export type AuthResponse = Schemas["AuthResponse"];
 export type PlatformSignInResponse = Schemas["PlatformSignInResponse"];
 
 /** A sign-in waiting for the code emailed to the account. */
+/** A sign-in waiting for a code from the account's authenticator app. */
+export type AuthenticatorChallenge = Schemas["AuthenticatorChallenge"];
+export type AuthenticatorSetupResponse = Schemas["AuthenticatorSetupResponse"];
+export type RecoveryCodesResponse = Schemas["RecoveryCodesResponse"];
 export type EmailVerificationPending = Schemas["EmailVerificationPending"];
 
 /** Whether the sign-in pages offer email verification and password reset. */
@@ -69,6 +73,9 @@ export type OrgActionRequiredResponse = OrgAuthBody &
   };
 
 export type OrgAuthResponse = OrgSessionResponse | OrgActionRequiredResponse;
+
+/** Something an organisation user should do, with how strongly and a sentence to show them. */
+export type OrgAuthStep = Schemas["OrgAuthStep"];
 
 /**
  * Acknowledgement that a verification value was sent. Carries no secret: the

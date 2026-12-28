@@ -14,14 +14,20 @@ public record PlatformSignInResponse(
         @Nullable String tokenType,
         long expiresInSeconds,
         @Nullable PlatformUserResponse user,
-        @Nullable EmailVerificationPending emailVerification
+        @Nullable EmailVerificationPending emailVerification,
+        /** Set when the sign-in waits for a code from the account's authenticator app. */
+        @Nullable AuthenticatorChallenge authenticator
 ) {
     public static PlatformSignInResponse signedIn(AuthResponse session) {
         return new PlatformSignInResponse(session.accessToken(), session.refreshToken(), session.tokenType(),
-                session.expiresInSeconds(), session.user(), null);
+                session.expiresInSeconds(), session.user(), null, null);
     }
 
     public static PlatformSignInResponse verifyEmail(EmailVerificationPending pending) {
-        return new PlatformSignInResponse(null, null, null, 0, null, pending);
+        return new PlatformSignInResponse(null, null, null, 0, null, pending, null);
+    }
+
+    public static PlatformSignInResponse authenticatorCode(AuthenticatorChallenge challenge) {
+        return new PlatformSignInResponse(null, null, null, 0, null, null, challenge);
     }
 }

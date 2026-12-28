@@ -15,7 +15,7 @@ import { decodeJwtPayload } from "@/lib/jwt";
 import type {
   OrganisationUserResponse,
   OrgAuthResponse,
-  OrgSessionResponse,
+  OrgAuthStep,
   PageResponse,
   VerificationRequestResponse,
 } from "@/types/api";
@@ -23,12 +23,15 @@ import type {
   DeleteOwnAccountRequest,
   LogoutRequest,
   OrgLoginRequest,
+  OrgTwoFactorRequest,
   RefreshTokenRequest,
 } from "@/types/requests";
 
 /** httpOnly cookies carrying the org session (access + rotating refresh). */
 export const ORG_ACCESS_COOKIE = "org_access_token";
 export const ORG_REFRESH_COOKIE = "org_refresh_token";
+/** The 5-minute action token of a sign-in waiting for its code: kept server-side, never shown to the page. */
+export const ORG_CHALLENGE_COOKIE = "org_sign_in_step";
 
 /** Upper bound for the session cookies; the backend enforces the real TTL. */
 export const ORG_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
@@ -125,16 +128,31 @@ export function serverOrgLogin(
   return postJson<OrgAuthResponse>(`/${platformSlug}/auth/login`, body, undefined, headers);
 }
 
-/** POST /{slug}/auth/refresh — rotates the refresh token; a refresh always yields a session. */
+/** POST /{slug}/auth/login with the sign-in code, finishing a sign-in that sent one ({@code actionToken}). */
+export function serverOrgLoginCode(
+  platformSlug: string,
+  actionToken: string,
+  verificationCode: string,
+  userAgent?: string,
+): Promise<ApiResult<OrgAuthResponse>> {
+  const headers: Record<string, string> = {};
+  if (userAgent) headers["User-Agent"] = userAgent;
+  return postJson<OrgAuthResponse>(`/${platformSlug}/auth/login`, { verificationCode }, actionToken, headers);
+}
+
+/**
+ * POST /{slug}/auth/refresh — a new session, or ACTION_REQUIRED (no tokens)
+ * while a required step is open; the refresh token is then kept, not rotated.
+ */
 export function serverOrgRefresh(
   platformSlug: string,
   refreshToken: string,
   userAgent?: string,
-): Promise<ApiResult<OrgSessionResponse>> {
+): Promise<ApiResult<OrgAuthResponse>> {
   const body: RefreshTokenRequest = { refreshToken };
   const headers: Record<string, string> = {};
   if (userAgent) headers["User-Agent"] = userAgent;
-  return postJson<OrgSessionResponse>(`/${platformSlug}/auth/refresh`, body, undefined, headers);
+  return postJson<OrgAuthResponse>(`/${platformSlug}/auth/refresh`, body, undefined, headers);
 }
 
 /** POST /{slug}/auth/logout — best effort (204 on success). */
@@ -188,6 +206,64 @@ async function deleteJson<T>(path: string, token: string, body?: unknown): Promi
   if (res.status === 204) return { ok: true, data: undefined as T };
   if (!res.ok) return { ok: false, error: await errorMessage(res), status: res.status };
   return { ok: true, data: (await res.json()) as T };
+}
+
+async function putJson<T>(path: string, token: string, body: unknown): Promise<ApiResult<T>> {
+  let res: Response;
+  try {
+    res = await fetch(apiPath(path), {
+      method: "PUT",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        ...(await forwardedClientIp()),
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, error: "Could not reach the server. Please try again.", status: 0 };
+  }
+  if (!res.ok) return { ok: false, error: await errorMessage(res), status: res.status };
+  return { ok: true, data: (await res.json()) as T };
+}
+
+/** GET /{slug}/organisations/{orgId}/users/me/steps — what the user should still do. */
+export function serverOrgSteps(
+  platformSlug: string,
+  organisationId: number,
+  accessToken: string,
+): Promise<ApiResult<OrgAuthStep[]>> {
+  return getJson<OrgAuthStep[]>(`/${platformSlug}/organisations/${organisationId}/users/me/steps`, accessToken);
+}
+
+/** POST /{slug}/organisations/{orgId}/users/me/steps/{action}/dismiss — hides a recommendation. */
+export function serverOrgDismissStep(
+  platformSlug: string,
+  organisationId: number,
+  accessToken: string,
+  action: OrgAuthStep["action"],
+  days?: number,
+): Promise<ApiResult<OrgAuthStep[]>> {
+  return postJson<OrgAuthStep[]>(
+    `/${platformSlug}/organisations/${organisationId}/users/me/steps/${action}/dismiss`,
+    days === undefined ? {} : { days },
+    accessToken,
+  );
+}
+
+/** PUT /{slug}/organisations/{orgId}/users/me/two-factor — the user's own two-step sign-in. */
+export function serverOrgSetTwoFactor(
+  platformSlug: string,
+  organisationId: number,
+  accessToken: string,
+  body: OrgTwoFactorRequest,
+): Promise<ApiResult<OrganisationUserResponse>> {
+  return putJson<OrganisationUserResponse>(
+    `/${platformSlug}/organisations/${organisationId}/users/me/two-factor`,
+    accessToken,
+    body,
+  );
 }
 
 /** How many of their own sessions the profile page lists. */

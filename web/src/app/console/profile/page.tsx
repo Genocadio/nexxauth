@@ -5,6 +5,7 @@ import { Loader2, Lock, ShieldCheck, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { authApi } from "@/api/auth";
+import { AuthenticatorCard } from "@/components/auth/authenticator-card";
 import { FadeIn } from "@/components/shared/fade-in";
 import { FormField } from "@/components/shared/form-field";
 import { PageHeader } from "@/components/shared/page-header";
@@ -28,6 +29,7 @@ export default function ProfilePage() {
       <PageHeader title="Profile & security" description="Your account details and password." />
       <ProfileCard />
       <TwoStepCard />
+      <MyAuthenticator />
       <PasswordCard />
     </div>
   );
@@ -121,6 +123,13 @@ function ProfileCard() {
  * Two-step sign-in: a code emailed at every sign-in, on top of the password.
  * Offered while email can be sent; once on it can always be turned off.
  */
+function MyAuthenticator() {
+  const session = useAppSelector(selectPlatformSession);
+  const profile = useMyProfile();
+  const user = profile.data ?? session?.user;
+  return user ? <AuthenticatorCard user={user} /> : null;
+}
+
 function TwoStepCard() {
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
@@ -134,6 +143,8 @@ function TwoStepCard() {
   const [pending, setPending] = useState(false);
 
   if (!user || (!on && !options.data?.emailVerification)) return null;
+  // Required by a platform, with no authenticator app to take over: it stays on.
+  const locked = on && user.twoStepRequired && !user.authenticatorEnabled;
 
   const submit = async () => {
     setPending(true);
@@ -160,12 +171,22 @@ function TwoStepCard() {
             {on ? <Badge variant="outline" className="border-success/30 bg-success/10 text-success">On</Badge> : null}
           </CardTitle>
           <CardDescription>
-            {on
-              ? `Every sign-in asks for a code emailed to ${user.email}, as well as your password.`
-              : "Ask for a code emailed to you at every sign-in, so a stolen password alone cannot get in. Recommended for super users."}
+            {user.authenticatorEnabled
+              ? "Your authenticator app is used instead while it is set up."
+              : on
+                ? `Every sign-in asks for a code emailed to ${user.email}, as well as your password.`
+                : user.twoStepRequired
+                  ? `A platform you manage requires two-step sign-in: a code is emailed to ${user.email} at every sign-in unless you set up an authenticator app.`
+                  : "Ask for a code emailed to you at every sign-in, so a stolen password alone cannot get in. Recommended for super users."}
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {locked ? (
+            <p className="text-sm text-muted-foreground">
+              A platform you manage requires two-step sign-in, so this stays on. Set up an authenticator app to use it
+              instead.
+            </p>
+          ) : (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -190,6 +211,7 @@ function TwoStepCard() {
               </Button>
             </div>
           </form>
+          )}
         </CardContent>
       </Card>
     </FadeIn>

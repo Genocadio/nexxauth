@@ -166,23 +166,43 @@ public class NexxnotifyClient {
      *                                   rejects the request or reports a failed delivery
      */
     public SendReceipt sendForPlatformUser(String email, String code) {
+        return sendToConsoleAccount(CONSOLE_FLOW_ID, NexxnotifyMessages.consoleFlow(CONSOLE_FLOW_ID), email,
+                Map.of("code", code));
+    }
+
+    /** The flow of notices to console accounts. */
+    public static final String CONSOLE_NOTICE_FLOW_ID = "nexxauth_console_notice";
+
+    /**
+     * Emails a notice ({@code title} as the subject, {@code message} as the
+     * text) to a console account, as {@link #sendForPlatformUser} does codes.
+     *
+     * @throws NotificationSendException as {@link #sendForPlatformUser}
+     */
+    public SendReceipt sendNoticeToPlatformUser(String email, String title, String message) {
+        return sendToConsoleAccount(CONSOLE_NOTICE_FLOW_ID, NexxnotifyMessages.consoleNoticeFlow(CONSOLE_NOTICE_FLOW_ID),
+                email, Map.of("title", title, "message", message));
+    }
+
+    private SendReceipt sendToConsoleAccount(String flowId, CreateFlowRequest flow, String email,
+                                             Map<String, Object> variables) {
         if (!isConfigured()) {
             throw new NotificationSendException(NotificationFailureCode.SERVICE_UNAVAILABLE,
                     "The verification service is not configured; this feature is unavailable");
         }
         acquireSendSlot();
         try {
-            SendRequest body = new SendRequest(CONSOLE_FLOW_ID, UUID.randomUUID().toString(), null,
-                    Map.of("code", code), NexxnotifyMessages.receiverFor(VerificationChannel.EMAIL, email));
+            SendRequest body = new SendRequest(flowId, UUID.randomUUID().toString(), null,
+                    variables, NexxnotifyMessages.receiverFor(VerificationChannel.EMAIL, email));
             try {
-                return executeSend(body, CONSOLE_FLOW_ID, email);
+                return executeSend(body, flowId, email);
             } catch (RestClientResponseException notFound) {
-                log.info("Flow {} not found; provisioning it and retrying the send", CONSOLE_FLOW_ID);
-                ensureConsoleFlow();
+                log.info("Flow {} not found; provisioning it and retrying the send", flowId);
+                ensureFlow(flowId, flow);
                 try {
-                    return executeSend(body, CONSOLE_FLOW_ID, email);
+                    return executeSend(body, flowId, email);
                 } catch (RestClientResponseException stillMissing) {
-                    throw rejected(stillMissing, CONSOLE_FLOW_ID, email);
+                    throw rejected(stillMissing, flowId, email);
                 }
             }
         } finally {
@@ -190,16 +210,15 @@ public class NexxnotifyClient {
         }
     }
 
-    /** Creates the console flow; one that already exists is left as it is. Failures are logged. */
-    private void ensureConsoleFlow() {
+    /** Creates a console flow; one that already exists is left as it is. Failures are logged. */
+    private void ensureFlow(String flowId, CreateFlowRequest flow) {
         try {
-            restClient.post().uri("/flows").body(NexxnotifyMessages.consoleFlow(CONSOLE_FLOW_ID))
-                    .retrieve().toBodilessEntity();
-            log.info("Provisioned nexxnotify flow {}", CONSOLE_FLOW_ID);
+            restClient.post().uri("/flows").body(flow).retrieve().toBodilessEntity();
+            log.info("Provisioned nexxnotify flow {}", flowId);
         } catch (HttpClientErrorException.Conflict conflict) {
-            log.debug("nexxnotify flow {} already exists", CONSOLE_FLOW_ID);
+            log.debug("nexxnotify flow {} already exists", flowId);
         } catch (RuntimeException e) {
-            log.warn("Failed to provision nexxnotify flow {}: {}", CONSOLE_FLOW_ID, e.getMessage());
+            log.warn("Failed to provision nexxnotify flow {}: {}", flowId, e.getMessage());
         }
     }
 

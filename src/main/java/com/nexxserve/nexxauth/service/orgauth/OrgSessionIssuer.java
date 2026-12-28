@@ -78,10 +78,7 @@ public class OrgSessionIssuer {
     public OrgAuthResponse signIn(OrganisationUser user, OrganisationClient client, RequestInfo request) {
         Organisation organisation = user.getOrganisation();
         if (orgUserActions.hasPendingGatingAction(user)) {
-            List<OrgAuthStep> steps = orgUserActions.steps(user);
-            String gated = orgJwtService.generateGatedToken(
-                    organisation, OrgUserInput.contactIdentifier(user), user.getId(), OrgAuthStep.listed(steps));
-            return pendingStep(gated, user, steps);
+            return gated(user);
         }
         authWebhookEmitter.userSignedIn(user);
         refreshTokenService.enforceSessionLimit(organisation, user.getId(), client, user);
@@ -103,6 +100,17 @@ public class OrgSessionIssuer {
                                      RequestInfo request) {
         noteDevice(user, client, request.ip(), request.userAgent(), request.hostname());
         return session(user, refreshToken, client);
+    }
+
+    /**
+     * A required step blocks the session: an action token for the step
+     * endpoints, and the steps (each with its message) instead of tokens.
+     */
+    public OrgAuthResponse gated(OrganisationUser user) {
+        List<OrgAuthStep> steps = orgUserActions.steps(user);
+        String gated = orgJwtService.generateGatedToken(
+                user.getOrganisation(), OrgUserInput.contactIdentifier(user), user.getId(), OrgAuthStep.listed(steps));
+        return pendingStep(gated, user, steps);
     }
 
     /** A sign-in step is open: the challenge token plus the action to take. */

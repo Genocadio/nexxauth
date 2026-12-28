@@ -75,7 +75,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/auth/options").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/email-verification/verify",
                                 "/auth/email-verification/resend", "/auth/password-reset/request",
-                                "/auth/password-reset/confirm").permitAll()
+                                "/auth/password-reset/confirm", "/auth/authenticator/verify").permitAll()
                         // Organisation auth (org-level, separate from platform auth).
                         // Platforms live at their own clean root origin: /{slug}/auth/*
                         .requestMatchers("/*/auth/login", "/*/auth/register",
@@ -120,7 +120,8 @@ public class SecurityConfig {
                         // Own-account endpoints are open to any signed-in account,
                         // with or without platforms, so they must be matched
                         // before the platform management rules below.
-                        .requestMatchers("/auth/me", "/auth/me/password", "/auth/me/two-factor").authenticated()
+                        .requestMatchers("/auth/me", "/auth/me/password", "/auth/me/two-factor",
+                                "/auth/me/authenticator", "/auth/me/authenticator/**").authenticated()
                         // Leaving a platform is open to every member, whatever their role.
                         .requestMatchers(HttpMethod.DELETE, "/*/members/me").hasAnyRole("SUPER_USER", "READ_ONLY")
                         // Platform management endpoints at the platform's root origin

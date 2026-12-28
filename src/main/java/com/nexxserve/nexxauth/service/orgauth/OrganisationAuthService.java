@@ -19,7 +19,6 @@ import com.nexxserve.nexxauth.entity.VerificationDelivery;
 import com.nexxserve.nexxauth.entity.VerificationPurpose;
 import com.nexxserve.nexxauth.exception.AccountDeletedException;
 import com.nexxserve.nexxauth.exception.BadRequestException;
-import com.nexxserve.nexxauth.exception.RefreshTokenException;
 import com.nexxserve.nexxauth.exception.ResourceNotFoundException;
 import com.nexxserve.nexxauth.repository.OrganisationUserRepository;
 import com.nexxserve.nexxauth.security.jwt.OrgJwtService;
@@ -219,7 +218,16 @@ public class OrganisationAuthService {
         OrganisationUser subject = refreshTokenService.resolveSubject(rawRefreshToken);
         requireOnPlatform(subject.getOrganisation(), platformSlug);
         if (orgUserActions.hasPendingGatingAction(subject)) {
-            throw new RefreshTokenException("Pending action required");
+            // No new session while a required step is open: the app gets the
+            // steps (what to tell the user) and an action token to do them. The
+            // refresh token is neither used up nor revoked, so it works again
+            // once the step is done.
+            Organisation organisation = subject.getOrganisation();
+            OrgAuthResponse blocked = sessionIssuer.gated(subject);
+            audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_REFRESH_BLOCKED,
+                    OrgUserInput.auditName(subject), organisation.getSlug(), organisation.getId(),
+                    "steps=" + blocked.actions());
+            return blocked;
         }
         OrganisationClient client = refreshTokenService.clientOf(rawRefreshToken);
         String lastIp = refreshTokenService.ipOf(rawRefreshToken);

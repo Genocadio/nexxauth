@@ -65,6 +65,18 @@ final class TestTenants {
         return new Backend(client.get("clientKey").asString(), client.get("token").asString());
     }
 
+    /** Saves an endpoint for every event group, straight to the repository (no URL checks). */
+    static com.nexxserve.nexxauth.entity.WebhookEndpoint endpoint(
+            com.nexxserve.nexxauth.repository.WebhookEndpointRepository endpoints,
+            com.nexxserve.nexxauth.entity.Organisation organisation, String url) {
+        var endpoint = new com.nexxserve.nexxauth.entity.WebhookEndpoint();
+        endpoint.setOrganisation(organisation);
+        endpoint.setName("Test receiver");
+        endpoint.setUrl(url);
+        endpoint.setGroups(java.util.EnumSet.allOf(com.nexxserve.nexxauth.entity.WebhookEventGroup.class));
+        return endpoints.save(endpoint);
+    }
+
     private static JsonNode json(ObjectMapper objectMapper, ResultActions result) throws Exception {
         return objectMapper.readTree(result.andReturn().getResponse().getContentAsString());
     }
