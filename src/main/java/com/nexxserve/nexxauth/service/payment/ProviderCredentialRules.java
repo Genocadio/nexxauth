@@ -73,7 +73,16 @@ public final class ProviderCredentialRules {
                 .allMatch(field -> blankToNull(values.get(field.key())) != null);
     }
 
+    /**
+     * The value as typed, without what a copy from a provider's portal can add
+     * unseen: invisible format characters (zero-width spaces) anywhere, and any
+     * kind of space (non-breaking included) at either end.
+     */
     private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
+        if (value == null) {
+            return null;
+        }
+        String clean = value.replaceAll("\\p{Cf}", "").replaceAll("^[\\p{Z}\\s]+|[\\p{Z}\\s]+$", "");
+        return clean.isEmpty() ? null : clean;
     }
 }

@@ -32,6 +32,8 @@ class MtnMomoPaymentProviderTest {
     private String baseUrl;
     private MtnMomoPaymentProvider provider;
     private final AtomicInteger tokenCalls = new AtomicInteger();
+    /** MTN answers 411 to a POST without a body length, so every token request must carry one. */
+    private final List<String> tokenLengths = new CopyOnWriteArrayList<>();
     private final List<Map<String, String>> payRequests = new CopyOnWriteArrayList<>();
     private final List<String> payBodies = new CopyOnWriteArrayList<>();
     /** What GET requesttopay/{ref} answers: status code and body, per reference. */
@@ -48,6 +50,7 @@ class MtnMomoPaymentProviderTest {
         mtn = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         mtn.createContext("/collection/token/", exchange -> {
             tokenCalls.incrementAndGet();
+            tokenLengths.add(String.valueOf(exchange.getRequestHeaders().getFirst("Content-Length")));
             reply(exchange, tokenAnswer);
         });
         mtn.createContext("/collection/v1_0/requesttopay", exchange -> {
@@ -100,8 +103,9 @@ class MtnMomoPaymentProviderTest {
         statuses.put(payment.getProviderReference(), new Answer(200,
                 "{\"status\":\"SUCCESSFUL\",\"financialTransactionId\":\"123\"}"));
         assertThat(provider.check(payment, keys("mtnrwanda")).status()).isEqualTo(PaymentStatus.SUCCEEDED);
-        // One token for all of it.
+        // One token for all of it, asked for with a body length (MTN refuses a POST without one).
         assertThat(tokenCalls.get()).isEqualTo(1);
+        assertThat(tokenLengths).containsExactly("0");
     }
 
     @Test
@@ -156,8 +160,13 @@ class MtnMomoPaymentProviderTest {
     @Test
     void testingKeysGetsATokenAndSaysWhatIsWrong() {
         assertThat(provider.test(keys("mtnrwanda"))).isNull();
-        tokenAnswer = new Answer(401, "{\"error\":\"login_failed\"}");
-        assertThat(provider.test(keys("mtnrwanda"))).contains("refused");
+        tokenAnswer = new Answer(401, "{\"error\":\"invalid_client\"}");
+        assertThat(provider.test(keys("mtnrwanda"))).contains("refused").contains("invalid_client");
+        // What MTN said is shown, short; an empty answer just gives the status.
+        tokenAnswer = new Answer(400, "{\"error\":\"invalid_request\"}");
+        assertThat(provider.test(keys("mtnrwanda"))).contains("400").contains("invalid_request");
+        tokenAnswer = new Answer(500, "{\"error\":\"login_failed\"}");
+        assertThat(provider.test(keys("mtnrwanda"))).contains("did not accept this API user and API key");
         // An address that is not allowed is never called.
         int before = tokenCalls.get();
         ProviderCredentials elsewhere = new ProviderCredentials(PaymentMode.BYOK, Map.of(

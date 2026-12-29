@@ -153,21 +153,21 @@ class NexxpayIntegrationTest {
 
         // Only the provider's fields, all required ones, in their format.
         credentials(f, "MOMO", Map.of("clientId", "id-1")).andExpect(status().isBadRequest());
-        credentials(f, "MOMO", Map.of("apiKey", "s3cr3t-value")).andExpect(status().isBadRequest());
-        credentials(f, "MOMO", Map.of("subscriptionKey", "sub-key", "apiUser", "not-a-uuid",
-                "apiKey", "s3cr3t-value")).andExpect(status().isBadRequest());
-        credentials(f, "MOMO", Map.of("subscriptionKey", "sub-key", "apiKey", "s3cr3t-value",
+        credentials(f, "MOMO", Map.of("apiKey", "s3cr3tvalue000000")).andExpect(status().isBadRequest());
+        credentials(f, "MOMO", Map.of("subscriptionKey", "subkey0000000000", "apiUser", "not-a-uuid",
+                "apiKey", "s3cr3tvalue000000")).andExpect(status().isBadRequest());
+        credentials(f, "MOMO", Map.of("subscriptionKey", "subkey0000000000", "apiKey", "s3cr3tvalue000000",
                         "apiUser", "0b9f5c2e-6f0a-4f43-9d2b-1d9a1c7c2a11", "baseUrl", "https://evil.example"))
                 .andExpect(status().isBadRequest());
-        credentials(f, "MOMO", Map.of("subscriptionKey", "sub-key", "apiKey", "s3cr3t-value",
+        credentials(f, "MOMO", Map.of("subscriptionKey", "subkey0000000000", "apiKey", "s3cr3tvalue000000",
                         "apiUser", "0b9f5c2e-6f0a-4f43-9d2b-1d9a1c7c2a11"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.credentialsSet").value(true))
                 .andExpect(jsonPath("$.ready").value(true))
-                .andExpect(content().string(not(containsString("s3cr3t-value"))));
+                .andExpect(content().string(not(containsString("s3cr3tvalue"))));
         OrganisationPaymentMethod row = tenantMethods
                 .findByOrganisationIdAndMethod(f.orgId(), PaymentMethod.MOMO).orElseThrow();
-        assertThat(row.getCredentialsCiphertext()).doesNotContain("s3cr3t-value");
+        assertThat(row.getCredentialsCiphertext()).doesNotContain("s3cr3tvalue");
         // A blank secret keeps the saved one.
         credentials(f, "MOMO", Map.of("apiKey", "", "targetEnvironment", "mtnrwanda")).andExpect(status().isOk());
 

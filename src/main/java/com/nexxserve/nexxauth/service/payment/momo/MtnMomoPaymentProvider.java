@@ -63,6 +63,8 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
     static final String SANDBOX_ENVIRONMENT = "sandbox";
 
     private static final Logger log = LoggerFactory.getLogger(MtnMomoPaymentProvider.class);
+    /** MTN's keys are letters and digits only (32 hex characters today). */
+    private static final String KEY_PATTERN = "[A-Za-z0-9]{16,128}";
     private static final String UUID_PATTERN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
     private static final Set<String> PAYER_INVALID = Set.of("PAYER_NOT_FOUND", "PAYEE_NOT_FOUND",
             "SENDER_ACCOUNT_NOT_ACTIVE", "INVALID_PAYER", "ACCOUNTHOLDER_NOT_ACTIVE");
@@ -89,11 +91,14 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
                         "[a-z0-9]{2,40}",
                         "X-Target-Environment: \"sandbox\" for testing, or your country's value from MTN "
                                 + "(for example mtnrwanda or mtnuganda)"),
-                PaymentProviderField.secret(SUBSCRIPTION_KEY, "Collection subscription key",
-                        "Ocp-Apim-Subscription-Key of the Collection product, from the MTN MoMo portal"),
+                new PaymentProviderField(SUBSCRIPTION_KEY, "Collection subscription key", true, true, null,
+                        List.of(), KEY_PATTERN,
+                        "Primary key of your Collections subscription on the MTN MoMo portal (not Remittances "
+                                + "or Disbursements)"),
                 PaymentProviderField.text(API_USER, "API user", null, UUID_PATTERN,
                         "The API user id (a UUID) MTN gave you, or the one you created in the sandbox"),
-                PaymentProviderField.secret(API_KEY, "API key", "The API key of that API user"));
+                new PaymentProviderField(API_KEY, "API key", true, true, null, List.of(), KEY_PATTERN,
+                        "The API key of that API user"));
     }
 
     @Override
@@ -220,11 +225,16 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
             return null;
         } catch (RestClientResponseException e) {
             int status = e.getStatusCode().value();
-            log.info("MTN MoMo key test refused ({}): {}", status, e.getResponseBodyAsString());
+            String said = said(e);
+            log.warn("MTN MoMo key test refused ({}): body [{}] headers {}", status, e.getResponseBodyAsString(),
+                    e.getResponseHeaders());
             if (status == 401) {
-                return "MTN refused the API user, API key or subscription key (" + status + ")";
+                return "MTN refused the subscription key, API user or API key (401" + said + ")";
             }
-            return "MTN answered " + status + "; check the address, target environment and keys";
+            if (status == 500 && said.contains("login_failed")) {
+                return "MTN did not accept this API user and API key together (" + said.strip() + ")";
+            }
+            return "MTN answered " + status + said + "; check the address, target environment and keys";
         } catch (RestClientException e) {
             return "MTN could not be reached: " + e.getClass().getSimpleName();
         }
@@ -316,6 +326,16 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
         } catch (RuntimeException unreadable) {
             return null;
         }
+    }
+
+    /** MTN's short error code or message, for the person testing keys; never more than 120 characters. */
+    private static String said(RestClientResponseException e) {
+        String body = e.getResponseBodyAsString();
+        if (body.isBlank()) {
+            return "";
+        }
+        String said = body.replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").strip();
+        return ": " + (said.length() > 120 ? said.substring(0, 120) + "…" : said);
     }
 
     private static String text(@Nullable String value, String fallback) {

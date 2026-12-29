@@ -73,9 +73,9 @@ class SystemNexxpayIntegrationTest {
     @Test
     void keysAreCheckedSealedAndSecretsNeverShown() throws Exception {
         keys(Map.of("apiKey", "k")).andExpect(status().isBadRequest());
-        keys(Map.of("subscriptionKey", "sub-s3cret", "apiUser", API_USER, "apiKey", "key-s3cret",
+        keys(Map.of("subscriptionKey", "subs3cretkey0000", "apiUser", API_USER, "apiKey", "apis3cretkey0000",
                 "nonsense", "x")).andExpect(status().isBadRequest());
-        keys(Map.of("subscriptionKey", "sub-s3cret", "apiUser", API_USER, "apiKey", "key-s3cret"))
+        keys(Map.of("subscriptionKey", "subs3cretkey0000", "apiUser", API_USER, "apiKey", "apis3cretkey0000"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("s3cret"))))
                 .andExpect(jsonPath("$.keys[?(@.key == 'apiKey')].set").value(true))
@@ -89,6 +89,15 @@ class SystemNexxpayIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.keys[?(@.key == 'apiKey')].set").value(true))
                 .andExpect(jsonPath("$.keys[?(@.key == 'targetEnvironment')].value").value("mtnrwanda"));
+
+        // What a copy from MTN's portal can carry unseen is dropped; a key that is not
+        // letters and digits is refused with its name.
+        keys(Map.of("apiUser", "\u200B" + API_USER + "\u00A0", "apiKey", "key-with-dash"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("API key")));
+        keys(Map.of("apiUser", "\u200B" + API_USER + "\u00A0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.keys[?(@.key == 'apiUser')].value").value(API_USER));
 
         mockMvc.perform(delete("/system/services/nexxpay/methods/MOMO/keys")
                         .header("Authorization", "Bearer " + owner))
