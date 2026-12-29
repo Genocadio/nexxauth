@@ -226,8 +226,8 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
         } catch (RestClientResponseException e) {
             int status = e.getStatusCode().value();
             String said = said(e);
-            log.warn("MTN MoMo key test refused ({}): body [{}] headers {}", status, e.getResponseBodyAsString(),
-                    e.getResponseHeaders());
+            log.warn("MTN MoMo key test refused ({}): body [{}] headers {}; {}", status, e.getResponseBodyAsString(),
+                    e.getResponseHeaders(), diagnose(keys));
             if (status == 401) {
                 return "MTN refused the subscription key, API user or API key (401" + said + ")";
             }
@@ -326,6 +326,54 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
         } catch (RuntimeException unreadable) {
             return null;
         }
+    }
+
+    /**
+     * What a refused key test sent, safe to log: each key only as its length and
+     * the start of its SHA-256, the Java runtime, the addresses MTN's host
+     * resolved to, and what the same token request gets through the JDK's own
+     * HTTP client (to tell a client problem from a data problem).
+     */
+    private static String diagnose(Keys keys) {
+        StringBuilder d = new StringBuilder();
+        d.append("java=").append(System.getProperty("java.vendor")).append(' ')
+                .append(System.getProperty("java.version"));
+        d.append(" subscriptionKey=").append(fingerprint(keys.subscriptionKey()));
+        d.append(" apiUser=").append(fingerprint(keys.apiUser()));
+        d.append(" apiKey=").append(fingerprint(keys.apiKey()));
+        d.append(" targetEnvironment=").append(keys.targetEnvironment());
+        try {
+            java.net.URI uri = java.net.URI.create(keys.baseUrl());
+            d.append(" resolved=").append(java.util.Arrays.toString(java.net.InetAddress.getAllByName(uri.getHost())));
+            String basic = Base64.getEncoder().encodeToString(
+                    (keys.apiUser() + ":" + keys.apiKey()).getBytes(StandardCharsets.UTF_8));
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(
+                            uri.resolve("/collection/token/"))
+                    .timeout(java.time.Duration.ofSeconds(10))
+                    .header("Authorization", "Basic " + basic)
+                    .header("Ocp-Apim-Subscription-Key", keys.subscriptionKey())
+                    .POST(java.net.http.HttpRequest.BodyPublishers.noBody())
+                    .build();
+            try (java.net.http.HttpClient jdk = java.net.http.HttpClient.newBuilder()
+                    .version(java.net.http.HttpClient.Version.HTTP_1_1)
+                    .connectTimeout(java.time.Duration.ofSeconds(5)).build()) {
+                java.net.http.HttpResponse<String> answer = jdk.send(request,
+                        java.net.http.HttpResponse.BodyHandlers.ofString());
+                String body = answer.body();
+                d.append(" jdkClient=").append(answer.statusCode()).append(' ')
+                        .append(body.contains("access_token") ? "<token>" : body.substring(0, Math.min(120, body.length())));
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            d.append(" jdkClient=").append(e.getClass().getSimpleName()).append(": ").append(e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            d.append(" jdkClient=interrupted");
+        }
+        return d.toString();
+    }
+
+    private static String fingerprint(String value) {
+        return value.length() + "/" + Hashes.sha256Hex(value).substring(0, 8);
     }
 
     /** MTN's short error code or message, for the person testing keys; never more than 120 characters. */
