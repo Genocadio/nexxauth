@@ -34,7 +34,8 @@ public class OrganisationNexxnotifyController {
         this.organisationAccess = organisationAccess;
         this.properties = properties;
         this.tokenSigner = tokenSigner;
-        RestClient.Builder b = builder.defaultHeaders(h -> { h.setContentType(MediaType.APPLICATION_JSON); h.setAccept(List.of(MediaType.APPLICATION_JSON)); });
+        // A copy: the interceptor below adds NexxNotify's credentials.
+        RestClient.Builder b = builder.clone().defaultHeaders(h -> { h.setContentType(MediaType.APPLICATION_JSON); h.setAccept(List.of(MediaType.APPLICATION_JSON)); });
         if (properties.getBaseUrl() != null && !properties.getBaseUrl().isBlank()) b = b.baseUrl(properties.getBaseUrl());
         this.restClient = b.requestInterceptor((request, body, execution) -> {
             if (this.tokenSigner != null && this.tokenSigner.isConfigured()) {

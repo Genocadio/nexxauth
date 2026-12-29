@@ -8,8 +8,12 @@ import com.nexxserve.nexxauth.service.payment.PaymentProvider;
 import com.nexxserve.nexxauth.service.payment.ProviderCredentials;
 import com.nexxserve.nexxauth.service.payment.ProviderResult;
 import com.nexxserve.nexxauth.util.Hashes;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -24,10 +28,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -73,12 +83,22 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
     private static final long TOKEN_MARGIN_SECONDS = 60;
 
     private final RestClient http;
+    private final HttpClient jdk;
+    private final Duration readTimeout;
+    private final ObjectMapper json;
     private final List<String> baseUrls;
     private final List<PaymentProviderField> fields;
     private final Map<String, Token> tokens = new ConcurrentHashMap<>();
 
     public MtnMomoPaymentProvider(RestClient.Builder builder, MtnMomoProperties properties) {
-        this.http = client(builder, properties);
+        this.jdk = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .connectTimeout(Duration.ofMillis(properties.connectTimeoutMs()))
+                .build();
+        this.readTimeout = Duration.ofMillis(properties.readTimeoutMs());
+        this.http = client(builder, jdk, readTimeout);
+        this.json = JsonMapper.builder().build();
         this.baseUrls = properties.baseUrls();
         this.fields = List.of(
                 PaymentProviderField.choice(BASE_URL, "MTN API address", properties.baseUrls(),
@@ -252,16 +272,7 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
         if (cached != null && Instant.now().isBefore(cached.renewAt())) {
             return cached.value();
         }
-        String basic = Base64.getEncoder().encodeToString(
-                (keys.apiUser() + ":" + keys.apiKey()).getBytes(StandardCharsets.UTF_8));
-        Map<?, ?> answer = http.post().uri(keys.baseUrl() + "/collection/token/")
-                .headers(h -> {
-                    h.set("Authorization", "Basic " + basic);
-                    h.set("Ocp-Apim-Subscription-Key", keys.subscriptionKey());
-                    h.set("X-Target-Environment", keys.targetEnvironment());
-                })
-                .retrieve()
-                .body(Map.class);
+        Map<?, ?> answer = requestToken(keys);
         Object value = answer == null ? null : answer.get("access_token");
         if (value == null) {
             throw new IllegalStateException("MTN MoMo answered the token request without a token");
@@ -271,6 +282,45 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
                 Instant.now().plusSeconds(Math.max(30, expiresIn - TOKEN_MARGIN_SECONDS)));
         tokens.put(keys.cacheKey(), token);
         return token.value();
+    }
+
+    /**
+     * {@code POST /collection/token/} with exactly what MTN documents for it:
+     * Basic auth and the subscription key, an empty body, nothing else. Sent
+     * straight through the JDK client: from Heroku, MTN answered 400 (empty
+     * body) to the same request with the extra headers Spring's clients add
+     * (compression, content type, target environment).
+     */
+    private Map<?, ?> requestToken(Keys keys) {
+        String basic = Base64.getEncoder().encodeToString(
+                (keys.apiUser() + ":" + keys.apiKey()).getBytes(StandardCharsets.UTF_8));
+        HttpRequest request = HttpRequest.newBuilder(URI.create(keys.baseUrl() + "/collection/token/"))
+                .timeout(readTimeout)
+                .header("Authorization", "Basic " + basic)
+                .header("Ocp-Apim-Subscription-Key", keys.subscriptionKey())
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build();
+        HttpResponse<byte[]> answer;
+        try {
+            answer = jdk.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        } catch (IOException e) {
+            throw new ResourceAccessException("MTN MoMo token request failed: " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ResourceAccessException("MTN MoMo token request interrupted");
+        }
+        int status = answer.statusCode();
+        if (status / 100 != 2) {
+            HttpHeaders headers = new HttpHeaders();
+            answer.headers().map().forEach(headers::addAll);
+            HttpStatusCode code = HttpStatusCode.valueOf(status);
+            throw code.is5xxServerError()
+                    ? HttpServerErrorException.create("MTN MoMo token request failed", code, "", headers,
+                            answer.body(), StandardCharsets.UTF_8)
+                    : HttpClientErrorException.create("MTN MoMo token request refused", code, "", headers,
+                            answer.body(), StandardCharsets.UTF_8);
+        }
+        return json.readValue(answer.body(), Map.class);
     }
 
     /** The amount in major units, as MTN takes it ("1500" RWF, "15.00" EUR). */
@@ -366,19 +416,13 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
     }
 
     /**
-     * The JDK's own HTTP client, HTTP/1.1, no redirects. Not Apache HttpClient:
-     * from Heroku, MTN's sandbox answered every Apache token request with 400 and
-     * an empty body, while the same request through the JDK client (and curl)
-     * got a token.
+     * Spring's client over the JDK one (HTTP/1.1, no redirects), without
+     * compression: requests to MTN carry only the headers they need.
      */
-    private static RestClient client(RestClient.Builder builder, MtnMomoProperties properties) {
-        HttpClient jdk = HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .connectTimeout(Duration.ofMillis(properties.connectTimeoutMs()))
-                .build();
+    private static RestClient client(RestClient.Builder builder, HttpClient jdk, Duration readTimeout) {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(jdk);
-        factory.setReadTimeout(Duration.ofMillis(properties.readTimeoutMs()));
+        factory.setReadTimeout(readTimeout);
+        factory.enableCompression(false);
         return builder.clone().requestFactory(factory).build();
     }
 

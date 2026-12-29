@@ -67,7 +67,7 @@ public class SecurityAlerts {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(2000);
         factory.setReadTimeout(3000);
-        this.restClient = builder.requestFactory(factory).build();
+        this.restClient = builder.clone().requestFactory(factory).build();
     }
 
     /** Called for every audit event; cheap for events that are not watched. */

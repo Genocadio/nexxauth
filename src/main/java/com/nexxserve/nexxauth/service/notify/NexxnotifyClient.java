@@ -82,7 +82,9 @@ public class NexxnotifyClient {
         this.objectMapper = objectMapper != null ? objectMapper : JsonMapper.builder()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
-        builder = builder
+        // A copy: the interceptor below adds NexxNotify's credentials, which must
+        // never reach a client built from the caller's builder.
+        builder = builder.clone()
                 .defaultHeaders(headers -> {
                     headers.setContentType(MediaType.APPLICATION_JSON);
                     headers.setAccept(List.of(MediaType.APPLICATION_JSON, MediaType.ALL));
