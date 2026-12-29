@@ -9,6 +9,8 @@ import com.nexxserve.nexxauth.service.payment.ProviderCredentials;
 import com.nexxserve.nexxauth.service.payment.ProviderResult;
 import com.nexxserve.nexxauth.util.Hashes;
 import java.math.BigDecimal;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
@@ -19,18 +21,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import org.apache.hc.client5.http.config.ConnectionConfig;
-import org.apache.hc.client5.http.config.RequestConfig;
-import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
-import org.apache.hc.client5.http.impl.classic.HttpClients;
-import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
-import org.apache.hc.core5.util.Timeout;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -330,9 +326,8 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
 
     /**
      * What a refused key test sent, safe to log: each key only as its length and
-     * the start of its SHA-256, the Java runtime, the addresses MTN's host
-     * resolved to, and what the same token request gets through the JDK's own
-     * HTTP client (to tell a client problem from a data problem).
+     * the start of its SHA-256 (to compare with keys known to work), the Java
+     * runtime, and the addresses MTN's host resolved to.
      */
     private static String diagnose(Keys keys) {
         StringBuilder d = new StringBuilder();
@@ -345,29 +340,8 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
         try {
             java.net.URI uri = java.net.URI.create(keys.baseUrl());
             d.append(" resolved=").append(java.util.Arrays.toString(java.net.InetAddress.getAllByName(uri.getHost())));
-            String basic = Base64.getEncoder().encodeToString(
-                    (keys.apiUser() + ":" + keys.apiKey()).getBytes(StandardCharsets.UTF_8));
-            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(
-                            uri.resolve("/collection/token/"))
-                    .timeout(java.time.Duration.ofSeconds(10))
-                    .header("Authorization", "Basic " + basic)
-                    .header("Ocp-Apim-Subscription-Key", keys.subscriptionKey())
-                    .POST(java.net.http.HttpRequest.BodyPublishers.noBody())
-                    .build();
-            try (java.net.http.HttpClient jdk = java.net.http.HttpClient.newBuilder()
-                    .version(java.net.http.HttpClient.Version.HTTP_1_1)
-                    .connectTimeout(java.time.Duration.ofSeconds(5)).build()) {
-                java.net.http.HttpResponse<String> answer = jdk.send(request,
-                        java.net.http.HttpResponse.BodyHandlers.ofString());
-                String body = answer.body();
-                d.append(" jdkClient=").append(answer.statusCode()).append(' ')
-                        .append(body.contains("access_token") ? "<token>" : body.substring(0, Math.min(120, body.length())));
-            }
         } catch (java.io.IOException | RuntimeException e) {
-            d.append(" jdkClient=").append(e.getClass().getSimpleName()).append(": ").append(e.getMessage());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            d.append(" jdkClient=interrupted");
+            d.append(" resolved=").append(e.getClass().getSimpleName());
         }
         return d.toString();
     }
@@ -391,24 +365,21 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
         return text.length() > 160 ? text.substring(0, 160) : text;
     }
 
+    /**
+     * The JDK's own HTTP client, HTTP/1.1, no redirects. Not Apache HttpClient:
+     * from Heroku, MTN's sandbox answered every Apache token request with 400 and
+     * an empty body, while the same request through the JDK client (and curl)
+     * got a token.
+     */
     private static RestClient client(RestClient.Builder builder, MtnMomoProperties properties) {
-        ConnectionConfig timeouts = ConnectionConfig.custom()
-                .setConnectTimeout(Timeout.ofMilliseconds(properties.connectTimeoutMs()))
-                .setSocketTimeout(Timeout.ofMilliseconds(properties.readTimeoutMs()))
+        HttpClient jdk = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .connectTimeout(Duration.ofMillis(properties.connectTimeoutMs()))
                 .build();
-        CloseableHttpClient httpClient = HttpClients.custom()
-                .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
-                        .setDefaultConnectionConfig(timeouts)
-                        .setMaxConnTotal(32)
-                        .setMaxConnPerRoute(16)
-                        .build())
-                .setDefaultRequestConfig(RequestConfig.custom()
-                        .setResponseTimeout(Timeout.ofMilliseconds(properties.readTimeoutMs())).build())
-                .disableRedirectHandling()
-                .disableAutomaticRetries()
-                .disableCookieManagement()
-                .build();
-        return builder.clone().requestFactory(new HttpComponentsClientHttpRequestFactory(httpClient)).build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(jdk);
+        factory.setReadTimeout(Duration.ofMillis(properties.readTimeoutMs()));
+        return builder.clone().requestFactory(factory).build();
     }
 
     private record Token(String value, Instant renewAt) {
