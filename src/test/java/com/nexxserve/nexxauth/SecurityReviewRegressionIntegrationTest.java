@@ -271,23 +271,21 @@ class SecurityReviewRegressionIntegrationTest {
         String attackerToken = requestLoginOtp(f, "attacker@evil.test");
         String attackerCode = capturedOtp();
 
-        // The attacker's own code with the victim's token signs nobody in: a
-        // code is only taken with the token returned when it was asked for.
-        mockMvc.perform(post(f.platform + "/auth/login")
+        // The attacker's own code with the victim's token signs nobody in: the
+        // token names the victim's address, whose code this is not.
+        mockMvc.perform(post(f.platform + "/auth/login/code")
                         .header("X-Client-Id", f.clientKey)
                         .header("Authorization", bearer(victimHint))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("organisationId", f.orgId, "identifier", "attacker@evil.test",
-                                "identifierType", "EMAIL", "authType", "OTP", "otpCode", attackerCode))))
-                .andExpect(status().isBadRequest())
+                        .content(json(Map.of("code", attackerCode))))
+                .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.accessToken").doesNotExist());
         // With its own token, it signs the attacker in to their own account.
-        MvcResult login = mockMvc.perform(post(f.platform + "/auth/login")
+        MvcResult login = mockMvc.perform(post(f.platform + "/auth/login/code")
                         .header("X-Client-Id", f.clientKey)
                         .header("Authorization", bearer(attackerToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("organisationId", f.orgId, "identifier", "attacker@evil.test",
-                                "identifierType", "EMAIL", "authType", "OTP", "otpCode", attackerCode))))
+                        .content(json(Map.of("code", attackerCode))))
                 .andExpect(status().isOk())
                 .andReturn();
         String access = objectMapper.readTree(login.getResponse().getContentAsString()).get("accessToken").asString();
@@ -564,12 +562,11 @@ class SecurityReviewRegressionIntegrationTest {
     private org.springframework.test.web.servlet.ResultActions otpLogin(String platform, long orgId, String clientKey,
                                                                         String identifier, String code,
                                                                         String verificationToken) throws Exception {
-        return mockMvc.perform(post(platform + "/auth/login")
+        return mockMvc.perform(post(platform + "/auth/login/code")
                 .header("X-Client-Id", clientKey)
                 .header("Authorization", "Bearer " + verificationToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json(Map.of("organisationId", orgId, "identifier", identifier,
-                        "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))));
+                .content(json(Map.of("code", code))));
     }
 
     private org.springframework.test.web.servlet.ResultActions verifyEmail(String platform, long orgId, String clientKey,

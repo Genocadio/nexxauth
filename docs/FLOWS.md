@@ -244,16 +244,25 @@ phone) then login-enabled user fields.
 POST /auth/login
 X-Client-Id: cli_...            # when present, its organisation is authoritative
 
-{ identifier, identifierType?, authType?, password }   # authType defaults to PASSWORD
+{ identifier, identifierType?, authType?, password? }   # authType: PASSWORD | CODE
 ```
+
+`/auth/login` only starts a sign-in. Every code it leads to (passwordless,
+two-step, an address to verify at sign-in) is sent to `POST
+/auth/login/code` with the response's `actionToken`; `POST
+/auth/login/code/resend` sends a new one. `POST /auth/identify` (optional)
+says beforehand which methods an identifier can use.
 
 1. **Rate limit** — `org-login` bucket.
 2. **Organisation identified** — from the `X-Client-Id` client when present
    (the client's organisation is authoritative; no `organisationId` needed).
-3. **Authentication method** — `authType` selects it; `PASSWORD` is the default
-   and today the only implemented method (the enum is the extension point for
-   passkey, OTP, ... — adding one forces a new case in the service switch). For
-   `PASSWORD` the `password` field is required (else 400).
+3. **Authentication method** — `authType` (`SignInMethod`: `PASSWORD`,
+   `CODE`) selects it; without it, `PASSWORD` when a password is sent, else the
+   organisation's default. Whether a method may be used is decided only in
+   `SignInMethods` (organisation switch, client and role lists, the account's
+   own login method), which options, identify, both sign-ins and registration
+   all ask; a new method (passkey) is a new enum value and a new rule there.
+   For `PASSWORD` the `password` field is required (else 400).
 4. **OrganisationAuthService.passwordLogin** (write tx):
    - **password auth enabled?** — if `auth-config.passwordEnabled` is false,
      every login fails exactly like bad credentials (audit + timing burn + 401).

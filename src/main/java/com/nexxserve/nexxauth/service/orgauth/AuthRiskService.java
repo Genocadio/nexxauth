@@ -3,6 +3,7 @@ package com.nexxserve.nexxauth.service.orgauth;
 import com.nexxserve.nexxauth.util.Hashes;
 import com.nexxserve.nexxauth.entity.OrganisationClient;
 import com.nexxserve.nexxauth.entity.OrganisationUser;
+import com.nexxserve.nexxauth.entity.SignInMethod;
 import com.nexxserve.nexxauth.entity.OrganisationUserKnownDevice;
 import com.nexxserve.nexxauth.exception.BadRequestException;
 import com.nexxserve.nexxauth.repository.OrganisationUserKnownDeviceRepository;
@@ -47,19 +48,29 @@ public class AuthRiskService {
         }
     }
 
-    public void enforceAllowedAuthMethod(OrganisationClient client, OrganisationUser user, String methodName) {
-        if (methodName == null) return;
-        String normalized = methodName.trim().toUpperCase(Locale.ROOT);
+    /** Whether the client, and the user's roles when known, allow {@code methodName} (PASSWORD, OTP). */
+    public boolean methodAllowed(OrganisationClient client, OrganisationUser user, SignInMethod method) {
+        try {
+            enforceAllowedAuthMethod(client, user, method);
+            return true;
+        } catch (BadRequestException e) {
+            return false;
+        }
+    }
+
+    /** The client's and the user's roles' allowed-methods lists (empty: any) include {@code method}. */
+    public void enforceAllowedAuthMethod(OrganisationClient client, OrganisationUser user, SignInMethod method) {
+        String name = method.restrictionName();
         if (client != null) {
             Set<String> allowed = csvSet(client.getAllowedAuthMethods());
-            if (!allowed.isEmpty() && !allowed.contains(normalized)) {
+            if (!allowed.isEmpty() && !allowed.contains(name)) {
                 throw new BadRequestException("This authentication method is not allowed for this client");
             }
         }
         if (user != null && user.getRoles() != null) {
             for (var role : user.getRoles()) {
                 Set<String> allowed = csvSet(role.getAllowedAuthMethods());
-                if (!allowed.isEmpty() && !allowed.contains(normalized)) {
+                if (!allowed.isEmpty() && !allowed.contains(name)) {
                     throw new BadRequestException("This authentication method is not allowed for your role");
                 }
             }

@@ -1,7 +1,6 @@
 package com.nexxserve.nexxauth;
 
 import com.nexxserve.nexxauth.service.verification.VerificationProperties;
-import com.nexxserve.nexxauth.util.Hashes;
 import com.nexxserve.nexxauth.entity.OrganisationVerificationToken;
 import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
@@ -60,6 +59,9 @@ class AccountDeletionIntegrationTest {
 
     @Autowired
     private OrganisationVerificationTokenRepository verificationTokenRepository;
+
+    @Autowired
+    private com.nexxserve.nexxauth.service.verification.OrgVerificationCodes verificationCodes;
 
     @Autowired
     private LogEntryRepository logEntryRepository;
@@ -409,7 +411,7 @@ class AccountDeletionIntegrationTest {
         code.setChannel(VerificationChannel.EMAIL);
         code.setDelivery(VerificationDelivery.OTP);
         code.setIdentifier(email);
-        code.setTokenHash(Hashes.sha256Base64("246810"));
+        code.setTokenHash(verificationCodes.hash("246810"));
         code.setExpiresAt(Instant.now().plus(10, ChronoUnit.MINUTES));
         code.setSentAt(Instant.now());
         verificationTokenRepository.save(code);

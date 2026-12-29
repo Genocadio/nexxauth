@@ -270,9 +270,9 @@ public class OrgUserActions {
                             + "/users/me");
         }
 
-        /** A code sent during sign-in goes back to login, with the action token as the bearer token. */
+        /** A code sent during sign-in goes to /login/code, with the action token as the bearer token. */
         Endpoint challenge() {
-            return new Endpoint("POST", auth + "/login");
+            return new Endpoint("POST", auth + "/login/code");
         }
 
         Endpoint requestVerification() {

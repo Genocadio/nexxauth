@@ -5,27 +5,32 @@ import { expect, seedOrganisation, test } from "./fixtures";
  * and its signing keys.
  */
 test.describe("integrations", () => {
-  test("a receiver is saved and a test event shows up with the body that was sent", async ({ authedPage, platform }) => {
+  test("an endpoint is added and a test event shows up with the body that was sent", async ({ authedPage, platform }) => {
     const org = await seedOrganisation(platform);
     await authedPage.goto(`/console/organisations/${org.slug}?tab=webhooks`);
 
+    await authedPage.getByRole("button", { name: "Add endpoint" }).click();
+    const form = authedPage.getByRole("dialog");
     // Only https is accepted, and the console says so before asking the server.
-    const url = authedPage.getByLabel("Receiver URL");
+    const url = form.getByLabel("URL", { exact: true });
     await url.fill("http://receiver.example.invalid/hooks");
-    await authedPage.getByRole("button", { name: "Save" }).click();
-    await expect(authedPage.getByText("Enter an https:// URL")).toBeVisible();
+    await expect(form.getByText("Enter an https:// URL")).toBeVisible();
+    await expect(form.getByRole("button", { name: "Add endpoint" })).toBeDisabled();
 
     // .invalid never resolves, so the event is queued and its delivery fails without leaving the machine.
     await url.fill("https://receiver.example.invalid/hooks");
-    await authedPage.getByRole("button", { name: "Save" }).click();
-    await expect(authedPage.getByText("Organisation updated")).toBeVisible();
+    await form.getByLabel("Users", { exact: true }).check();
+    await form.getByRole("button", { name: "Add endpoint" }).click();
+    await expect(authedPage.getByText("Endpoint added")).toBeVisible();
 
-    await authedPage.getByRole("button", { name: "Send test event" }).click();
+    // Its name defaults to the URL's host.
+    await authedPage.getByRole("button", { name: "Send a test event to receiver.example.invalid" }).click();
     await expect(authedPage.getByText("Test event queued")).toBeVisible();
     await authedPage.getByRole("button", { name: "WEBHOOK_TEST" }).click();
     const dialog = authedPage.getByRole("dialog");
     await expect(dialog.getByText("Body sent")).toBeVisible();
     await expect(dialog.locator("pre")).toContainText('"event": "WEBHOOK_TEST"');
+    await expect(dialog.locator("pre")).toContainText('"version": 1');
   });
 
   test("a server client is given payments and its effective settings say so", async ({ authedPage, platform }) => {

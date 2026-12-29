@@ -80,10 +80,11 @@ public class SecurityConfig {
                         // Platforms live at their own clean root origin: /{slug}/auth/*
                         .requestMatchers("/*/auth/login", "/*/auth/register",
                                 "/*/auth/refresh", "/*/auth/logout", "/*/auth/delete-account").permitAll()
+                        // Identifier-first sign-in, and the code a sign-in sent.
+                        .requestMatchers(HttpMethod.POST, "/*/auth/identify", "/*/auth/login/code", "/*/auth/login/code/resend").permitAll()
                         // Login challenges (2FA / verify-at-next-login) are
                         // started by the server after a password check and
                         // completed on a public endpoint.
-                        .requestMatchers("/*/auth/challenges/verify").permitAll()
                         // What an organisation's sign-in offers, for login screens.
                         .requestMatchers(HttpMethod.GET, "/*/auth/options").permitAll()
                         // Public verification endpoints (OTP / magic link via

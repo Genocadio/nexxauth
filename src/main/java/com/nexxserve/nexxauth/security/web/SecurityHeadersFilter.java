@@ -59,6 +59,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     /** Auth endpoints that should never be cached by browsers or proxies. */
     private static boolean isAuthPath(String path) {
         return path.endsWith("/auth/login") || path.endsWith("/auth/register")
+                || path.endsWith("/auth/identify") || path.contains("/auth/login/code")
                 || path.endsWith("/auth/refresh") || path.endsWith("/auth/logout")
                 || path.equals("/auth/me") || path.equals("/auth/me/password") || path.equals("/auth/me/two-factor")
                 || path.startsWith("/auth/me/authenticator") || path.equals("/auth/authenticator/verify");

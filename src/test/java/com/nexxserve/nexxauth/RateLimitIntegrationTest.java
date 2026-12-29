@@ -69,11 +69,11 @@ class RateLimitIntegrationTest {
 
     @Test
     void codeChecksShareOneBucketPerIp() throws Exception {
-        // verify, password-reset confirm, challenge and delete-account draw on
+        // verify, password-reset confirm, sign-in code and delete-account draw on
         // the same budget, so switching endpoint does not reset the count.
         mockMvc.perform(post("/rl-any/auth/password-reset/confirm")
                 .contentType(MediaType.APPLICATION_JSON).content("{}"));
-        mockMvc.perform(post("/rl-any/auth/challenges/verify")
+        mockMvc.perform(post("/rl-any/auth/login/code")
                 .contentType(MediaType.APPLICATION_JSON).content("{}"));
         mockMvc.perform(post("/rl-any/auth/verifications/verify")
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))

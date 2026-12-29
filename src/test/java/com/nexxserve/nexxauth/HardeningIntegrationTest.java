@@ -126,23 +126,22 @@ class HardeningIntegrationTest {
                         .header("X-Client-Id", f.clientKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("organisationId", f.orgId, "identifier", "binder@example.com",
-                                "identifierType", "EMAIL", "authType", "OTP"))))
+                                "identifierType", "EMAIL", "authType", "CODE"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTION_REQUIRED"))
                 .andExpect(jsonPath("$.steps[0].action").value("OTP_NEEDED"))
                 .andReturn();
         String codeToken = objectMapper.readTree(asked.getResponse().getContentAsString()).get("actionToken").asString();
         String code = capturedOtp();
-        Map<String, Object> withCode = Map.of("organisationId", f.orgId, "identifier", "binder@example.com",
-                "identifierType", "EMAIL", "authType", "OTP", "otpCode", code);
+        Map<String, Object> withCode = Map.of("code", code);
 
         // The code alone, or from another IP, signs nobody in.
-        mockMvc.perform(post(f.platform + "/auth/login")
+        mockMvc.perform(post(f.platform + "/auth/login/code")
                         .header("X-Client-Id", f.clientKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(withCode)))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(post(f.platform + "/auth/login")
+        mockMvc.perform(post(f.platform + "/auth/login/code")
                         .header("X-Client-Id", f.clientKey)
                         .header("Authorization", bearer(codeToken))
                         .with(r -> { r.setRemoteAddr("198.51.100.7"); return r; })
@@ -154,7 +153,7 @@ class HardeningIntegrationTest {
                         && e.getDetail().contains("used_from=198.51.100.7")));
 
         // With its token, from the IP that asked: a session.
-        MvcResult signedIn = mockMvc.perform(post(f.platform + "/auth/login")
+        MvcResult signedIn = mockMvc.perform(post(f.platform + "/auth/login/code")
                         .header("X-Client-Id", f.clientKey)
                         .header("Authorization", bearer(codeToken))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -186,7 +185,7 @@ class HardeningIntegrationTest {
                 .andExpect(jsonPath("$.codeIpBinding").value("NETWORK"))
                 .andExpect(jsonPath("$.defaultCodeIpBinding").value("EXACT"));
         Map<String, Object> ask = Map.of("organisationId", f.orgId, "identifier", "net@example.com",
-                "identifierType", "EMAIL", "authType", "OTP");
+                "identifierType", "EMAIL", "authType", "CODE");
 
         // Asked from 203.0.113.10: another address in its /24 may send the code back...
         clearInvocations(nexxnotifyClient);
@@ -197,16 +196,15 @@ class HardeningIntegrationTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
                 .get("actionToken").asString();
         String code = capturedOtp();
-        Map<String, Object> withCode = new java.util.HashMap<>(ask);
-        withCode.put("otpCode", code);
+        Map<String, Object> withCode = Map.of("code", code);
         // ...but not one on another network.
-        mockMvc.perform(post(f.platform + "/auth/login")
+        mockMvc.perform(post(f.platform + "/auth/login/code")
                         .header("X-Client-Id", f.clientKey)
                         .header("Authorization", bearer(token))
                         .with(r -> { r.setRemoteAddr("198.51.100.10"); return r; })
                         .contentType(MediaType.APPLICATION_JSON).content(json(withCode)))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(post(f.platform + "/auth/login")
+        mockMvc.perform(post(f.platform + "/auth/login/code")
                         .header("X-Client-Id", f.clientKey)
                         .header("Authorization", bearer(token))
                         .with(r -> { r.setRemoteAddr("203.0.113.77"); return r; })
@@ -221,7 +219,7 @@ class HardeningIntegrationTest {
     }
 
     @Test
-    void duringTheSwitchOverACodeWithoutItsTokenIsLoggedButAWrongTokenIsStillRefused() throws Exception {
+    void duringTheSwitchOverASignInCodeStillNeedsItsOwnToken() throws Exception {
         Fixture f = otpOrg("hd-switch");
         registerOrgUser(f.platform, f.orgId, f.clientKey, "switcher", "switch@example.com", "switchpw1");
         registerOrgUser(f.platform, f.orgId, f.clientKey, "other", "other@example.com", "otherpw12");
@@ -233,20 +231,16 @@ class HardeningIntegrationTest {
             clearInvocations(nexxnotifyClient);
             requestLoginOtp(f, "switch@example.com");
             String code = capturedOtp();
-            // Someone else's token: refused even now.
+            // Someone else's token: refused even now. The token names the
+            // address, so the code is checked against that address's code.
             otpLogin(f.platform, f.orgId, f.clientKey, "switch@example.com", code, othersToken)
-                    .andExpect(status().isBadRequest());
-            // No token at all (an app not updated yet): signed in, and logged with its client.
-            mockMvc.perform(post(f.platform + "/auth/login")
+                    .andExpect(status().isUnauthorized());
+            // No token at all: a sign-in code always needs it, even now.
+            mockMvc.perform(post(f.platform + "/auth/login/code")
                             .header("X-Client-Id", f.clientKey)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(json(Map.of("organisationId", f.orgId, "identifier", "switch@example.com",
-                                    "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.status").value("AUTHENTICATED"));
-            org.junit.jupiter.api.Assertions.assertTrue(logEntryRepository.findAll().stream().anyMatch(e ->
-                    "ORG_CODE_TOKEN_MISSING".equals(e.getEventType()) && e.getDetail() != null
-                            && e.getDetail().contains("client=" + f.clientKey)));
+                            .content(json(Map.of("code", code))))
+                    .andExpect(status().isBadRequest());
         } finally {
             verificationProperties.setCodeToken(
                     com.nexxserve.nexxauth.service.verification.VerificationProperties.CodeToken.REQUIRED);
@@ -535,12 +529,11 @@ class HardeningIntegrationTest {
     private org.springframework.test.web.servlet.ResultActions otpLogin(String platform, long orgId, String clientKey,
                                                                         String identifier, String code,
                                                                         String verificationToken) throws Exception {
-        return mockMvc.perform(post(platform + "/auth/login")
+        return mockMvc.perform(post(platform + "/auth/login/code")
                 .header("X-Client-Id", clientKey)
                 .header("Authorization", bearer(verificationToken))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json(Map.of("organisationId", orgId, "identifier", identifier,
-                        "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))));
+                .content(json(Map.of("code", code))));
     }
 
     private org.springframework.test.web.servlet.ResultActions verifyEmail(String platform, long orgId, String clientKey,

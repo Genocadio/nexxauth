@@ -316,13 +316,11 @@ class OrganisationVerificationIntegrationTest {
 
         String code = capturedCode();
         // sign in with the OTP instead of the password, with the token it came with
-        MvcResult login = mockMvc.perform(post(orgAuth + "/login")
+        MvcResult login = mockMvc.perform(post(orgAuth + "/login/code")
                         .header("X-Client-Id", clientKey)
                         .header("Authorization", "Bearer " + verificationToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "organisationId", orgId, "identifier", "otp@example.com",
-                                "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))))
+                        .content(json(Map.of("code", code))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.user.username").value("otpuser"))

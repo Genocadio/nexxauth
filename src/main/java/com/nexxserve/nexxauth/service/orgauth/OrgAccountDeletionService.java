@@ -44,6 +44,7 @@ public class OrgAccountDeletionService {
     private final AccountLockoutService accountLockout;
     private final WebhookOutbox authWebhookEmitter;
     private final AuthAuditService audit;
+    private final OrgVerificationCodes codes;
 
     public OrgAccountDeletionService(OrgAuthGate gate, OrgUserLookup userLookup,
                                      OrganisationUserRepository userRepository,
@@ -51,7 +52,9 @@ public class OrgAccountDeletionService {
                                      VerificationAttemptRecorder attemptRecorder,
                                      OrganisationRefreshTokenService refreshTokenService,
                                      PasswordEncoder passwordEncoder, AccountLockoutService accountLockout,
-                                     WebhookOutbox authWebhookEmitter, AuthAuditService audit) {
+                                     WebhookOutbox authWebhookEmitter, AuthAuditService audit,
+                                     OrgVerificationCodes codes) {
+        this.codes = codes;
         this.gate = gate;
         this.userLookup = userLookup;
         this.userRepository = userRepository;
@@ -112,7 +115,7 @@ public class OrgAccountDeletionService {
         if (token.isEmpty()) {
             return false;
         }
-        boolean matches = OrgVerificationCodes.matches(code, token.get());
+        boolean matches = codes.matches(code, token.get());
         if (matches) {
             token.get().setConsumedAt(now);
         } else {

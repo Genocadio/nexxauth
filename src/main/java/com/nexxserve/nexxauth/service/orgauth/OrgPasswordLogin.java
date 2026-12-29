@@ -2,7 +2,6 @@ package com.nexxserve.nexxauth.service.orgauth;
 
 import com.nexxserve.nexxauth.dto.request.OrgLoginRequest;
 import com.nexxserve.nexxauth.dto.response.OrgAuthResponse;
-import com.nexxserve.nexxauth.entity.AuthType;
 import com.nexxserve.nexxauth.entity.LogCategory;
 import com.nexxserve.nexxauth.entity.LogLevel;
 import com.nexxserve.nexxauth.entity.OrgIdentifierType;
@@ -10,6 +9,7 @@ import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.OrganisationAuthConfig;
 import com.nexxserve.nexxauth.entity.OrganisationClient;
 import com.nexxserve.nexxauth.entity.OrganisationUser;
+import com.nexxserve.nexxauth.entity.SignInMethod;
 import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationPurpose;
 import com.nexxserve.nexxauth.exception.AccountDeletedException;
@@ -50,11 +50,14 @@ class OrgPasswordLogin {
     private final AuthRiskService authRiskService;
     private final AuthAuditService audit;
     private final OrgUserActions orgUserActions;
+    private final SignInMethods methods;
 
     OrgPasswordLogin(OrgUserLookup userLookup, OrgAuthGate gate, OrgSessionIssuer sessionIssuer,
                      OrgLoginChallengeService loginChallenges, OrganisationAuthConfigService authConfigService,
                      PasswordEncoder passwordEncoder, AuthTiming authTiming, AccountLockoutService accountLockout,
-                     AuthRiskService authRiskService, AuthAuditService audit, OrgUserActions orgUserActions) {
+                     AuthRiskService authRiskService, AuthAuditService audit, OrgUserActions orgUserActions,
+                     SignInMethods methods) {
+        this.methods = methods;
         this.orgUserActions = orgUserActions;
         this.userLookup = userLookup;
         this.gate = gate;
@@ -85,20 +88,27 @@ class OrgPasswordLogin {
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_LOGIN_SUCCESS, identifier,
                 organisation.getSlug(), organisation.getId(), null);
         gate.requireRoleAllowed(client, user);
-        authRiskService.enforceAllowedAuthMethod(client, user, "PASSWORD");
+        methods.requireClientAllows(client, user, SignInMethod.PASSWORD);
 
         // 2FA and an admin-set "verify at next login" are solved on the
         // challenge endpoint before any token is handed out.
-        LoginObligation pending = firstPendingObligation(config, user);
-        if (pending == null && authRiskService.isMfaRequired(client, user)) {
-            pending = new LoginObligation(VerificationPurpose.TWO_FACTOR,
-                    user.getPrimaryEmail() != null ? VerificationChannel.EMAIL : VerificationChannel.SMS);
-        }
+        LoginObligation pending = obligationAfterPassword(config, user, client);
         if (pending != null) {
             return sessionIssuer.challenge(user,
                     loginChallenges.start(organisation, user, pending.purpose(), pending.channel()));
         }
         return sessionIssuer.signIn(user, client, requestInfo);
+    }
+
+    /** The code a correct password must still be followed by, through {@code client}, or null. */
+    LoginObligation obligationAfterPassword(OrganisationAuthConfig config, OrganisationUser user,
+                                            OrganisationClient client) {
+        LoginObligation pending = firstPendingObligation(config, user);
+        if (pending == null && authRiskService.isMfaRequired(client, user)) {
+            pending = new LoginObligation(VerificationPurpose.TWO_FACTOR,
+                    user.getPrimaryEmail() != null ? VerificationChannel.EMAIL : VerificationChannel.SMS);
+        }
+        return pending;
     }
 
     /**
@@ -138,7 +148,7 @@ class OrgPasswordLogin {
             authTiming.equalsUnknown(password);
             throw new InvalidCredentialsException();
         }
-        if (!authConfigService.configOf(organisation).isPasswordEnabled()) {
+        if (!methods.enabled(organisation, authConfigService.configOf(organisation), SignInMethod.PASSWORD, null)) {
             throw rejected(organisation, identifier, password, null);
         }
         OrganisationUser user = userLookup.bySignInIdentifierOrField(organisation, identifier, identifierType)
@@ -166,8 +176,7 @@ class OrgPasswordLogin {
                                 String password) {
         String hash = user.getPasswordHash();
         boolean matches = hash != null ? passwordEncoder.matches(password, hash) : authTiming.equalsUnknown(password);
-        boolean passwordAllowed = user.getLoginMethod() == null || user.getLoginMethod().allowsPassword();
-        if (user.getAuthType() == AuthType.PASSWORD && user.isEnabled() && matches && passwordAllowed) {
+        if (user.isEnabled() && matches && methods.accountAllows(user, SignInMethod.PASSWORD)) {
             return;
         }
         audit.orgLoginFailure(organisation, identifier, null);

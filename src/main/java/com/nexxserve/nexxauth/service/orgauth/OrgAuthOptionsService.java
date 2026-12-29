@@ -8,6 +8,7 @@ import com.nexxserve.nexxauth.entity.OrgIdentifierType;
 import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.OrganisationAuthConfig;
 import com.nexxserve.nexxauth.entity.OrganisationClient;
+import com.nexxserve.nexxauth.entity.SignInMethod;
 import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.service.notify.NotifyChannelAvailability;
 import com.nexxserve.nexxauth.service.organisation.OrganisationAuthConfigService;
@@ -24,9 +25,11 @@ public class OrgAuthOptionsService {
     private final OrgAuthGate gate;
     private final OrganisationAuthConfigService authConfigService;
     private final NotifyChannelAvailability availability;
+    private final SignInMethods methods;
 
     public OrgAuthOptionsService(OrgAuthGate gate, OrganisationAuthConfigService authConfigService,
-                                 NotifyChannelAvailability availability) {
+                                 NotifyChannelAvailability availability, SignInMethods methods) {
+        this.methods = methods;
         this.gate = gate;
         this.authConfigService = authConfigService;
         this.availability = availability;
@@ -35,7 +38,15 @@ public class OrgAuthOptionsService {
     @Transactional(readOnly = true)
     public OrgAuthOptionsResponse options(String platformSlug, String clientId, Long organisationId) {
         OrganisationClient client = gate.client(clientId);
-        Organisation organisation = gate.organisation(platformSlug, client, organisationId);
+        return options(gate.organisation(platformSlug, client, organisationId), client);
+    }
+
+    /**
+     * What sign-in and sign-up offer through {@code client} (may be null):
+     * only what works now, and what the client allows.
+     */
+    @Transactional(readOnly = true)
+    public OrgAuthOptionsResponse options(Organisation organisation, OrganisationClient client) {
         OrganisationAuthConfig config = authConfigService.configOf(organisation);
         Map<NotifyChannel, NotifyChannelBlock> blocks = availability.forOrganisation(organisation);
         boolean emailSends = !blocks.containsKey(NotifyChannel.EMAIL);
@@ -47,9 +58,13 @@ public class OrgAuthOptionsService {
         if (organisation.isPhoneCanLogin()) identifiers.add(OrgIdentifierType.PHONE);
 
         List<VerificationChannel> codeChannels = new ArrayList<>();
-        if (config.isOtpLoginEnabled()) {
-            if (organisation.isEmailCanLogin() && emailSends) codeChannels.add(VerificationChannel.EMAIL);
-            if (organisation.isPhoneCanLogin() && smsSends) codeChannels.add(VerificationChannel.SMS);
+        if (methods.clientAllows(client, null, SignInMethod.CODE)) {
+            if (emailSends && methods.enabled(organisation, config, SignInMethod.CODE, VerificationChannel.EMAIL)) {
+                codeChannels.add(VerificationChannel.EMAIL);
+            }
+            if (smsSends && methods.enabled(organisation, config, SignInMethod.CODE, VerificationChannel.SMS)) {
+                codeChannels.add(VerificationChannel.SMS);
+            }
         }
         List<VerificationChannel> resetChannels = new ArrayList<>();
         if (config.isPasswordResetEnabled() && config.isPasswordEnabled()) {
@@ -60,7 +75,8 @@ public class OrgAuthOptionsService {
         return new OrgAuthOptionsResponse(
                 organisation.getId(),
                 identifiers,
-                config.isPasswordEnabled(),
+                methods.enabled(organisation, config, SignInMethod.PASSWORD, null)
+                        && methods.clientAllows(client, null, SignInMethod.PASSWORD),
                 !codeChannels.isEmpty(),
                 codeChannels,
                 client == null || client.isAllowRegister(),

@@ -1,7 +1,6 @@
 package com.nexxserve.nexxauth.controller.orgauth;
 
 import java.util.Map;
-import com.nexxserve.nexxauth.dto.request.ChallengeVerifyRequest;
 import com.nexxserve.nexxauth.dto.request.LogoutRequest;
 import com.nexxserve.nexxauth.dto.request.OrgDeleteAccountRequest;
 import com.nexxserve.nexxauth.dto.request.OrgLoginRequest;
@@ -11,6 +10,10 @@ import com.nexxserve.nexxauth.dto.response.OrgAuthResponse;
 import com.nexxserve.nexxauth.service.orgauth.OrgAccountDeletionService;
 import com.nexxserve.nexxauth.service.orgauth.OrgRegistrationService;
 import com.nexxserve.nexxauth.service.orgauth.OrganisationAuthService;
+import com.nexxserve.nexxauth.dto.request.OrgIdentifyRequest;
+import com.nexxserve.nexxauth.dto.request.OrgSignInCodeRequest;
+import com.nexxserve.nexxauth.dto.response.OrgIdentifyResponse;
+import com.nexxserve.nexxauth.service.orgauth.OrgIdentifyService;
 import com.nexxserve.nexxauth.util.RequestInfo;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -48,11 +51,14 @@ public class OrganisationAuthController {
     private final OrgRegistrationService registrationService;
     private final OrgAccountDeletionService accountDeletionService;
     private final OrgAuthOptionsService optionsService;
+    private final OrgIdentifyService identifyService;
 
     public OrganisationAuthController(OrganisationAuthService authService,
                                       OrgRegistrationService registrationService,
                                       OrgAccountDeletionService accountDeletionService,
-                                      OrgAuthOptionsService optionsService) {
+                                      OrgAuthOptionsService optionsService,
+                                      OrgIdentifyService identifyService) {
+        this.identifyService = identifyService;
         this.optionsService = optionsService;
         this.authService = authService;
         this.registrationService = registrationService;
@@ -71,6 +77,19 @@ public class OrganisationAuthController {
         return optionsService.options(slug, clientId, organisationId);
     }
 
+    /**
+     * Identifier first: how this identifier can sign in right now (password,
+     * a code by email or SMS, and whether a password needs a second step).
+     * Optional: {@code /login} works without it. Rate limited like sign-in.
+     */
+    @PostMapping("/identify")
+    public OrgIdentifyResponse identify(@PathVariable String slug,
+                                        @RequestHeader(value = CLIENT_ID_HEADER, required = false) String clientId,
+                                        @Valid @RequestBody OrgIdentifyRequest request,
+                                        HttpServletRequest httpRequest) {
+        return identifyService.identify(slug, request, clientId, RequestInfo.of(httpRequest));
+    }
+
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public OrgAuthResponse register(@PathVariable String slug,
@@ -80,21 +99,45 @@ public class OrganisationAuthController {
         return registrationService.register(slug, request, clientId, RequestInfo.of(httpRequest));
     }
 
+    /**
+     * Starts a sign-in: with a password, or {@code "authType": "CODE"} to send
+     * a code. Answers a session, or {@code ACTION_REQUIRED} with an
+     * {@code actionToken} and the steps (a code goes to {@code /login/code}).
+     */
     @PostMapping("/login")
     public OrgAuthResponse login(@PathVariable String slug,
                                  @RequestHeader(value = CLIENT_ID_HEADER, required = false) String clientId,
-                                 @RequestHeader(value = "Authorization", required = false) String authHeader,
                                  @Valid @RequestBody OrgLoginRequest request,
                                  HttpServletRequest httpRequest) {
-        return authService.login(slug, request, clientId, authHeader, RequestInfo.of(httpRequest));
+        return authService.login(slug, request, clientId, RequestInfo.of(httpRequest));
     }
 
-    @PostMapping("/challenges/verify")
-    public OrgAuthResponse verifyChallenge(@PathVariable String slug,
+    /**
+     * The one place to send a code during sign-in: a passwordless code, a
+     * two-step code, or the code that verifies an address at sign-in. The
+     * {@code actionToken} of the response that sent it goes as
+     * {@code Authorization: Bearer}. Answers like {@code /login}: a session,
+     * or the next step.
+     */
+    @PostMapping("/login/code")
+    public OrgAuthResponse loginCode(@PathVariable String slug,
+                                     @RequestHeader(value = CLIENT_ID_HEADER, required = false) String clientId,
+                                     @RequestHeader(value = "Authorization", required = false) String authHeader,
+                                     @Valid @RequestBody OrgSignInCodeRequest request,
+                                     HttpServletRequest httpRequest) {
+        return authService.signInWithCode(slug, request, clientId, authHeader, RequestInfo.of(httpRequest));
+    }
+
+    /**
+     * A new code for the sign-in of this {@code actionToken} (sent as
+     * {@code Authorization: Bearer}), answered with a new token: send the new
+     * code with the new token. The wait between two codes applies.
+     */
+    @PostMapping("/login/code/resend")
+    public OrgAuthResponse resendLoginCode(@PathVariable String slug,
                                            @RequestHeader(value = CLIENT_ID_HEADER, required = false) String clientId,
-                                           @Valid @RequestBody ChallengeVerifyRequest request,
-                                           HttpServletRequest httpRequest) {
-        return authService.verifyLoginChallenge(slug, request, clientId, RequestInfo.of(httpRequest));
+                                           @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        return authService.resendSignInCode(slug, clientId, authHeader);
     }
 
     @PostMapping("/refresh")

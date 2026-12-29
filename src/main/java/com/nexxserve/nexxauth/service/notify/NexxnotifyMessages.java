@@ -25,15 +25,15 @@ final class NexxnotifyMessages {
     private NexxnotifyMessages() {
     }
 
-    /** The organisation's auth flow: email always, SMS when {@code includeSms}. */
+    /**
+     * The organisation's auth flow: email always, SMS when {@code includeSms}.
+     * Its texts are placeholders for the words {@link AuthMessages} writes for
+     * each purpose.
+     */
     static CreateFlowRequest authFlow(Organisation organisation, String flowId, boolean includeSms) {
         String orgName = NexxnotifyClient.displayName(organisation);
-        String text = codeText(orgName);
         List<CreateChannelRequest> channels = new ArrayList<>();
-        channels.add(CreateChannelRequest.withContent("email", Map.of(
-                "subject", "Your " + orgName + " verification code",
-                "body", text,
-                "html", "<p>Your " + orgName + " verification code is <strong>{{code}}</strong>.</p>")));
+        channels.add(emailChannel());
         if (includeSms) {
             channels.add(smsChannel(organisation));
         }
@@ -71,9 +71,15 @@ final class NexxnotifyMessages {
                                 + "user of this platform in the NexxAuth console.</p>"))));
     }
 
+    static CreateChannelRequest emailChannel() {
+        return CreateChannelRequest.withContent("email", Map.of(
+                "subject", AuthMessages.SUBJECT_TEMPLATE,
+                "body", AuthMessages.TEXT_TEMPLATE,
+                "html", AuthMessages.HTML_TEMPLATE));
+    }
+
     static CreateChannelRequest smsChannel(Organisation organisation) {
-        return CreateChannelRequest.withContent("sms",
-                Map.of("body", codeText(NexxnotifyClient.displayName(organisation))));
+        return CreateChannelRequest.withContent("sms", Map.of("body", AuthMessages.SMS_TEMPLATE));
     }
 
     static List<Map<String, Object>> receiverFor(VerificationChannel channel, String identifier) {
@@ -128,7 +134,4 @@ final class NexxnotifyMessages {
         return response.results() == null ? List.of() : response.results();
     }
 
-    private static String codeText(String orgName) {
-        return "Your " + orgName + " verification code is {{code}}.";
-    }
 }

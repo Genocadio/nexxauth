@@ -29,10 +29,6 @@ public class VerificationProperties {
     /** Max failed attempts before an OTP is invalidated. */
     private int maxAttempts = 5;
 
-    /** How long a server-sent login challenge (2FA / verify at next login)
-     * stays usable after the password login that produced it. */
-    private Duration challengeTtl = Duration.ofMinutes(5);
-
     /** Whether a requested code must be entered from the IP that asked for it:
      * EXACT (the same address), NETWORK (the same IPv4 /24 or IPv6 /64, for
      * mobile and dual-stack clients whose address shifts) or OFF. */
@@ -109,14 +105,6 @@ public class VerificationProperties {
 
     public void setMaxAttempts(int maxAttempts) {
         this.maxAttempts = maxAttempts;
-    }
-
-    public Duration getChallengeTtl() {
-        return challengeTtl;
-    }
-
-    public void setChallengeTtl(Duration challengeTtl) {
-        this.challengeTtl = challengeTtl;
     }
 
     /** TTL for a delivery type. */

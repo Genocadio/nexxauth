@@ -16,6 +16,7 @@ import com.nexxserve.nexxauth.entity.OrganisationAuthConfig;
 import com.nexxserve.nexxauth.entity.OrganisationClient;
 import com.nexxserve.nexxauth.entity.OrganisationRole;
 import com.nexxserve.nexxauth.entity.OrganisationUser;
+import com.nexxserve.nexxauth.entity.SignInMethod;
 import com.nexxserve.nexxauth.entity.UserLoginMethod;
 import com.nexxserve.nexxauth.exception.BadRequestException;
 import com.nexxserve.nexxauth.exception.ConflictException;
@@ -40,7 +41,7 @@ public class OrgRegistrationService {
     private final OrganisationAuthConfigService authConfigService;
     private final OrganisationUserFieldService userFieldService;
     private final OrganisationVerificationService verificationService;
-    private final AuthRiskService authRiskService;
+    private final SignInMethods methods;
     private final AuthAuditService audit;
 
     public OrgRegistrationService(OrgAuthGate gate, OrgIdentifierRules identifierRules,
@@ -50,7 +51,7 @@ public class OrgRegistrationService {
                                   OrganisationAuthConfigService authConfigService,
                                   OrganisationUserFieldService userFieldService,
                                   OrganisationVerificationService verificationService,
-                                  AuthRiskService authRiskService, AuthAuditService audit) {
+                                  SignInMethods methods, AuthAuditService audit) {
         this.gate = gate;
         this.identifierRules = identifierRules;
         this.sessionIssuer = sessionIssuer;
@@ -59,7 +60,7 @@ public class OrgRegistrationService {
         this.authConfigService = authConfigService;
         this.userFieldService = userFieldService;
         this.verificationService = verificationService;
-        this.authRiskService = authRiskService;
+        this.methods = methods;
         this.audit = audit;
     }
 
@@ -89,7 +90,7 @@ public class OrgRegistrationService {
         assignDefaultRoles(saved, organisation);
         OrganisationUser withRoles = userRepository.findById(saved.getId()).orElse(saved);
         gate.requireRoleAllowed(client, withRoles);
-        authRiskService.enforceAllowedAuthMethod(client, withRoles, withPassword ? "PASSWORD" : "OTP");
+        methods.requireClientAllows(client, withRoles, withPassword ? SignInMethod.PASSWORD : SignInMethod.CODE);
         // When the org requires verification on registration, the code/link
         // goes out now and the session below stays gated until it is used.
         verificationService.sendOnRegisterVerification(organisation, withRoles);

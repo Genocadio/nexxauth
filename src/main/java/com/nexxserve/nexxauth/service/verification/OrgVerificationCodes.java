@@ -1,5 +1,11 @@
 package com.nexxserve.nexxauth.service.verification;
 
+import java.security.GeneralSecurityException;
+import javax.crypto.spec.SecretKeySpec;
+import javax.crypto.Mac;
+import com.nexxserve.nexxauth.security.jwt.TokenKeys;
+import com.nexxserve.nexxauth.service.notify.NexxnotifyTemplates;
+import com.nexxserve.nexxauth.service.notify.AuthMessages;
 import com.nexxserve.nexxauth.service.notify.NexxnotifyClient;
 import com.nexxserve.nexxauth.service.notify.NotificationDeliveryService;
 import com.nexxserve.nexxauth.service.notify.NotificationSendException;
@@ -62,7 +68,12 @@ public class OrgVerificationCodes {
     private final OrgJwtService orgJwtService;
     private final NotificationDeliveryService deliveries;
     private final AuthAuditService audit;
+    private final NexxnotifyTemplates templates;
     private final SecureRandom random = new SecureRandom();
+
+    /** Names the key codes and links are hashed with (see {@link #hash}). */
+    private static final String CODE_HASH_LABEL = "nexxauth/org-verification-code/v1";
+    private final byte[] codeHashKey;
 
     public OrgVerificationCodes(OrganisationRepository organisationRepository,
                                 OrganisationClientRepository clientRepository,
@@ -70,7 +81,10 @@ public class OrgVerificationCodes {
                                 OrganisationAuthConfigService authConfigService,
                                 NexxnotifyClient nexxnotifyClient, VerificationProperties properties,
                                 VerificationAttemptRecorder attemptRecorder, OrgJwtService orgJwtService,
-                                NotificationDeliveryService deliveries, AuthAuditService audit) {
+                                NotificationDeliveryService deliveries, AuthAuditService audit,
+                                NexxnotifyTemplates templates, TokenKeys tokenKeys) {
+        this.codeHashKey = tokenKeys.derivedKey(CODE_HASH_LABEL);
+        this.templates = templates;
         this.organisationRepository = organisationRepository;
         this.clientRepository = clientRepository;
         this.tokenRepository = tokenRepository;
@@ -269,7 +283,7 @@ public class OrgVerificationCodes {
         token.setChannel(channel);
         token.setDelivery(delivery);
         token.setIdentifier(identifier);
-        token.setTokenHash(Hashes.sha256Base64(value));
+        token.setTokenHash(hash(value));
         token.setExpiresAt(now.plus(ttl));
         token.setSentAt(now);
         if (supersede) {
@@ -381,9 +395,25 @@ public class OrgVerificationCodes {
     }
 
     /** Constant-time comparison of a submitted code with a stored token. */
-    public static boolean matches(String code, OrganisationVerificationToken token) {
-        return MessageDigest.isEqual(Hashes.sha256Base64(code).getBytes(StandardCharsets.UTF_8),
+    public boolean matches(String code, OrganisationVerificationToken token) {
+        return MessageDigest.isEqual(hash(code).getBytes(StandardCharsets.UTF_8),
                 token.getTokenHash().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * How a code or link value is stored: HMAC-SHA256 with a key derived from
+     * the JWT secret. A plain hash of a 6-digit code is reversed by trying
+     * the million values, so a copy of the database would reveal every
+     * active code; without the key it reveals none.
+     */
+    public String hash(String value) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(codeHashKey, "HmacSHA256"));
+            return Base64.getEncoder().encodeToString(mac.doFinal(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("HmacSHA256 is unavailable", e);
+        }
     }
 
     /** Counts a failed attempt in its own transaction so it survives the
@@ -400,11 +430,19 @@ public class OrgVerificationCodes {
      */
     public void deliver(Organisation organisation, VerificationPurpose purpose, VerificationDelivery delivery,
                         VerificationChannel channel, String identifier, String value) {
-        Map<String, Object> variables = switch (delivery) {
-            case OTP -> Map.of("code", value);
-            case LINK -> Map.of("link", properties.getBaseUrl() + "/" + organisation.getPlatform().getSlug()
-                    + "/auth/verifications/complete?token=" + value);
-        };
+        deliver(organisation, AuthMessages.Kind.of(purpose), purpose, delivery, channel, identifier, value);
+    }
+
+    /** As above, worded for {@code kind} (a deletion code is stored as a sign-in code but says what it is). */
+    public void deliver(Organisation organisation, AuthMessages.Kind kind, VerificationPurpose purpose,
+                        VerificationDelivery delivery, VerificationChannel channel, String identifier, String value) {
+        String link = delivery == VerificationDelivery.LINK
+                ? properties.getBaseUrl() + "/" + organisation.getPlatform().getSlug()
+                        + "/auth/verifications/complete?token=" + value
+                : null;
+        Map<String, Object> variables = AuthMessages.variables(organisation, kind,
+                link == null ? value : null, link, properties.ttlFor(delivery));
+        templates.upgradeOldDefaults(organisation);
         NotificationDeliveryService.Send send = new NotificationDeliveryService.Send(
                 organisation, purpose, channel, delivery, identifier);
         try {

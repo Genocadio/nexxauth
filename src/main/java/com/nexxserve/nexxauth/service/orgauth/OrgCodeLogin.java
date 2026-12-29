@@ -7,6 +7,7 @@ import com.nexxserve.nexxauth.entity.OrgIdentifierType;
 import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.OrganisationClient;
 import com.nexxserve.nexxauth.entity.OrganisationUser;
+import com.nexxserve.nexxauth.entity.SignInMethod;
 import com.nexxserve.nexxauth.entity.OrganisationVerificationToken;
 import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationPurpose;
@@ -54,19 +55,21 @@ class OrgCodeLogin {
     private final OrganisationRefreshTokenService refreshTokenService;
     private final VerificationAttemptRecorder attemptRecorder;
     private final AccountLockoutService accountLockout;
-    private final AuthRiskService authRiskService;
     private final WebhookOutbox authWebhookEmitter;
     private final AuthAuditService audit;
     private final OrgVerificationCodes codes;
 
     private final OrgStepEvents stepEvents;
+    private final SignInMethods methods;
 
     OrgCodeLogin(OrgUserLookup userLookup, OrgAuthGate gate, OrgSessionIssuer sessionIssuer,
                  OrganisationVerificationTokenRepository tokenRepository, OrganisationUserRepository userRepository,
                  OrganisationAuthConfigService authConfigService,
                  OrganisationRefreshTokenService refreshTokenService, VerificationAttemptRecorder attemptRecorder,
-                 AccountLockoutService accountLockout, AuthRiskService authRiskService,
-                 WebhookOutbox authWebhookEmitter, AuthAuditService audit, OrgVerificationCodes codes, OrgStepEvents stepEvents) {
+                 AccountLockoutService accountLockout,
+                 WebhookOutbox authWebhookEmitter, AuthAuditService audit, OrgVerificationCodes codes, OrgStepEvents stepEvents,
+                 SignInMethods methods) {
+        this.methods = methods;
         this.stepEvents = stepEvents;
         this.userLookup = userLookup;
         this.gate = gate;
@@ -77,7 +80,6 @@ class OrgCodeLogin {
         this.refreshTokenService = refreshTokenService;
         this.attemptRecorder = attemptRecorder;
         this.accountLockout = accountLockout;
-        this.authRiskService = authRiskService;
         this.authWebhookEmitter = authWebhookEmitter;
         this.audit = audit;
         this.codes = codes;
@@ -111,7 +113,7 @@ class OrgCodeLogin {
             throw failure(organisation, identifier, "otp_unbound");
         }
         codes.requireBinding(organisation, token, challenge ? null : codes.bindingOf(authHeader));
-        if (!OrgVerificationCodes.matches(code, token)) {
+        if (!codes.matches(code, token)) {
             // Own transaction: the throw rolls this request back, which would
             // otherwise erase the attempt and disable max-attempts.
             attemptRecorder.recordFailure(token, Instant.now());
@@ -133,7 +135,7 @@ class OrgCodeLogin {
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_LOGIN_SUCCESS, identifier,
                 organisation.getSlug(), organisation.getId(), "verify");
         gate.requireRoleAllowed(client, user);
-        authRiskService.enforceAllowedAuthMethod(client, user, "OTP");
+        methods.requireClientAllows(client, user, SignInMethod.CODE);
         return sessionIssuer.signIn(user, client, requestInfo);
     }
 
@@ -174,8 +176,7 @@ class OrgCodeLogin {
         if (!user.isEnabled()) {
             throw failure(organisation, identifier, "disabled");
         }
-        boolean otpAllowed = user.getLoginMethod() == null || user.getLoginMethod().allowsOtp();
-        if (!challenge && !otpAllowed) {
+        if (!challenge && !methods.accountAllows(user, SignInMethod.CODE)) {
             throw failure(organisation, identifier, "otp_not_allowed");
         }
     }
@@ -241,9 +242,7 @@ class OrgCodeLogin {
      * must not be enterable through a code sent there. */
     private void requirePasswordlessAllowed(Organisation organisation, VerificationChannel channel,
                                             String identifier) {
-        boolean channelAllowed = channel == VerificationChannel.EMAIL
-                ? organisation.isEmailCanLogin() : organisation.isPhoneCanLogin();
-        if (!authConfigService.configOf(organisation).isOtpLoginEnabled() || !channelAllowed) {
+        if (!methods.enabled(organisation, authConfigService.configOf(organisation), SignInMethod.CODE, channel)) {
             throw failure(organisation, identifier, "otp_login_not_allowed");
         }
     }

@@ -96,11 +96,11 @@ class OrganisationLoginChallengeIntegrationTest {
         String code = capturedCode();
 
         // solving via VERIFY mode with action token bearer issues the full session
-        MvcResult solved = mockMvc.perform(post(orgAuth + "/login")
+        MvcResult solved = mockMvc.perform(post(orgAuth + "/login/code")
                         .header("X-Client-Id", clientKey)
                         .header("Authorization", bearer(actionToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("mode", "VERIFY", "verificationCode", code))))
+                        .content(json(Map.of("code", code))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
@@ -145,19 +145,19 @@ class OrganisationLoginChallengeIntegrationTest {
         clearInvocations(nexxnotifyClient);
 
         // a wrong code is rejected...
-        mockMvc.perform(post(orgAuth + "/login")
+        mockMvc.perform(post(orgAuth + "/login/code")
                         .header("X-Client-Id", clientKey)
                         .header("Authorization", bearer(actionToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("mode", "VERIFY", "verificationCode", "000000"))))
+                        .content(json(Map.of("code", "000000"))))
                 .andExpect(status().isUnauthorized());
 
         // ...the right code still completes the login
-        mockMvc.perform(post(orgAuth + "/login")
+        mockMvc.perform(post(orgAuth + "/login/code")
                         .header("X-Client-Id", clientKey)
                         .header("Authorization", bearer(actionToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("mode", "VERIFY", "verificationCode", code))))
+                        .content(json(Map.of("code", code))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
@@ -209,11 +209,11 @@ class OrganisationLoginChallengeIntegrationTest {
                 .get("actionToken").asString();
         String code = capturedCode();
 
-        MvcResult solved = mockMvc.perform(post(orgAuth + "/login")
+        MvcResult solved = mockMvc.perform(post(orgAuth + "/login/code")
                         .header("X-Client-Id", clientKey)
                         .header("Authorization", bearer(actionToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("mode", "VERIFY", "verificationCode", code))))
+                        .content(json(Map.of("code", code))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
@@ -425,11 +425,11 @@ class OrganisationLoginChallengeIntegrationTest {
         String code = capturedCode();
 
         // Completing verification grants normal tokens
-        mockMvc.perform(post(orgAuth + "/login")
+        mockMvc.perform(post(orgAuth + "/login/code")
                         .header("X-Client-Id", clientKey)
                         .header("Authorization", bearer(actionToken))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("mode", "VERIFY", "verificationCode", code))))
+                        .content(json(Map.of("code", code))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())

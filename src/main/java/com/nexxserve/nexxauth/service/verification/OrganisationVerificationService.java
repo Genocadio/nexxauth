@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.service.verification;
 
+import com.nexxserve.nexxauth.service.notify.AuthMessages;
 import com.nexxserve.nexxauth.service.orgauth.OrgStepEvents;
 import com.nexxserve.nexxauth.service.audit.AuthAuditService;
 import com.nexxserve.nexxauth.service.organisation.OrganisationAuthConfigService;
@@ -23,7 +24,6 @@ import com.nexxserve.nexxauth.exception.InvalidCredentialsException;
 import com.nexxserve.nexxauth.repository.OrganisationUserRepository;
 import com.nexxserve.nexxauth.repository.OrganisationVerificationTokenRepository;
 import com.nexxserve.nexxauth.security.jwt.OrgJwtService;
-import com.nexxserve.nexxauth.util.Hashes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -146,7 +146,7 @@ public class OrganisationVerificationService {
         if (effective == VerificationChannel.SMS && isBlank(user.getPrimaryPhone())) {
             throw new BadRequestException("This account has no phone number to send a deletion code to");
         }
-        return issue(organisation, user, VerificationPurpose.LOGIN_OTP, effective,
+        return issue(organisation, user, VerificationPurpose.LOGIN_OTP, AuthMessages.Kind.DELETE_ACCOUNT, effective,
                 VerificationDelivery.OTP, OrgVerificationCodes.addressOf(user, effective), null, false);
     }
 
@@ -164,7 +164,7 @@ public class OrganisationVerificationService {
         OrganisationVerificationToken token = tokenRepository.findActive(organisation.getId(),
                         VerificationPurpose.LOGIN_OTP, effective, identifier, now)
                 .orElseThrow(InvalidCredentialsException::new);
-        if (!OrgVerificationCodes.matches(code.trim(), token)) {
+        if (!codes.matches(code.trim(), token)) {
             codes.recordFailure(token, now);
             throw new InvalidCredentialsException();
         }
@@ -211,7 +211,7 @@ public class OrganisationVerificationService {
         // The verification token comes in the body when the Authorization
         // header carries the sign-in token (gated or challenge) instead.
         codes.requireBinding(organisation, token, codes.bindingOf(request.verificationToken(), authHeader));
-        if (!OrgVerificationCodes.matches(request.code(), token)) {
+        if (!codes.matches(request.code(), token)) {
             codes.recordFailure(token, now);
             throw new BadRequestException("Invalid or expired code");
         }
@@ -231,7 +231,7 @@ public class OrganisationVerificationService {
         }
         Instant now = Instant.now();
         OrganisationVerificationToken token = tokenRepository
-                .findFirstByTokenHashAndConsumedAtIsNull(Hashes.sha256Base64(rawToken))
+                .findFirstByTokenHashAndConsumedAtIsNull(codes.hash(rawToken))
                 .orElseThrow(() -> new BadRequestException("Invalid or expired link"));
         if (token.isExpired(now)) {
             throw new BadRequestException("Invalid or expired link");
@@ -319,6 +319,15 @@ public class OrganisationVerificationService {
                                               VerificationPurpose purpose, VerificationChannel channel,
                                               VerificationDelivery delivery, String identifier,
                                               OrgIdentifierType identifierType, boolean bindToRequester) {
+        return issue(organisation, user, purpose, AuthMessages.Kind.of(purpose), channel, delivery, identifier,
+                identifierType, bindToRequester);
+    }
+
+    private VerificationRequestResponse issue(Organisation organisation, OrganisationUser user,
+                                              VerificationPurpose purpose, AuthMessages.Kind kind,
+                                              VerificationChannel channel,
+                                              VerificationDelivery delivery, String identifier,
+                                              OrgIdentifierType identifierType, boolean bindToRequester) {
         codes.enforceResendInterval(organisation, purpose, channel, identifier, Instant.now());
         String value = codes.generate(delivery);
         Duration ttl = codes.properties().ttlFor(delivery);
@@ -332,7 +341,7 @@ public class OrganisationVerificationService {
         // cannot tell, but nothing is sent. A code nobody can use would only
         // spam the address and, by SMS, cost money.
         if (user != null) {
-            codes.deliver(organisation, purpose, delivery, channel, identifier, value);
+            codes.deliver(organisation, kind, purpose, delivery, channel, identifier, value);
         }
         audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_VERIFICATION_SENT,
                 identifier, organisation.getSlug(), organisation.getId(),

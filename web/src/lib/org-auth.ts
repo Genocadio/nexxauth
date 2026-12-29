@@ -23,6 +23,7 @@ import type {
   DeleteOwnAccountRequest,
   LogoutRequest,
   OrgLoginRequest,
+  OrgSignInCodeRequest,
   OrgTwoFactorRequest,
   RefreshTokenRequest,
 } from "@/types/requests";
@@ -128,16 +129,17 @@ export function serverOrgLogin(
   return postJson<OrgAuthResponse>(`/${platformSlug}/auth/login`, body, undefined, headers);
 }
 
-/** POST /{slug}/auth/login with the sign-in code, finishing a sign-in that sent one ({@code actionToken}). */
+/** POST /{slug}/auth/login/code: the code a sign-in sent, with that response's {@code actionToken}. */
 export function serverOrgLoginCode(
   platformSlug: string,
   actionToken: string,
-  verificationCode: string,
+  code: string,
   userAgent?: string,
 ): Promise<ApiResult<OrgAuthResponse>> {
   const headers: Record<string, string> = {};
   if (userAgent) headers["User-Agent"] = userAgent;
-  return postJson<OrgAuthResponse>(`/${platformSlug}/auth/login`, { verificationCode }, actionToken, headers);
+  const body: OrgSignInCodeRequest = { code };
+  return postJson<OrgAuthResponse>(`/${platformSlug}/auth/login/code`, body, actionToken, headers);
 }
 
 /**

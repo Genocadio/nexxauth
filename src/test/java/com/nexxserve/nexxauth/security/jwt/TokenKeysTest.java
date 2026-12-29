@@ -37,7 +37,7 @@ class TokenKeysTest {
     void eachTokenTypeHasItsOwnKey() {
         TokenKeys keys = new TokenKeys(props(STRONG), new MockEnvironment());
         assertThat(keys.actionTokenKey().getEncoded()).isNotEqualTo(keys.platformAccessKey().getEncoded());
-        assertThat(keys.loginChallengeKey().getEncoded()).isNotEqualTo(keys.actionTokenKey().getEncoded());
-        assertThat(keys.loginChallengeKey().getEncoded()).isNotEqualTo(keys.platformAccessKey().getEncoded());
+        assertThat(keys.systemOwnerKey().getEncoded()).isNotEqualTo(keys.actionTokenKey().getEncoded());
+        assertThat(keys.systemOwnerKey().getEncoded()).isNotEqualTo(keys.platformAccessKey().getEncoded());
     }
 }

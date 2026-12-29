@@ -16,6 +16,9 @@ import org.springframework.web.client.HttpClientErrorException;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * The email and SMS texts of an organisation's nexxnotify flow, as edited in
@@ -27,16 +30,81 @@ public class NexxnotifyTemplates {
 
     private static final Logger log = LoggerFactory.getLogger(NexxnotifyTemplates.class);
 
+    /**
+     * The texts flows were created with before messages said what they are
+     * for ("Your X verification code is {{code}}"), with any organisation
+     * name: a channel still on them gets the new default; an edited one is
+     * left alone.
+     */
+    private static final Pattern OLD_SUBJECT = Pattern.compile("Your .+ verification code");
+    private static final Pattern OLD_TEXT = Pattern.compile("Your .+ verification code is:? \\{\\{code}}\\.");
+    private static final Pattern OLD_HTML = Pattern.compile(
+            "<p>Your .+ verification code is <strong>\\{\\{code}}</strong>\\.</p>"
+            + "|(?s).*Use the verification code below to complete your sign-in or verification request:.*"
+            + "This code will expire in 10 minutes\\. If you did not make this request, you can safely ignore this email\\..*");
+
     private final NexxnotifyClient client;
+    /** Flows already checked by this process: each is looked at once. */
+    private final Set<String> checked = ConcurrentHashMap.newKeySet();
 
     public NexxnotifyTemplates(NexxnotifyClient client) {
         this.client = client;
+    }
+
+    /**
+     * Moves the organisation's flow from the old one-size texts to the
+     * per-purpose default, channel by channel, unless the organisation edited
+     * that channel. Once per flow per process; never fails a send.
+     */
+    public void upgradeOldDefaults(Organisation organisation) {
+        if (!client.isConfigured() || organisation == null || organisation.getId() == null) {
+            return;
+        }
+        String flowId = NexxnotifyClient.organisationFlowId(organisation);
+        if (!checked.add(flowId)) {
+            return;
+        }
+        try {
+            FlowResponse flow = client.fetchFlow(flowId);
+            if (flow == null || flow.channels() == null) {
+                return;
+            }
+            for (FlowChannelResponse channel : flow.channels()) {
+                FlowMessageContent content = channel.default_content();
+                if (content == null) {
+                    continue;
+                }
+                if ("email".equalsIgnoreCase(channel.channel()) && oldEmail(content)) {
+                    client.upsertChannel(flowId, NexxnotifyMessages.emailChannel());
+                    log.info("Updated flow {} email to the per-purpose texts", flowId);
+                } else if ("sms".equalsIgnoreCase(channel.channel()) && old(OLD_TEXT, content.body())) {
+                    client.upsertChannel(flowId, NexxnotifyMessages.smsChannel(organisation));
+                    log.info("Updated flow {} SMS to the per-purpose texts", flowId);
+                }
+            }
+        } catch (HttpClientErrorException.NotFound e) {
+            // Created with the new texts at its first send.
+            log.debug("Flow {} not created yet", flowId);
+        } catch (Exception e) {
+            checked.remove(flowId);
+            log.warn("Could not check flow {} for old texts: {}", flowId, e.getMessage());
+        }
+    }
+
+    static boolean oldEmail(FlowMessageContent content) {
+        return old(OLD_SUBJECT, content.subject()) && old(OLD_TEXT, content.body()) && old(OLD_HTML, content.html());
+    }
+
+    /** Missing, or exactly the old default. */
+    private static boolean old(Pattern pattern, String value) {
+        return value == null || pattern.matcher(value).matches();
     }
 
     public OrganisationTemplatesResponse get(Organisation organisation) {
         if (organisation == null || organisation.getId() == null) {
             throw new IllegalArgumentException("Organisation is required");
         }
+        upgradeOldDefaults(organisation);
         String flowId = NexxnotifyClient.organisationFlowId(organisation);
         Defaults defaults = Defaults.of(organisation);
         if (!client.isConfigured()) {
@@ -119,20 +187,8 @@ public class NexxnotifyTemplates {
                             boolean smsEnabled) {
 
         static Defaults of(Organisation organisation) {
-            String name = NexxnotifyClient.displayName(organisation);
-            String html = "<div style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0;\">\n" +
-                    "  <h2 style=\"color: #0f172a; margin-top: 0; font-size: 20px; font-weight: 600;\">" + name + " Verification</h2>\n" +
-                    "  <p style=\"color: #475569; font-size: 15px; line-height: 1.5; margin-bottom: 24px;\">Use the verification code below to complete your sign-in or verification request:</p>\n" +
-                    "  <div style=\"background-color: #f1f5f9; border-radius: 6px; padding: 16px 24px; text-align: center; margin: 24px 0;\">\n" +
-                    "    <span style=\"font-family: monospace; font-size: 32px; font-weight: 700; letter-spacing: 6px; color: #0f172a;\">{{code}}</span>\n" +
-                    "  </div>\n" +
-                    "  <p style=\"color: #64748b; font-size: 13px; line-height: 1.5;\">This code will expire in 10 minutes. If you did not make this request, you can safely ignore this email.</p>\n" +
-                    "</div>";
-            return new Defaults("Your " + name + " verification code",
-                    "Your " + name + " verification code is {{code}}.",
-                    html,
-                    "Your " + name + " verification code is: {{code}}.",
-                    organisation.isPhoneCanLogin());
+            return new Defaults(AuthMessages.SUBJECT_TEMPLATE, AuthMessages.TEXT_TEMPLATE, AuthMessages.HTML_TEMPLATE,
+                    AuthMessages.SMS_TEMPLATE, organisation.isPhoneCanLogin());
         }
 
         EmailTemplate email() {

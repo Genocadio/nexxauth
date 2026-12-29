@@ -226,12 +226,11 @@ class OrganisationUserSettingsIntegrationTest {
                 .andExpect(status().isOk()));
 
         String code = capturedCode();
-        mockMvc.perform(post(c.orgAuth() + "/login")
+        mockMvc.perform(post(c.orgAuth() + "/login/code")
                         .header("X-Client-Id", c.clientKey())
                         .header("Authorization", "Bearer " + codeToken1)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("organisationId", c.orgId(), "identifier", "clearme@example.com",
-                                "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))))
+                        .content(json(Map.of("code", code))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty());
     }
@@ -262,12 +261,11 @@ class OrganisationUserSettingsIntegrationTest {
 
         // the code is delivered but refused for a password-only user
         String code = capturedCode();
-        mockMvc.perform(post(c.orgAuth() + "/login")
+        mockMvc.perform(post(c.orgAuth() + "/login/code")
                         .header("X-Client-Id", c.clientKey())
                         .header("Authorization", "Bearer " + codeToken1)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("organisationId", c.orgId(), "identifier", "method@example.com",
-                                "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))))
+                        .content(json(Map.of("code", code))))
                 .andExpect(status().isUnauthorized());
 
         // the password still works for them
@@ -288,12 +286,11 @@ class OrganisationUserSettingsIntegrationTest {
                         .content(json(Map.of("loginMethod", "PASSWORD_OR_OTP"))))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post(c.orgAuth() + "/login")
+        mockMvc.perform(post(c.orgAuth() + "/login/code")
                         .header("X-Client-Id", c.clientKey())
                         .header("Authorization", "Bearer " + codeToken1)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("organisationId", c.orgId(), "identifier", "method@example.com",
-                                "identifierType", "EMAIL", "authType", "OTP", "otpCode", code))))
+                        .content(json(Map.of("code", code))))
                 .andExpect(status().isOk());
     }
 

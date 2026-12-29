@@ -313,9 +313,22 @@ with a platform JWT.
 | Method & path | Auth | Description |
 |---|---|---|
 | `POST /auth/register` | public (`X-Client-Id` required for external apps) | creates an org user (password rules enforced), returns org tokens |
-| `POST /auth/login` | public (`X-Client-Id` required for external apps) | `{identifier, password}` → `status: AUTHENTICATED` with tokens, or `ACTION_REQUIRED` with an `actionToken` for the step in `actions` |
+| `GET /auth/options` | public | what this client's sign-in and sign-up offer, only what works now |
+| `POST /auth/identify` | public | `{identifier}` → how it can sign in now (`PASSWORD`, `CODE` by email/SMS); two-step sign-in shows at login, not here; an unknown identifier gets the answer an account would. Optional |
+| `POST /auth/login` | public (`X-Client-Id` required for external apps) | `{identifier, password}`, or `{identifier, "authType": "CODE"}` to send a code → `status: AUTHENTICATED` with tokens, or `ACTION_REQUIRED` with an `actionToken` for the step in `actions` |
+| `POST /auth/login/code` | public, `Authorization: Bearer <actionToken>` | `{code}`: every code a sign-in sent (passwordless, two-step, verify-at-sign-in) → like `/auth/login` |
+| `POST /auth/login/code/resend` | public, `Authorization: Bearer <actionToken>` | a new code for that sign-in, answered with a new `actionToken` |
 | `POST /auth/refresh` | public | rotate the org refresh token |
 | `POST /auth/logout` | public | revoke the org refresh token (204) |
+
+Every code and link an organisation sends says what it is for (sign-in,
+two-step, email or phone check, password reset, account deletion): NexxAuth
+writes the words and sends them as variables of the organisation's NexxNotify
+flow (`subject`, `title`, `intro`, `action_html`, `footer`, `message`, `sms`,
+`code` or `link`, `expires_minutes`, `organisation`, `purpose`). The default
+template is only those placeholders. A flow still on the old one-size text
+("Your X verification code is {{code}}") is moved to it at its next send; a
+template the organisation edited is kept and can use the same variables.
 
 > **External clients** identify the organisation via `X-Client-Id` — no
 > `organisationId` is needed or should be sent in the request body. The numeric

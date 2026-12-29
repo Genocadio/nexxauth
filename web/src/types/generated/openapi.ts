@@ -752,6 +752,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/{slug}/auth/login/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["loginCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{slug}/auth/login/code/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resendLoginCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{slug}/auth/identify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["identify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/{slug}/auth/delete-account": {
         parameters: {
             query?: never;
@@ -762,22 +810,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["deleteAccount"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/{slug}/auth/challenges/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["verifyChallenge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2950,19 +2982,36 @@ export interface components {
             refreshToken: string;
         };
         OrgLoginRequest: {
-            identifier?: string;
+            identifier: string;
             /** @enum {string} */
             identifierType?: "USERNAME" | "EMAIL" | "PHONE";
             /** @enum {string} */
-            authType?: "PASSWORD" | "OTP" | "PASSWORDLESS" | "VERIFY";
-            /** @enum {string} */
-            mode?: "PASSWORD" | "OTP" | "PASSWORDLESS" | "VERIFY";
+            authType?: "PASSWORD" | "CODE";
             password?: string;
-            verificationCode?: string;
-            otpCode?: string;
             /** Format: int64 */
             organisationId?: number;
             captchaToken?: string;
+        };
+        OrgSignInCodeRequest: {
+            code: string;
+            captchaToken?: string;
+        };
+        OrgIdentifyRequest: {
+            identifier: string;
+            /** @enum {string} */
+            identifierType?: "USERNAME" | "EMAIL" | "PHONE";
+            captchaToken?: string;
+        };
+        Method: {
+            /** @enum {string} */
+            type: "PASSWORD" | "CODE";
+            /** @enum {string|null} */
+            channel: "EMAIL" | "SMS" | null;
+        };
+        OrgIdentifyResponse: {
+            /** @enum {string} */
+            identifierType: "USERNAME" | "EMAIL" | "PHONE";
+            methods: components["schemas"]["Method"][];
         };
         OrgDeleteAccountRequest: {
             identifier: string;
@@ -2972,10 +3021,6 @@ export interface components {
             verificationCode?: string;
             /** Format: int64 */
             organisationId?: number;
-        };
-        ChallengeVerifyRequest: {
-            challengeToken: string;
-            code: string;
         };
         WebhookDeliveryResponse: {
             /** Format: int64 */
@@ -7173,7 +7218,6 @@ export interface operations {
             query?: never;
             header?: {
                 "X-Client-Id"?: string;
-                Authorization?: string;
             };
             path: {
                 slug: string;
@@ -7193,6 +7237,196 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OrgAuthResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    loginCode: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Client-Id"?: string;
+                Authorization?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgSignInCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrgAuthResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resendLoginCode: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Client-Id"?: string;
+                Authorization?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrgAuthResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    identify: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Client-Id"?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgIdentifyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrgIdentifyResponse"];
                 };
             };
             /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
@@ -7259,70 +7493,6 @@ export interface operations {
                     "*/*": {
                         [key: string]: unknown;
                     };
-                };
-            };
-            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description No valid token, or an unknown or disabled client. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Signed in, but not allowed: see who may call this operation. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description No such platform, organisation or record, or it belongs to another tenant. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    verifyChallenge: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Client-Id"?: string;
-            };
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChallengeVerifyRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OrgAuthResponse"];
                 };
             };
             /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */

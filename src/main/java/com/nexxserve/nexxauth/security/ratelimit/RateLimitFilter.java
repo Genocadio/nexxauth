@@ -45,13 +45,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
     /** Sending invitations: /{slug}/invitations and /{slug}/invitations/{id}/resend. */
     private static final Pattern INVITATION_SEND_PATH =
             Pattern.compile("^/[^/]+/invitations(/[^/]+/resend)?$");
-    /** Org auth flows that send a code or link: /{slug}/auth/verifications/request. */
+    /** Org auth flows that send a code or link: verifications/request, a sign-in code resend. */
     private static final Pattern VERIFICATION_REQUEST_PATH =
-            Pattern.compile("^/[^/]+/auth/verifications/request$");
-    /** Org auth flows that check a code: verify, reset confirm, challenge, delete. */
+            Pattern.compile("^/[^/]+/auth/(verifications/request|login/code/resend)$");
+    /** Org auth flows that check a code: verify, reset confirm, delete, sign-in code. */
     private static final Pattern VERIFICATION_VERIFY_PATH =
             Pattern.compile(
-                    "^/[^/]+/auth/(verifications/verify|password-reset/confirm|challenges/verify|delete-account)$");
+                    "^/[^/]+/auth/(verifications/verify|password-reset/confirm|delete-account"
+                            + "|login/code)$");
     /** Console flows that email a code. */
     private static final Pattern PLATFORM_CODE_REQUEST_PATH =
             Pattern.compile("^/auth/(email-verification/resend|password-reset/request)$");
@@ -106,7 +107,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private RateLimitProperties.Limit limitFor(String path) {
-        if (LOGIN_PATH.equals(path) || isOrgAuth(path, "login") || SYSTEM_SIGN_IN_PATH.equals(path)) {
+        if (LOGIN_PATH.equals(path) || isOrgAuth(path, "login") || isOrgAuth(path, "identify")
+                || SYSTEM_SIGN_IN_PATH.equals(path)) {
             return properties.getLogin();
         }
         if (REGISTER_PATH.equals(path) || isOrgAuth(path, "register")) {

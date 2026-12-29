@@ -106,7 +106,7 @@ export default function LoginPage() {
                       reason: "SIGN_IN_CODE",
                       target: { channel: "EMAIL", addressId: 7, masked: "j***@example.com" },
                       codeSent: true,
-                      start: { method: "POST", path: `/${docs.organisation.platformSlug}/auth/login` },
+                      start: { method: "POST", path: `/${docs.organisation.platformSlug}/auth/login/code` },
                       dismissible: false,
                     },
                   ]
@@ -212,22 +212,22 @@ export default function LoginPage() {
               path="/auth/login"
               description="1. Send a code"
               auth="Public (with X-Client-Id header)"
-              request={JSON.stringify({ identifier: "user@example.com", identifierType: "EMAIL", authType: "OTP" }, null, 2)}
+              request={JSON.stringify({ identifier: "user@example.com", identifierType: "EMAIL", authType: "CODE" }, null, 2)}
               response={JSON.stringify({
                 status: "ACTION_REQUIRED",
                 actionToken: "eyJhbGciOiJIUzI1NiJ9...",
                 expiresInSeconds: 600,
                 actions: ["OTP_NEEDED"],
                 steps: [{ action: "OTP_NEEDED", level: "REQUIRED", reason: "SIGN_IN_CODE", codeSent: true,
-                  start: { method: "POST", path: `/${docs.organisation.platformSlug}/auth/login` }, dismissible: false }],
+                  start: { method: "POST", path: `/${docs.organisation.platformSlug}/auth/login/code` }, dismissible: false }],
               }, null, 2)}
             />
             <Endpoint
               method="POST"
-              path="/auth/login"
+              path="/auth/login/code"
               description="2. Send it back with its token (Authorization: Bearer <actionToken>)"
               auth="X-Client-Id + the actionToken from step 1"
-              request={JSON.stringify({ identifier: "user@example.com", identifierType: "EMAIL", authType: "OTP", otpCode: "123456" }, null, 2)}
+              request={JSON.stringify({ code: "123456" }, null, 2)}
               response={JSON.stringify({ status: "AUTHENTICATED", accessToken: "eyJhbGciOiJSUzI1NiJ9...", refreshToken: "...", tokenType: "Bearer", expiresInSeconds: 900 }, null, 2)}
             />
           </CardContent>

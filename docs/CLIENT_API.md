@@ -223,7 +223,7 @@ Content-Type: application/json
   `Authorization: Bearer ...`. That token only completes this step: it does
   not give access to any other endpoint.
 - **A code goes back with its token, from the same IP.** Every code a client
-  asks for (`/auth/login` without a code, or `/auth/verifications/request`)
+  asks for (`/auth/login` with `"authType": "CODE"`, or `/auth/verifications/request`)
   comes back with a short-lived verification token (`actionToken` from login,
   `accessToken` from `/verifications/request`, valid as long as the code).
   Send the code **with that token** and **from the IP that asked for it**;
@@ -236,26 +236,92 @@ Content-Type: application/json
   config): same IP, same network (IPv4 /24, IPv6 /64) or off; by default the
   server's setting (`VERIFICATION_IP_BINDING`, same IP unless changed).
   While apps are being updated the operator can set
-  `VERIFICATION_CODE_TOKEN=LOG_ONLY`: a code sent without its token is then
-  accepted and logged (`ORG_CODE_TOKEN_MISSING`, with the client id), and a
-  wrong token is still refused.
+  `VERIFICATION_CODE_TOKEN=LOG_ONLY`: a code sent to
+  `/auth/verifications/verify` without its token is then accepted and logged
+  (`ORG_CODE_TOKEN_MISSING`, with the client id), and a wrong token is still
+  refused. A sign-in code always needs its token: `/auth/login/code` reads the
+  address from it.
 
   ```http
   POST /auth/login                      → 200 ACTION_REQUIRED, actionToken, step OTP_NEEDED
-  {"identifier": "a@x.com", "authType": "OTP"}
+  {"identifier": "a@x.com", "authType": "CODE"}
 
-  POST /auth/login                      → 200 AUTHENTICATED (access + refresh token)
+  POST /auth/login/code                 → 200 AUTHENTICATED (access + refresh token)
   Authorization: Bearer <actionToken>
-  {"identifier": "a@x.com", "authType": "OTP", "otpCode": "123456"}
+  {"code": "123456"}
   ```
 - The verification token is only that: it names the address the code went
   to and never authenticates anyone. `/auth/verifications/verify` with it
   verifies the address without signing anyone in (`204`). Codes nobody asked
   for on the user's behalf (sent by an admin, at sign-up, or as a link) are
   not bound and need no token.
-- `authType` selects the authentication method and **defaults to `PASSWORD`**
-  when omitted; today only `PASSWORD` exists, so `password` is always sent.
-  Future methods (passkey, OTP, ...) will extend this field.
+- `authType` selects the method: `PASSWORD` (send `password`) or `CODE` (no
+  password: a code is sent to the email or phone in `identifier`), the same
+  names `/auth/identify` lists. When omitted it is `PASSWORD` if a password is
+  sent, otherwise the organisation's default. `/auth/login` only starts a
+  sign-in: codes go to `/auth/login/code`. A code is not sent when code
+  sign-in is off for that identifier or not allowed for the client (`400`).
+
+#### Know the methods first: `/auth/identify` (optional)
+
+Ask how an identifier can sign in before showing the password field, as
+Google does. It only reads; nothing is sent.
+
+```http
+POST /auth/identify
+X-Client-Id: cli_...
+{"identifier": "ada@example.com"}
+
+200 {"identifierType": "EMAIL",
+     "methods": [{"type": "PASSWORD", "channel": null},
+                 {"type": "CODE", "channel": "EMAIL"}]}
+```
+
+- Only what works **now** is listed: the organisation's settings, the
+  client's (and the account's roles') allowed methods, whether the channel can
+  send, and whether the account has a password. Best first.
+- `PASSWORD`: `POST /auth/login` with `identifier` and `password`. Two-step
+  sign-in is not shown here: when it is on, that login answers
+  `ACTION_REQUIRED` with an `actionToken` and an `OTP_NEEDED` step (the code
+  is already sent), finished at `/auth/login/code`.
+- `CODE`: `POST /auth/login` with `identifier` and `"authType": "CODE"`;
+  the code goes to the email or phone typed, so a username
+  never gets `CODE`.
+- `methods: []`: this identifier cannot sign in here (for example a phone
+  number while phone sign-in is off).
+- **It does not reveal who has an account**: an unknown, disabled or deleted
+  identifier gets what an account with a password would get. Only an
+  account's own choices can differ (no password, a role's allowed methods).
+  It is rate limited like `/auth/login` and asks for the CAPTCHA when the
+  client requires one.
+- Skipping it is fine: `/auth/login` works exactly as before.
+
+#### Send codes to `/auth/login/code`
+
+Every code a sign-in sends, whether passwordless, two-step after a password,
+or "verify your email at sign-in", goes back the same way: the code, with the
+`actionToken` of the response that sent it.
+
+```http
+POST /auth/login/code
+X-Client-Id: cli_...
+Authorization: Bearer <actionToken>
+{"code": "123456"}
+```
+
+It answers like `/auth/login`: `AUTHENTICATED`, or `ACTION_REQUIRED` with
+the next step. A wrong code is `401` and uses one try; without the token it
+is `400`; with an expired one `401` (start the sign-in again). Steps that
+wait for such a code point here (`start.path` is `/auth/login/code`). The
+address and, after a password, the account come from the token, never from
+the body.
+
+**A new code:** `POST /auth/login/code/resend` with the same `Authorization:
+Bearer <actionToken>` and no body sends a new code and answers like the
+response that sent the first one, with a **new** `actionToken`: send the new
+code with the new token (the old code stops working). The usual wait between
+two codes applies (`400` "Please wait…"), and it counts against the
+send-a-code rate limit.
 
 ### 4.3 Response shape (register, login, refresh)
 
@@ -359,8 +425,8 @@ Every register, login, refresh and step response carries `steps`:
   `VERIFICATION_REQUIRED`, `VERIFICATION_RECOMMENDED`, `ACCOUNT_RECOVERY`,
   `NEW_SIGN_IN_METHOD`.
 - `codeSent: true`: a code is already on its way to `target`. Ask for it and
-  send it to `start`. A sign-in code goes to `POST /auth/login` as
-  `{"verificationCode": "123456"}` with the `actionToken` as the bearer token.
+  send it to `start`. A sign-in code goes to `POST /auth/login/code` as
+  `{"code": "123456"}` with the `actionToken` as the bearer token.
 - `message`: a sentence to show the user as is (English), saying what to do
   and by when. Translate from `action`, `level` and `reason` if you need
   another language.
@@ -442,13 +508,16 @@ until verified), `OPTIONAL` (offered as a `RECOMMENDED` step) or `OFF`.
 #### Recommended client flow
 
 1. Load `GET /auth/options` and build the login and sign-up screens from it.
-2. Sign in (`POST /auth/login`) or sign up.
-3. While `status` is `ACTION_REQUIRED`, do the first `REQUIRED` step at its
-   `start` endpoint with the `actionToken`, and continue with the response.
-4. Once `AUTHENTICATED`, show `REQUIRED_SOON` steps as a countdown and
+2. Optionally ask for the identifier first and `POST /auth/identify`, then
+   show only its `methods`.
+3. Sign in (`POST /auth/login`) or sign up.
+4. While `status` is `ACTION_REQUIRED`, do the first `REQUIRED` step at its
+   `start` endpoint with the `actionToken` (a code goes to
+   `/auth/login/code`), and continue with the response.
+5. Once `AUTHENTICATED`, show `REQUIRED_SOON` steps as a countdown and
    `RECOMMENDED` ones as dismissible prompts. Refresh them with
    `GET /users/me/steps` after the user acts.
-5. On your own API, see [§6.7](#67-asking-for-a-step-from-your-api).
+6. On your own API, see [§6.7](#67-asking-for-a-step-from-your-api).
 
 ### 4.4 Logout
 
@@ -954,8 +1023,8 @@ Per-client-IP token-bucket limits on the public auth endpoints:
 | login | 5 | 1 / min |
 | register | 3 | 1 / min |
 | refresh | 10 | 2 / min |
-| send a code or link (`/auth/verifications/request`) | 5 | 2 / min |
-| check a code (`/auth/verifications/verify`, `/auth/password-reset/confirm`, `/auth/challenges/verify`, `/auth/delete-account`) — one shared budget | 10 | 5 / min |
+| send a code or link (`/auth/verifications/request`, `/auth/login/code/resend`) | 5 | 2 / min |
+| check a code (`/auth/verifications/verify`, `/auth/password-reset/confirm`, `/auth/login/code`, `/auth/delete-account`) — one shared budget | 10 | 5 / min |
 
 Independently of the IP limits, an account is locked for **password**
 sign-in for 15 minutes after 10 wrong passwords within 15 minutes. The count

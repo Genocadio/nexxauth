@@ -1,6 +1,6 @@
 package com.nexxserve.nexxauth.service.orgauth;
 
-import com.nexxserve.nexxauth.dto.request.ChallengeVerifyRequest;
+import com.nexxserve.nexxauth.dto.request.OrgSignInCodeRequest;
 import com.nexxserve.nexxauth.dto.request.OrgLoginRequest;
 import com.nexxserve.nexxauth.dto.request.VerificationRequest;
 import com.nexxserve.nexxauth.dto.response.OrgAuthResponse;
@@ -15,10 +15,12 @@ import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.OrganisationAuthConfig;
 import com.nexxserve.nexxauth.entity.OrganisationClient;
 import com.nexxserve.nexxauth.entity.OrganisationUser;
+import com.nexxserve.nexxauth.entity.SignInMethod;
+import com.nexxserve.nexxauth.entity.VerificationChannel;
 import com.nexxserve.nexxauth.entity.VerificationDelivery;
 import com.nexxserve.nexxauth.entity.VerificationPurpose;
-import com.nexxserve.nexxauth.exception.AccountDeletedException;
 import com.nexxserve.nexxauth.exception.BadRequestException;
+import com.nexxserve.nexxauth.exception.InvalidCredentialsException;
 import com.nexxserve.nexxauth.exception.ResourceNotFoundException;
 import com.nexxserve.nexxauth.repository.OrganisationUserRepository;
 import com.nexxserve.nexxauth.security.jwt.OrgJwtService;
@@ -36,13 +38,12 @@ import io.jsonwebtoken.JwtException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Organisation sign-in entry points: choosing the method of a login request,
- * completing a challenge, refresh and logout. The methods themselves live in
+ * Organisation sign-in entry points: starting a sign-in ({@code /login}),
+ * finishing or resending its code ({@code /login/code}), refresh and logout. The methods themselves live in
  * {@link OrgPasswordLogin} and {@link OrgCodeLogin}; registration and account
  * deletion in {@link OrgRegistrationService} and {@link OrgAccountDeletionService};
  * issuing the resulting tokens in {@link OrgSessionIssuer}.
@@ -64,6 +65,7 @@ public class OrganisationAuthService {
     private final OrgJwtService orgJwtService;
     private final WebhookOutbox authWebhookEmitter;
     private final AuthAuditService audit;
+    private final SignInMethods methods;
 
     public OrganisationAuthService(OrgAuthGate gate, OrgPasswordLogin passwordLogin, OrgCodeLogin codeLogin,
                                    OrgSessionIssuer sessionIssuer, OrgLoginChallengeService loginChallenges,
@@ -73,7 +75,9 @@ public class OrganisationAuthService {
                                    OrganisationAuthConfigService authConfigService,
                                    OrganisationSessionSettingsService sessionSettingsService,
                                    OrgUserActions orgUserActions, OrgJwtService orgJwtService,
-                                   WebhookOutbox authWebhookEmitter, AuthAuditService audit) {
+                                   WebhookOutbox authWebhookEmitter, AuthAuditService audit,
+                                   SignInMethods methods) {
+        this.methods = methods;
         this.gate = gate;
         this.passwordLogin = passwordLogin;
         this.codeLogin = codeLogin;
@@ -91,81 +95,77 @@ public class OrganisationAuthService {
     }
 
     /**
-     * {@code POST /{slug}/auth/login}. The method is the request's, or inferred:
-     * a code means VERIFY, a password PASSWORD, neither the organisation's
-     * passwordless mode (which sends a code) or PASSWORD.
+     * {@code POST /{slug}/auth/login}: starts a sign-in. A password signs in,
+     * or opens a step whose code was just sent; {@code CODE} sends a code.
+     * Every code is then finished at {@link #signInWithCode}.
      */
     @Transactional
     public OrgAuthResponse login(String platformSlug, OrgLoginRequest request, String clientId,
-                                 String authHeader, RequestInfo requestInfo) {
+                                 RequestInfo requestInfo) {
         OrganisationClient client = gate.client(clientId);
         gate.admit(client, OrgAuthGate.Action.LOGIN, request.captchaToken(), requestInfo);
         Organisation organisation = gate.organisation(platformSlug, client, request.organisationId());
-        Step step = Step.of(stepClaims(authHeader, organisation), organisation, request);
-
-        String code = request.resolvedVerificationCode();
-        boolean hasCode = code != null && !code.isBlank();
         boolean hasPassword = request.password() != null && !request.password().isBlank();
-        AuthType method = request.resolvedMode() != null ? request.resolvedMode()
-                : hasCode ? AuthType.VERIFY
-                : hasPassword ? AuthType.PASSWORD
+        SignInMethod method = request.authType() != null ? request.authType()
+                : hasPassword ? SignInMethod.PASSWORD
                 : defaultMethod(authConfigService.configOf(organisation));
-
-        if (method != AuthType.VERIFY && step.identifier() == null) {
-            // identifierType stays optional: the password path tries each
-            // enabled identifier, the code path infers the channel.
-            throw new BadRequestException("Identifier is required");
+        String identifier = request.identifier().trim();
+        if (method == SignInMethod.PASSWORD) {
+            return passwordLogin.signIn(organisation, request, request.identifierType(), client, requestInfo);
         }
-        boolean byCode = method == AuthType.VERIFY || method == AuthType.OTP || method == AuthType.PASSWORDLESS;
-        if (!byCode) {
-            return passwordLogin.signIn(organisation, request, step.identifierType(), client, requestInfo);
-        }
-        if (hasCode) {
-            return codeLogin.signIn(organisation, step.identifier(), step.identifierType(), code,
-                    step.challengeUserId(), authHeader, client, requestInfo);
-        }
-        if (method == AuthType.VERIFY) {
-            throw new BadRequestException("Verification code is required for VERIFY mode");
-        }
-        if (hasPassword && authConfigService.configOf(organisation).isPasswordEnabled()) {
-            return passwordLogin.signIn(organisation, request, step.identifierType(), client, requestInfo);
-        }
-        return sendSignInCode(platformSlug, organisation, step, request, clientId);
+        return sendSignInCode(platformSlug, organisation, client, identifier, request.identifierType(),
+                request.organisationId(), clientId);
     }
 
-    /** Completes a login paused by a server-sent challenge (2FA or
-     * verify-at-next-login). Once the obligation is cleared, the next one is
-     * started if any, otherwise a full session is issued. */
+    /**
+     * {@code POST /{slug}/auth/login/code}: the code a sign-in sent, whatever
+     * it is for (passwordless, two-step, an address to verify at sign-in),
+     * with the action token of the response that sent it. The token says
+     * which sign-in, and for a two-step code which user.
+     */
     @Transactional
-    public OrgAuthResponse verifyLoginChallenge(String platformSlug, ChallengeVerifyRequest request,
-                                                String clientId, RequestInfo requestInfo) {
-        var resolved = loginChallenges.resolve(request.challengeToken(), request.code());
-        OrganisationUser user = resolved.user();
-        if (user.isDeleted()) {
-            throw new AccountDeletedException("This account has been deleted");
-        }
-        Organisation organisation = requireOnPlatform(user.getOrganisation(), platformSlug);
+    public OrgAuthResponse signInWithCode(String platformSlug, OrgSignInCodeRequest request, String clientId,
+                                          String authHeader, RequestInfo requestInfo) {
         OrganisationClient client = gate.client(clientId);
-        if (client != null && !organisation.getId().equals(client.getOrganisation().getId())) {
-            throw new BadRequestException("Client does not belong to the organisation of the challenge");
-        }
-        gate.requireRoleAllowed(client, user);
-        // The challenge followed a correct password: same person.
-        confirmPassword(user);
+        gate.admit(client, OrgAuthGate.Action.LOGIN, request.captchaToken(), requestInfo);
+        Claims claims = requireStepToken(authHeader);
+        Organisation organisation = gate.organisation(platformSlug, client, OrgJwtService.orgIdOf(claims));
+        Step step = Step.of(claims, organisation);
+        return codeLogin.signIn(organisation, step.identifier(), step.identifierType(), request.code().trim(),
+                step.challengeUserId(), authHeader, client, requestInfo);
+    }
 
-        if (resolved.purpose() == VerificationPurpose.EMAIL_VERIFICATION
-                || resolved.purpose() == VerificationPurpose.PHONE_VERIFICATION) {
-            loginChallenges.completeVerification(user, resolved.purpose(), Instant.now());
-            var pending = passwordLogin.firstPendingObligation(authConfigService.configOf(organisation), user);
-            if (pending != null) {
-                return sessionIssuer.challenge(user,
-                        loginChallenges.start(organisation, user, pending.purpose(), pending.channel()));
+    /**
+     * {@code POST /{slug}/auth/login/code/resend}: a new code for the sign-in
+     * of this action token, and a new token for it (the old code stops
+     * working). The usual wait between two codes applies.
+     */
+    @Transactional
+    public OrgAuthResponse resendSignInCode(String platformSlug, String clientId, String authHeader) {
+        OrganisationClient client = gate.client(clientId);
+        Claims claims = requireStepToken(authHeader);
+        Organisation organisation = gate.organisation(platformSlug, client, OrgJwtService.orgIdOf(claims));
+        Step step = Step.of(claims, organisation);
+        String stage = OrgJwtService.stageOf(claims);
+        if (OrgJwtService.STAGE_CHALLENGE.equals(stage) && step.challengeUserId() != null) {
+            OrganisationUser user = userRepository.findWithRolesById(step.challengeUserId())
+                    .filter(u -> u.isEnabled() && !u.isDeleted())
+                    .orElseThrow(InvalidCredentialsException::new);
+            var pending = passwordLogin.obligationAfterPassword(authConfigService.configOf(organisation), user,
+                    client);
+            if (pending == null) {
+                throw new BadRequestException("No code is due for this sign-in: start it again");
             }
+            return sessionIssuer.challenge(user,
+                    loginChallenges.start(organisation, user, pending.purpose(), pending.channel()));
         }
-        audit.logPersisted(LogLevel.INFO, LogCategory.AUTH, AuthAuditService.ORG_LOGIN_SUCCESS,
-                resolved.identifier(), organisation.getSlug(), organisation.getId(),
-                "challenge " + resolved.purpose().name());
-        return sessionIssuer.signIn(user, client, requestInfo);
+        boolean signInCode = OrgJwtService.STAGE_VERIFICATION.equals(stage)
+                && VerificationPurpose.LOGIN_OTP.name().equals(claims.get(OrgJwtService.CLAIM_PURPOSE, String.class));
+        if (!signInCode || step.identifier() == null) {
+            throw new BadRequestException("This token is not of a sign-in waiting for a code");
+        }
+        return sendSignInCode(platformSlug, organisation, client, step.identifier(), step.identifierType(),
+                null, clientId);
     }
 
     /** After an address was verified by code: issues the session only when the
@@ -261,43 +261,52 @@ public class OrganisationAuthService {
         refreshTokenService.revoke(rawRefreshToken);
     }
 
-    /** Passwordless sign-in without a code yet: send one, answer with the
-     * pending-step token the code is typed back with. */
-    private OrgAuthResponse sendSignInCode(String platformSlug, Organisation organisation, Step step,
-                                           OrgLoginRequest request, String clientId) {
+    /** Passwordless sign-in: send a code, answer with the token it is typed back with. */
+    private OrgAuthResponse sendSignInCode(String platformSlug, Organisation organisation, OrganisationClient client,
+                                           String identifier, OrgIdentifierType identifierType,
+                                           Long organisationId, String clientId) {
+        // Refused before anything is sent: a code that could not sign in is
+        // noise in the user's inbox. Nothing here depends on the account.
+        VerificationChannel channel = OrgUserLookup.channelOf(identifierType, identifier);
+        if (!methods.enabled(organisation, authConfigService.configOf(organisation), SignInMethod.CODE, channel)) {
+            throw new BadRequestException("Sign-in by code is not available for this identifier");
+        }
+        methods.requireClientAllows(client, null, SignInMethod.CODE);
         // The code is bound to this request: it is typed back with this very
         // token, from the same IP.
         VerificationRequestResponse sent = verificationService.request(platformSlug,
-                new VerificationRequest(step.identifier(), step.identifierType(), null,
-                        VerificationPurpose.LOGIN_OTP, VerificationDelivery.OTP, request.organisationId()), clientId);
+                new VerificationRequest(identifier, identifierType, null,
+                        VerificationPurpose.LOGIN_OTP, VerificationDelivery.OTP, organisationId), clientId);
         // The account is not identified yet, so the step names no address.
         OrgAuthStep codeStep = new OrgAuthStep(OrgUserAction.OTP_NEEDED, OrgAuthStep.Level.REQUIRED,
                 OrgAuthStep.Reason.SIGN_IN_CODE, null, null, true,
-                new OrgAuthStep.Endpoint("POST", "/" + platformSlug + "/auth/login"), false);
+                new OrgAuthStep.Endpoint("POST", "/" + platformSlug + "/auth/login/code"), false);
         return OrgAuthResponse.actionRequired(sent.accessToken(), sent.expiresInSeconds(), null, List.of(codeStep));
     }
 
-    /**
-     * What a login request is about: its identifier, completed from the
-     * pending-step token of an earlier response when the request omits it,
-     * and the user that token names after a correct password.
-     */
+    /** What a code is for, from the action token of the sign-in that sent it:
+     * the address, and after a correct password the user. */
     private record Step(String identifier, OrgIdentifierType identifierType, Long challengeUserId) {
 
-        static Step of(Claims claims, Organisation organisation, OrgLoginRequest request) {
-            String identifier = blankToNull(request.identifier());
-            OrgIdentifierType type = request.identifierType();
-            if (claims == null) {
-                return new Step(identifier, type, null);
-            }
-            if (identifier == null) {
-                identifier = blankToNull(claims.get(OrgJwtService.CLAIM_IDENTIFIER, String.class));
-            }
-            if (type == null) {
-                type = identifierTypeOf(claims.get(OrgJwtService.CLAIM_IDENTIFIER_TYPE, String.class));
-            }
-            return new Step(identifier, type, OrgJwtService.sessionUserIdOf(claims, organisation.getId()));
+        static Step of(Claims claims, Organisation organisation) {
+            return new Step(blankToNull(claims.get(OrgJwtService.CLAIM_IDENTIFIER, String.class)),
+                    identifierTypeOf(claims.get(OrgJwtService.CLAIM_IDENTIFIER_TYPE, String.class)),
+                    OrgJwtService.sessionUserIdOf(claims, organisation.getId()));
         }
+    }
+
+    /** The claims of the Bearer action token: 400 without one, 401 when it is
+     * invalid or expired (the sign-in must start again). */
+    private Claims requireStepToken(String authHeader) {
+        if (BearerTokens.of(authHeader) == null) {
+            throw new BadRequestException("Send the actionToken of the response that sent the code "
+                    + "as Authorization: Bearer");
+        }
+        Claims claims = parseStepToken(authHeader);
+        if (claims == null) {
+            throw new InvalidCredentialsException();
+        }
+        return claims;
     }
 
     /** Claims of a valid pending-step token of {@code organisation}; tokens of
@@ -335,10 +344,10 @@ public class OrganisationAuthService {
         }
     }
 
-    private static AuthType defaultMethod(OrganisationAuthConfig config) {
+    private static SignInMethod defaultMethod(OrganisationAuthConfig config) {
         boolean passwordless = !config.isPasswordEnabled()
                 || config.getAuthType() == AuthType.OTP || config.getAuthType() == AuthType.PASSWORDLESS;
-        return passwordless ? AuthType.PASSWORDLESS : AuthType.PASSWORD;
+        return passwordless ? SignInMethod.CODE : SignInMethod.PASSWORD;
     }
 
     private static OrgIdentifierType identifierTypeOf(String value) {

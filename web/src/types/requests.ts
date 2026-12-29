@@ -47,6 +47,8 @@ export type AuthenticatorSignInRequest = Schemas["AuthenticatorSignInRequest"];
 export type AuthenticatorCodeRequest = Schemas["AuthenticatorCodeRequest"];
 export type CurrentPasswordRequest = Schemas["CurrentPasswordRequest"];
 export type OrgTwoFactorRequest = Schemas["OrgTwoFactorRequest"];
+export type OrgSignInCodeRequest = Schemas["OrgSignInCodeRequest"];
+export type OrgIdentifyRequest = Schemas["OrgIdentifyRequest"];
 
 // ---------------------------------------------------------------------------
 // Platform & users
