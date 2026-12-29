@@ -160,7 +160,7 @@ class NexxpayIntegrationTest {
         // Only the provider's fields, all required ones, in their format.
         credentials(f, "MOMO", Map.of("clientId", "id-1")).andExpect(status().isBadRequest());
         credentials(f, "MOMO", Map.of("apiKey", "s3cr3tvalue000000")).andExpect(status().isBadRequest());
-        credentials(f, "MOMO", Map.of("subscriptionKey", "subkey0000000000", "apiUser", "not-a-uuid",
+        credentials(f, "MOMO", Map.of("subscriptionKey", "subkey0000000000", "apiUser", "user:with-colon",
                 "apiKey", "s3cr3tvalue000000")).andExpect(status().isBadRequest());
         credentials(f, "MOMO", Map.of("subscriptionKey", "subkey0000000000", "apiKey", "s3cr3tvalue000000",
                         "apiUser", "0b9f5c2e-6f0a-4f43-9d2b-1d9a1c7c2a11", "baseUrl", "https://evil.example"))

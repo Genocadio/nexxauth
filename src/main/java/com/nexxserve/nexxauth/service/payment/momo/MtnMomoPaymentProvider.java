@@ -71,7 +71,13 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
     private static final Logger log = LoggerFactory.getLogger(MtnMomoPaymentProvider.class);
     /** MTN's keys are letters and digits only (32 hex characters today). */
     private static final String KEY_PATTERN = "[A-Za-z0-9]{16,128}";
-    private static final String UUID_PATTERN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+    /**
+     * MTN documents the API user and key as plain strings: any visible ASCII
+     * (they travel in an HTTP header), no spaces; the user without ':' since
+     * Basic auth joins them as user:key.
+     */
+    private static final String API_USER_PATTERN = "[\\x21-\\x39\\x3B-\\x7E]{1,256}";
+    private static final String API_KEY_PATTERN = "[\\x21-\\x7E]{1,256}";
     private static final Set<String> PAYER_INVALID = Set.of("PAYER_NOT_FOUND", "PAYEE_NOT_FOUND",
             "SENDER_ACCOUNT_NOT_ACTIVE", "INVALID_PAYER", "ACCOUNTHOLDER_NOT_ACTIVE");
     private static final Set<String> LIMIT = Set.of("PAYER_LIMIT_REACHED", "PAYEE_LIMIT_REACHED",
@@ -111,9 +117,9 @@ public class MtnMomoPaymentProvider implements PaymentProvider {
                         List.of(), KEY_PATTERN,
                         "Primary key of your Collections subscription on the MTN MoMo portal (not Remittances "
                                 + "or Disbursements)"),
-                PaymentProviderField.text(API_USER, "API user", null, UUID_PATTERN,
-                        "The API user id (a UUID) MTN gave you, or the one you created in the sandbox"),
-                new PaymentProviderField(API_KEY, "API key", true, true, null, List.of(), KEY_PATTERN,
+                PaymentProviderField.text(API_USER, "API user", null, API_USER_PATTERN,
+                        "The API user id MTN gave you, or the one you created in the sandbox"),
+                new PaymentProviderField(API_KEY, "API key", true, true, null, List.of(), API_KEY_PATTERN,
                         "The API key of that API user"));
     }
 

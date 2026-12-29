@@ -90,11 +90,14 @@ class SystemNexxpayIntegrationTest {
                 .andExpect(jsonPath("$.keys[?(@.key == 'apiKey')].set").value(true))
                 .andExpect(jsonPath("$.keys[?(@.key == 'targetEnvironment')].value").value("mtnrwanda"));
 
-        // What a copy from MTN's portal can carry unseen is dropped; a key that is not
-        // letters and digits is refused with its name.
-        keys(Map.of("apiUser", "\u200B" + API_USER + "\u00A0", "apiKey", "key-with-dash"))
+        // What a copy from MTN's portal can carry unseen is dropped; a key with a space
+        // inside is refused with its name. The API user and key are any visible text.
+        keys(Map.of("apiUser", "\u200B" + API_USER + "\u00A0", "apiKey", "key with space"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("API key")));
+        keys(Map.of("apiUser", "prod_user.01", "apiKey", "Key-with_dash.0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.keys[?(@.key == 'apiUser')].value").value("prod_user.01"));
         keys(Map.of("apiUser", "\u200B" + API_USER + "\u00A0"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.keys[?(@.key == 'apiUser')].value").value(API_USER));
