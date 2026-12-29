@@ -33,6 +33,35 @@ export type SystemNexxpayConfig = Schemas["SystemNexxpayResponse"];
 export type SystemPaymentMethod = Schemas["SystemPaymentMethodResponse"];
 export type PaymentKeysTest = Schemas["PaymentKeysTestResponse"];
 type PaymentMethodName = SystemPaymentMethod["method"];
+export type PlatformPaymentRate = Schemas["PlatformPaymentRateResponse"];
+export type SystemPayment = Schemas["SystemPaymentResponse"];
+export type SystemPaymentPage = Schemas["PageResponseSystemPaymentResponse"];
+export type SystemPaymentSummary = Schemas["SystemPaymentSummaryResponse"];
+export type SystemPaymentTotals = Schemas["SystemPaymentTotals"];
+export type SystemPaymentEvent = Schemas["PaymentEventResponse"];
+export type PaymentGroupBy = "DAY" | "MONTH" | "PLATFORM" | "ORGANISATION" | "METHOD" | "PROVIDER" | "SINK";
+/** The filters of the owner's payment list and summary; empty values do not filter. */
+export type SystemPaymentFilter = {
+  platform?: string;
+  organisationId?: number;
+  method?: PaymentMethodName;
+  provider?: string;
+  status?: SystemPayment["status"];
+  sink?: SystemPayment["sink"];
+  sandbox?: boolean;
+  needsReview?: boolean;
+  from?: string;
+  to?: string;
+  zone?: string;
+};
+
+function query(filter: SystemPaymentFilter, extra: Record<string, string | number>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries({ ...filter, ...extra })) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  return params.toString();
+}
 
 /** Raised for any refused owner API call; 401 means the session is over (the console frame then returns to sign-in). */
 export class SystemApiError extends Error {
@@ -92,6 +121,17 @@ export const systemApi = {
     call<SystemPaymentMethod>("DELETE", `/services/nexxpay/methods/${method}/keys`),
   testPaymentKeys: (method: PaymentMethodName) =>
     call<PaymentKeysTest>("POST", `/services/nexxpay/methods/${method}/keys/test`),
+  setPaymentRates: (method: PaymentMethodName, providerRateBps: number, defaultRateBps: number) =>
+    call<SystemPaymentMethod>("PUT", `/services/nexxpay/methods/${method}/rates`, { providerRateBps, defaultRateBps }),
+  platformPaymentRates: (slug: string) =>
+    call<PlatformPaymentRate[]>("GET", `/services/nexxpay/platforms/${encodeURIComponent(slug)}/rates`),
+  setPlatformPaymentRate: (slug: string, method: PaymentMethodName, rateBps: number | null) =>
+    call<PlatformPaymentRate>("PUT", `/services/nexxpay/platforms/${encodeURIComponent(slug)}/methods/${method}/rate`, { rateBps }),
+  payments: (filter: SystemPaymentFilter, page: number, size = 25) =>
+    call<SystemPaymentPage>("GET", `/services/nexxpay/payments?${query(filter, { page, size })}`),
+  paymentSummary: (filter: SystemPaymentFilter, groupBy: PaymentGroupBy) =>
+    call<SystemPaymentSummary>("GET", `/services/nexxpay/payments/summary?${query(filter, { groupBy })}`),
+  paymentEvents: (id: number) => call<SystemPaymentEvent[]>("GET", `/services/nexxpay/payments/${id}/events`),
 
   notifyConfig: () => call<NotifyConfigSnapshot>("GET", "/services/nexxnotify/config"),
   setNotifyChannel: (channel: NotifyChannel, enabled: boolean) =>

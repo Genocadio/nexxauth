@@ -384,6 +384,9 @@ else succeeded at once.
 |---|---|---|
 | `GET /system/services/nexxpay/config` | system owner | each method: its provider and the keys it needs (`provider.fields`), `offered`, which keys are saved (secrets only as `set`), `ready` |
 | `PUT /system/services/nexxpay/methods/{method}` | system owner | `{enabled}`: offer it to platforms (409 if no provider is integrated and not in sandbox) |
+| `PUT /system/services/nexxpay/methods/{method}/rates` | system owner | `{providerRateBps, defaultRateBps}`: what the provider charges NexxPay and what platforms pay by default, in basis points (250 = 2.5 %) |
+| `GET /system/services/nexxpay/platforms/{slug}/rates`, `PUT .../platforms/{slug}/methods/{method}/rate` | system owner | a platform's own rate per method (`{rateBps}`, null = the default); platforms see it in their config (`rateBps`) and cannot change it |
+| `GET /system/services/nexxpay/payments`, `.../payments/summary?groupBy=`, `.../payments/{id}/events` | system owner | every payment on every platform (platform, organisation, method, provider, where the money lands, fee, provider cost, margin, net owed), filterable by platform, organisation, method, provider, status, sink, sandbox, review and days (`from`, `to`, `zone`); totals by DAY, MONTH, PLATFORM, ORGANISATION, METHOD, PROVIDER or SINK per currency |
 | `PUT/DELETE /system/services/nexxpay/methods/{method}/keys`, `POST .../keys/test` | system owner | NexxPay's own provider keys (`{credentials: {key: value}}`, only the provider's fields; a blank secret keeps the saved one), or test them with the provider |
 | `GET /{slug}/services/nexxpay/config` | member | operator settings + the platform's methods (`offered`, `enabled`, `allowByok`) |
 | `PUT /{slug}/services/nexxpay/methods/{method}` | super user | `{enabled, allowByok}`; enabling a method the operator does not offer → 409 |

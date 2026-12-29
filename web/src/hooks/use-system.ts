@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { SystemApiError, systemApi } from "@/api/system";
+import { SystemApiError, systemApi, type PaymentGroupBy, type SystemPaymentFilter } from "@/api/system";
 import { getErrorMessage } from "@/types/errors";
 
 const KEYS = {
@@ -11,6 +11,8 @@ const KEYS = {
   platform: (slug: string) => ["system", "platform", slug] as const,
   notify: ["system", "nexxnotify"] as const,
   nexxpay: ["system", "nexxpay"] as const,
+  platformRates: (slug: string) => ["system", "nexxpay", "rates", slug] as const,
+  payments: ["system", "nexxpay", "payments"] as const,
 };
 
 function isExpired(error: unknown): boolean {
@@ -78,6 +80,34 @@ export function usePlatformChange<V>(slug: string, change: (vars: V) => Promise<
 
 export function useSystemNexxpayConfig() {
   return useQuery({ queryKey: KEYS.nexxpay, queryFn: systemApi.nexxpayConfig, retry: false });
+}
+
+export function usePlatformPaymentRates(slug: string) {
+  return useQuery({ queryKey: KEYS.platformRates(slug), queryFn: () => systemApi.platformPaymentRates(slug) });
+}
+
+export function useSystemPayments(filter: SystemPaymentFilter, page: number) {
+  return useQuery({
+    queryKey: [...KEYS.payments, "list", filter, page],
+    queryFn: () => systemApi.payments(filter, page),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSystemPaymentSummary(filter: SystemPaymentFilter, groupBy: PaymentGroupBy) {
+  return useQuery({
+    queryKey: [...KEYS.payments, "summary", filter, groupBy],
+    queryFn: () => systemApi.paymentSummary(filter, groupBy),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSystemPaymentEvents(id: number | null) {
+  return useQuery({
+    queryKey: [...KEYS.payments, "events", id],
+    queryFn: () => systemApi.paymentEvents(id ?? 0),
+    enabled: id !== null,
+  });
 }
 
 /** A change to NexxPay's setup (offered methods, NexxPay's own keys); reloads it afterwards. */

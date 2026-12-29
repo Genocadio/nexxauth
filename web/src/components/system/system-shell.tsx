@@ -15,6 +15,7 @@ const NAV = [
   { href: "/system", label: "Platforms" },
   { href: "/system/nexxnotify", label: "NexxNotify" },
   { href: "/system/nexxpay", label: "NexxPay" },
+  { href: "/system/nexxpay/payments", label: "Payments" },
 ];
 
 /** The system owner console's frame: its own header, apart from any platform's console. */
@@ -39,8 +40,12 @@ export function SystemShell({ children }: { children: React.ReactNode }) {
           </Link>
           <nav className="flex items-center gap-1" aria-label="System owner">
             {NAV.map((item) => {
-              const active = item.href === "/system" ? pathname === "/system" || pathname.startsWith("/system/platforms")
-                : pathname.startsWith(item.href);
+              // The longest entry that matches wins (Payments over NexxPay on /system/nexxpay/payments).
+              const matches = (href: string) => href === "/system"
+                ? pathname === "/system" || pathname.startsWith("/system/platforms")
+                : pathname === href || pathname.startsWith(`${href}/`);
+              const active = matches(item.href)
+                && !NAV.some((other) => other.href.length > item.href.length && matches(other.href));
               return (
                 <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
                   className={cn("rounded-md px-3 py-1.5 text-sm", active ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground")}>

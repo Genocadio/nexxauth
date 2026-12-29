@@ -61,6 +61,7 @@ public class PaymentService {
     private final PaymentTracker tracker;
     private final OrganisationPaymentMethodService methods;
     private final PaymentGateway gateway;
+    private final PaymentRates rates;
     private final NexxpayProperties properties;
     private final RateLimitService rateLimits;
     private final RateLimitProperties rateLimitProperties;
@@ -72,7 +73,8 @@ public class PaymentService {
                           OrganisationPaymentMethodService methods, PaymentGateway gateway,
                           NexxpayProperties properties, RateLimitService rateLimits,
                           RateLimitProperties rateLimitProperties, PaymentMapper mapper, AuthAuditService audit,
-                          PlatformServicePolicy servicePolicy) {
+                          PlatformServicePolicy servicePolicy, PaymentRates rates) {
+        this.rates = rates;
         this.repository = repository;
         this.events = events;
         this.tracker = tracker;
@@ -115,6 +117,9 @@ public class PaymentService {
         ProviderCredentials credentials = methods.requireReady(organisation, request.method());
         Payment payment = newPayment(organisation, request, key, requestedBy);
         payment.setMode(credentials.mode());
+        payment.setProvider(payment.isSandbox() ? "sandbox"
+                : gateway.provider(payment.getMethod()).map(PaymentProvider::id).orElse(null));
+        rates.price(payment);
         // Saved before the call: a call that times out can still be looked up.
         payment.setProviderReference(gateway.newReference(payment));
         try {

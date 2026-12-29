@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/services/nexxpay/platforms/{platformSlug}/methods/{method}/rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setPlatformRate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/services/nexxpay/methods/{method}": {
         parameters: {
             query?: never;
@@ -189,6 +205,22 @@ export interface paths {
         };
         get?: never;
         put: operations["setOffered"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/services/nexxpay/methods/{method}/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setRates"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2200,6 +2232,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/services/nexxpay/platforms/{platformSlug}/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["platformRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/services/nexxpay/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["payments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/services/nexxpay/payments/{paymentId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["events_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/services/nexxpay/payments/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["summary_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/services/nexxpay/config": {
         parameters: {
             query?: never;
@@ -2593,6 +2689,8 @@ export interface components {
             offered: boolean;
             enabled: boolean;
             allowByok: boolean;
+            /** Format: int32 */
+            rateBps: number;
         };
         EnabledRequest: {
             enabled: boolean;
@@ -2653,6 +2751,24 @@ export interface components {
                 [key: string]: string;
             };
         };
+        PlatformPaymentRateRequest: {
+            /** Format: int32 */
+            rateBps?: number;
+        };
+        PlatformPaymentRateResponse: {
+            /** @enum {string} */
+            method: "MOMO" | "AIRTEL_MONEY" | "CARD";
+            /** Format: int32 */
+            rateBps: number;
+            /** Format: int32 */
+            customRateBps: number | null;
+            /** Format: int32 */
+            defaultRateBps: number;
+            /** Format: int32 */
+            providerRateBps: number;
+            /** Format: int32 */
+            marginBps: number;
+        };
         PaymentKeyState: {
             key: string;
             set: boolean;
@@ -2668,6 +2784,16 @@ export interface components {
             /** Format: date-time */
             keysUpdatedAt: string | null;
             ready: boolean;
+            /** Format: int32 */
+            providerRateBps: number;
+            /** Format: int32 */
+            defaultRateBps: number;
+        };
+        PaymentRatesRequest: {
+            /** Format: int32 */
+            providerRateBps: number;
+            /** Format: int32 */
+            defaultRateBps: number;
         };
         SystemClientSummary: {
             /** Format: int64 */
@@ -3939,6 +4065,107 @@ export interface components {
             currencies: string[];
             methods: components["schemas"]["OrganisationPaymentMethodResponse"][];
         };
+        PaymentQuery: {
+            platform?: string;
+            /** Format: int64 */
+            organisationId?: number;
+            /** @enum {string} */
+            method?: "MOMO" | "AIRTEL_MONEY" | "CARD";
+            provider?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "SUCCEEDED" | "FAILED" | "EXPIRED";
+            /** @enum {string} */
+            sink?: "NEXXPAY" | "ORGANISATION";
+            sandbox?: boolean;
+            needsReview?: boolean;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            zone?: string;
+        };
+        PageResponseSystemPaymentResponse: {
+            content: components["schemas"]["SystemPaymentResponse"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        SystemPaymentResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt: string | null;
+            platformSlug: string | null;
+            platformName: string | null;
+            /** Format: int64 */
+            organisationId: number;
+            organisationName: string;
+            /** @enum {string} */
+            method: "MOMO" | "AIRTEL_MONEY" | "CARD";
+            provider: string | null;
+            /** @enum {string} */
+            mode: "MANAGED" | "BYOK";
+            /** @enum {string} */
+            sink: "NEXXPAY" | "ORGANISATION";
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+            /** @enum {string} */
+            status: "PENDING" | "SUCCEEDED" | "FAILED" | "EXPIRED";
+            /** @enum {string|null} */
+            failureCode: "DECLINED" | "INSUFFICIENT_FUNDS" | "PAYER_INVALID" | "LIMIT_EXCEEDED" | "EXPIRED" | "METHOD_UNAVAILABLE" | "PROVIDER_ERROR" | null;
+            payer: string | null;
+            reference: string | null;
+            sandbox: boolean;
+            needsReview: boolean;
+            /** Format: int32 */
+            feeRateBps: number | null;
+            /** Format: int64 */
+            feeMinor: number | null;
+            /** Format: int64 */
+            providerFeeMinor: number | null;
+            /** Format: int64 */
+            marginMinor: number | null;
+            /** Format: int64 */
+            netMinor: number | null;
+        };
+        SystemPaymentSummaryResponse: {
+            groupBy: string;
+            zone: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            totals: components["schemas"]["SystemPaymentTotals"][];
+            rows: components["schemas"]["SystemPaymentTotals"][];
+        };
+        SystemPaymentTotals: {
+            key: string;
+            label: string;
+            currency: string;
+            /** Format: int64 */
+            payments: number;
+            /** Format: int64 */
+            succeeded: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            expired: number;
+            /** Format: int64 */
+            amountMinor: number;
+            /** Format: int64 */
+            collectedMinor: number;
+            /** Format: int64 */
+            feeMinor: number;
+            /** Format: int64 */
+            providerFeeMinor: number;
+            /** Format: int64 */
+            marginMinor: number;
+            /** Format: int64 */
+            owedMinor: number;
+        };
         SystemNexxpayResponse: {
             enabled: boolean;
             sandbox: boolean;
@@ -4794,6 +5021,69 @@ export interface operations {
             };
         };
     };
+    setPlatformRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platformSlug: string;
+                method: "MOMO" | "AIRTEL_MONEY" | "CARD";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformPaymentRateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformPaymentRateResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     setOffered: {
         parameters: {
             query?: never;
@@ -4806,6 +5096,68 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SystemPaymentMethodResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                method: "MOMO" | "AIRTEL_MONEY" | "CARD";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentRatesRequest"];
             };
         };
         responses: {
@@ -13907,6 +14259,241 @@ export interface operations {
                 };
                 content: {
                     "*/*": Record<string, never>;
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    platformRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platformSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformPaymentRateResponse"][];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    payments: {
+        parameters: {
+            query: {
+                query: components["schemas"]["PaymentQuery"];
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseSystemPaymentResponse"];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    events_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentEventResponse"][];
+                };
+            };
+            /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid token, or an unknown or disabled client. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed: see who may call this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such platform, organisation or record, or it belongs to another tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    summary_2: {
+        parameters: {
+            query: {
+                query: components["schemas"]["PaymentQuery"];
+                groupBy?: "DAY" | "MONTH" | "PLATFORM" | "ORGANISATION" | "METHOD" | "PROVIDER" | "SINK";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SystemPaymentSummaryResponse"];
                 };
             };
             /** @description The request is invalid. `message` says why; `fieldErrors` names each bad field. */

@@ -50,7 +50,7 @@ class PaymentServiceTest {
                 mock(PaymentEventRepository.class), tracker, methods, gateway,
                 new NexxpayProperties(true, false, List.of("RWF"), Duration.ofMinutes(15)),
                 rateLimits, new RateLimitProperties(), mock(PaymentMapper.class), mock(AuthAuditService.class),
-                mock(PlatformServicePolicy.class));
+                mock(PlatformServicePolicy.class), mock(PaymentRates.class));
 
         service.create(organisation, new CreatePaymentRequest(PaymentMethod.MOMO, 500L, "RWF",
                 "+250788123456", null, null), null, "client:Backend");

@@ -689,6 +689,17 @@ choice from `NEXXPAY_MOMO_BASE_URLS`, checked again on every call, so keys canno
 point NexxPay elsewhere. MTN's sandbox takes only EUR, so there the amount is sent
 as EUR.
 
+**Rates and what is owed.** Rates are basis points (250 = 2.5 %), set only by
+the system owner: per method the provider's rate (what MTN charges NexxPay) and a
+default platform rate; per platform and method an optional rate of its own.
+Platforms see their rate, never set it. A MANAGED payment (money into NexxPay's
+account) keeps, from its creation: the rate, the fee, the provider's cost and
+its net (amount less the fee) — what NexxPay owes the organisation once it
+succeeds. NexxPay's margin is fee less provider cost. BYOK payments land in the
+organisation's own account: no fee, nothing owed. The owner's payments view
+(System › Payments) adds these up by day, month, platform, organisation, method,
+provider or sink, per currency. Paying organisations out is not built yet.
+
 **Keys** (NexxPay's own and BYOK) are AES-GCM sealed with
 `SIGNING_KEY_ENCRYPTION_KEY`, bound to `nexxpay:operator:{method}` or
 `nexxpay:{organisationId}:{method}`, so a sealed value copied elsewhere does not

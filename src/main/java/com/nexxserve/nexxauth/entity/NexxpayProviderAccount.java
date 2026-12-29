@@ -37,6 +37,14 @@ public class NexxpayProviderAccount extends BaseEntity {
     @Column(name = "credentials_updated_at")
     private Instant credentialsUpdatedAt;
 
+    /** What the provider charges NexxPay, in basis points (250 = 2.5 %). */
+    @Column(name = "provider_rate_bps", nullable = false)
+    private int providerRateBps;
+
+    /** What a platform pays unless the owner gives it its own rate, in basis points. */
+    @Column(name = "default_rate_bps", nullable = false)
+    private int defaultRateBps;
+
     @Column(name = "updated_by")
     private String updatedBy;
 

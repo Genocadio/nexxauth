@@ -42,4 +42,8 @@ public class PlatformPaymentMethod extends BaseEntity {
         this.platform = platform;
         this.method = method;
     }
+
+    /** This platform's rate in basis points, set only by the system owner; null: the method's default. */
+    @Column(name = "rate_bps")
+    private Integer rateBps;
 }

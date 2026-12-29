@@ -30,10 +30,13 @@ public class PlatformPaymentMethodService {
     private final NexxpayProperties properties;
     private final AuthAuditService audit;
     private final NexxpayProviderAccounts accounts;
+    private final PaymentRates rates;
 
     public PlatformPaymentMethodService(PlatformPaymentMethodRepository repository, NexxpayProperties properties,
-                                        AuthAuditService audit, NexxpayProviderAccounts accounts) {
+                                        AuthAuditService audit, NexxpayProviderAccounts accounts,
+                                        PaymentRates rates) {
         this.accounts = accounts;
+        this.rates = rates;
         this.repository = repository;
         this.properties = properties;
         this.audit = audit;
@@ -52,7 +55,7 @@ public class PlatformPaymentMethodService {
         Map<PaymentMethod, PlatformPaymentMethod> rows = repository.findByPlatformId(platformId).stream()
                 .collect(Collectors.toMap(PlatformPaymentMethod::getMethod, Function.identity()));
         return Arrays.stream(PaymentMethod.values())
-                .collect(Collectors.toMap(Function.identity(), method -> view(method, rows.get(method))));
+                .collect(Collectors.toMap(Function.identity(), method -> view(platformId, method, rows.get(method))));
     }
 
     @Transactional
@@ -68,13 +71,17 @@ public class PlatformPaymentMethodService {
         repository.save(row);
         audit.logPlatform(LogLevel.INFO, LogCategory.PAYMENTS, AuthAuditService.PAYMENT_METHOD_CHANGED, actor,
                 platform, "method=" + method + " enabled=" + row.isEnabled() + " allowByok=" + row.isAllowByok());
-        return view(method, row);
+        return view(platform.getId(), method, row);
     }
 
-    /** A method the operator stopped offering reads as off, whatever was saved. */
-    private PlatformPaymentMethodResponse view(PaymentMethod method, PlatformPaymentMethod row) {
+    /**
+     * A method the operator stopped offering reads as off, whatever was saved.
+     * The rate is shown, never taken: only the system owner sets it.
+     */
+    private PlatformPaymentMethodResponse view(Long platformId, PaymentMethod method, PlatformPaymentMethod row) {
         boolean offered = accounts.offers(method);
         return new PlatformPaymentMethodResponse(method, offered,
-                offered && row != null && row.isEnabled(), row != null && row.isAllowByok());
+                offered && row != null && row.isEnabled(), row != null && row.isAllowByok(),
+                rates.rateFor(platformId, method).rateBps());
     }
 }

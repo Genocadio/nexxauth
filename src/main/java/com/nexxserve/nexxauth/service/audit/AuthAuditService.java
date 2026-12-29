@@ -140,6 +140,7 @@ public class AuthAuditService {
     /** NexxPay events. */
     public static final String PAYMENT_METHOD_CHANGED = "PAYMENT_METHOD_CHANGED";
     public static final String PAYMENT_CREDENTIALS_SET = "PAYMENT_CREDENTIALS_SET";
+    public static final String PAYMENT_RATE_CHANGED = "PAYMENT_RATE_CHANGED";
     public static final String PAYMENT_CREDENTIALS_REMOVED = "PAYMENT_CREDENTIALS_REMOVED";
     public static final String PAYMENT_CREATED = "PAYMENT_CREATED";
     public static final String PAYMENT_REVIEWED = "PAYMENT_REVIEWED";

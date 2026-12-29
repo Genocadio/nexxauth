@@ -95,6 +95,12 @@ class NexxpayIntegrationTest {
     @Autowired
     private com.nexxserve.nexxauth.repository.NexxpayProviderAccountRepository providerAccounts;
 
+    @Autowired
+    private com.nexxserve.nexxauth.repository.SystemOwnerRepository systemOwners;
+
+    @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
     /** The system owner offers mobile money (not cards); in sandbox no keys are needed. */
     @org.junit.jupiter.api.BeforeEach
     void offerMobileMoney() {
@@ -185,6 +191,94 @@ class NexxpayIntegrationTest {
         mockMvc.perform(withBoss(delete(f.orgPath() + "/nexxpay/methods/MOMO/credentials"), f))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.credentialsSet").value(false));
+    }
+
+    @Test
+    void ratesAreTheOwnersAndEachPaymentKeepsItsCharges() throws Exception {
+        String owner = "Bearer " + SystemOwnerAccess.signIn(mockMvc, objectMapper, systemOwners, passwordEncoder,
+                "rates.owner@nexx.io");
+        Fixture three = fixture("pay-rate-a");
+        Fixture standard = fixture("pay-rate-b");
+        // MTN charges 2.5 %; platforms pay 3 % unless the owner says otherwise.
+        mockMvc.perform(put("/system/services/nexxpay/methods/MOMO/rates").header("Authorization", owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("providerRateBps", 250, "defaultRateBps", 300))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.providerRateBps").value(250))
+                .andExpect(jsonPath("$.defaultRateBps").value(300));
+        mockMvc.perform(put("/system/services/nexxpay/platforms/pay-rate-a/methods/MOMO/rate")
+                        .header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("rateBps", 400))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rateBps").value(400))
+                .andExpect(jsonPath("$.marginBps").value(150));
+        mockMvc.perform(put("/system/services/nexxpay/methods/MOMO/rates").header("Authorization", owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("providerRateBps", 250, "defaultRateBps", 10_001))))
+                .andExpect(status().isBadRequest());
+
+        // A platform sees its rate and cannot change it, neither through its own endpoint
+        // nor through the owner's.
+        platformMethod(three, "MOMO", true, false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.rateBps").value(400));
+        mockMvc.perform(withBoss(put("/pay-rate-a/services/nexxpay/methods/MOMO"), three)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("enabled", true, "allowByok", false, "rateBps", 0))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rateBps").value(400));
+        mockMvc.perform(withBoss(put("/system/services/nexxpay/platforms/pay-rate-a/methods/MOMO/rate"), three)
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("rateBps", 0))))
+                .andExpect(status().isUnauthorized());
+        platformMethod(standard, "MOMO", true, false).andExpect(jsonPath("$.rateBps").value(300));
+        tenantMethod(three, "MOMO", true, "MANAGED").andExpect(status().isOk());
+        tenantMethod(standard, "MOMO", true, "MANAGED").andExpect(status().isOk());
+
+        long first = idOf(pay(three, three.server(), Map.of("method", "MOMO", "amount", 10_000, "currency", "RWF",
+                "payer", "+250788123456", "reference", "rate-a-1"), null).andExpect(status().isCreated()));
+        pay(standard, standard.server(), Map.of("method", "MOMO", "amount", 5_000, "currency", "RWF",
+                "payer", "+250788654321"), null).andExpect(status().isCreated());
+        Payment kept = payments.findById(first).orElseThrow();
+        assertThat(kept.getFeeRateBps()).isEqualTo(400);
+        assertThat(kept.getFeeMinor()).isEqualTo(400);
+        assertThat(kept.getProviderFeeMinor()).isEqualTo(250);
+        assertThat(kept.getNetMinor()).isEqualTo(9_600);
+        assertThat(kept.getProvider()).isEqualTo("sandbox");
+
+        // A later rate change does not rewrite it.
+        mockMvc.perform(put("/system/services/nexxpay/platforms/pay-rate-a/methods/MOMO/rate")
+                        .header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rateBps\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rateBps").value(300))
+                .andExpect(jsonPath("$.customRateBps").doesNotExist());
+        assertThat(payments.findById(first).orElseThrow().getFeeMinor()).isEqualTo(400);
+
+        // The owner sees every payment, with its platform, sink and charges.
+        mockMvc.perform(get("/system/services/nexxpay/payments").header("Authorization", owner)
+                        .param("platform", "pay-rate-a"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].platformSlug").value("pay-rate-a"))
+                .andExpect(jsonPath("$.content[0].sink").value("NEXXPAY"))
+                .andExpect(jsonPath("$.content[0].provider").value("sandbox"))
+                .andExpect(jsonPath("$.content[0].feeMinor").value(400))
+                .andExpect(jsonPath("$.content[0].marginMinor").value(150))
+                .andExpect(jsonPath("$.content[0].netMinor").value(9_600))
+                .andExpect(jsonPath("$.content[0].payer").value(not(containsString("788123"))));
+        mockMvc.perform(get("/system/services/nexxpay/payments/summary").header("Authorization", owner)
+                        .param("groupBy", "PLATFORM").param("sandbox", "true").param("zone", "Africa/Kigali"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.zone").value("Africa/Kigali"))
+                .andExpect(jsonPath("$.rows[?(@.key == 'pay-rate-a')].owedMinor").value(9_600))
+                .andExpect(jsonPath("$.rows[?(@.key == 'pay-rate-a')].marginMinor").value(150))
+                .andExpect(jsonPath("$.rows[?(@.key == 'pay-rate-b')].feeMinor").value(150))
+                .andExpect(jsonPath("$.rows[?(@.key == 'pay-rate-b')].owedMinor").value(4_850));
+        mockMvc.perform(get("/system/services/nexxpay/payments/" + first + "/events").header("Authorization", owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("PENDING"));
+        // Only the owner reads it.
+        mockMvc.perform(withBoss(get("/system/services/nexxpay/payments"), three))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

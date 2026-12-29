@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { formatRate } from "@/lib/money";
 import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { FadeIn } from "@/components/shared/fade-in";
 import { NexxpayModeBanner } from "@/components/payments/nexxpay-mode-banner";
@@ -66,7 +67,7 @@ function MethodCard({ method, canEdit }: { method: PlatformPaymentMethod; canEdi
           </Badge>
         </div>
         <CardDescription>
-          {method.offered ? "Offered by Nexxpay." : "Not offered by Nexxpay yet."}
+          {method.offered ? `Offered by Nexxpay · ${formatRate(method.rateBps)} per payment through Nexxpay's account (set by Nexxserve).` : "Not offered by Nexxpay yet."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

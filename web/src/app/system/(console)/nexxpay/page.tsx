@@ -6,6 +6,7 @@ import { PAYMENT_METHOD_LABELS } from "@/api/nexxpay";
 import { systemApi, type SystemPaymentMethod } from "@/api/system";
 import { PaymentCredentialsForm } from "@/components/payments/payment-credentials-form";
 import { PageHeader } from "@/components/shared/page-header";
+import { PaymentRatesForm } from "@/components/system/payment-rates-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -64,9 +65,11 @@ function MethodCard({ method }: { method: SystemPaymentMethod }) {
     (enabled) => `${label} ${enabled ? "offered to platforms" : "no longer offered"}`);
   const save = useNexxpayChange((keys: Record<string, string>) => systemApi.setPaymentKeys(method.method, keys),
     () => `${label} keys saved`);
+  const rates = useNexxpayChange((next: { provider: number; platforms: number }) =>
+    systemApi.setPaymentRates(method.method, next.provider, next.platforms), () => `${label} rates saved`);
   const remove = useNexxpayChange(() => systemApi.removePaymentKeys(method.method), () => `${label} keys removed`);
   const [testing, setTesting] = useState(false);
-  const busy = offer.isPending || save.isPending || remove.isPending || testing;
+  const busy = offer.isPending || save.isPending || remove.isPending || rates.isPending || testing;
 
   const test = async () => {
     setTesting(true);
@@ -98,6 +101,9 @@ function MethodCard({ method }: { method: SystemPaymentMethod }) {
           <Switch checked={method.offered} disabled={busy || (!method.offered && !method.provider && !method.live)}
             onCheckedChange={(v) => offer.mutate(v)} />
         </label>
+        <PaymentRatesForm key={`${method.providerRateBps}-${method.defaultRateBps}`} method={method.method}
+          providerRateBps={method.providerRateBps} defaultRateBps={method.defaultRateBps} pending={busy}
+          onSave={(provider, platforms) => rates.mutate({ provider, platforms })} />
         {method.provider ? (
           editing ? (
             <PaymentCredentialsForm fields={method.provider.fields} saved={method.keys} hasSaved={hasKeys}

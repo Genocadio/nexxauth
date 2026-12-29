@@ -115,6 +115,20 @@ public class NexxpayProviderAccounts {
         return view(method);
     }
 
+    /** Sets the provider's rate and the platforms' default rate for a method, in basis points. */
+    @Transactional
+    public SystemPaymentMethodResponse setRates(PaymentMethod method, int providerRateBps, int defaultRateBps,
+                                                String actor) {
+        NexxpayProviderAccount row = rowFor(method);
+        row.setProviderRateBps(providerRateBps);
+        row.setDefaultRateBps(defaultRateBps);
+        row.setUpdatedBy(actor);
+        repository.save(row);
+        log(actor, AuthAuditService.PAYMENT_RATE_CHANGED, "operator method=" + method + " providerRateBps="
+                + providerRateBps + " defaultRateBps=" + defaultRateBps);
+        return view(method);
+    }
+
     /** Saves the operator's keys; a field left blank keeps its saved value. */
     @Transactional
     public SystemPaymentMethodResponse setKeys(PaymentMethod method, Map<String, String> submitted, String actor) {
@@ -203,7 +217,8 @@ public class NexxpayProviderAccounts {
         List<PaymentKeyState> keys = provider == null ? List.of() : provider.fields().stream()
                 .map(field -> keyState(field, saved.get(field.key()))).toList();
         return new SystemPaymentMethodResponse(method, describe(provider), row != null && row.isOffered(),
-                offers(method), keys, row != null ? row.getCredentialsUpdatedAt() : null, managedReady(method));
+                offers(method), keys, row != null ? row.getCredentialsUpdatedAt() : null, managedReady(method),
+                row != null ? row.getProviderRateBps() : 0, row != null ? row.getDefaultRateBps() : 0);
     }
 
     static @Nullable PaymentProviderResponse describe(@Nullable PaymentProvider provider) {

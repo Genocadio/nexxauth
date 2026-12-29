@@ -102,4 +102,30 @@ public class Payment extends BaseEntity {
     /** Who asked for it: a client name or a console account's email. */
     @Column(name = "requested_by", length = 255)
     private String requestedBy;
+
+    /** The provider that ran it ("mtn-momo", or "sandbox"); null on payments made before it was recorded. */
+    @Column(name = "provider", length = 40)
+    private String provider;
+
+    /*
+     * What it was charged, fixed at creation. Null for BYOK (the money lands in
+     * the tenant's own account) and on payments made before rates existed.
+     */
+    @Column(name = "fee_rate_bps")
+    private Integer feeRateBps;
+
+    @Column(name = "provider_rate_bps")
+    private Integer providerRateBps;
+
+    /** NexxPay's fee to the platform. */
+    @Column(name = "fee_minor")
+    private Long feeMinor;
+
+    /** What the provider charges NexxPay. */
+    @Column(name = "provider_fee_minor")
+    private Long providerFeeMinor;
+
+    /** What NexxPay owes the organisation once it succeeds: amount less the fee. */
+    @Column(name = "net_minor")
+    private Long netMinor;
 }
