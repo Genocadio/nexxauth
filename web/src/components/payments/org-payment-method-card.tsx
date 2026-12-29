@@ -24,11 +24,12 @@ export function OrgPaymentMethodCard({ organisationId, method, canEdit }: {
   method: OrgPaymentMethod;
   canEdit: boolean;
 }) {
-  const { updateMethod, setCredentials, removeCredentials } = useOrgPaymentMutations(organisationId);
+  const { updateMethod, setCredentials, removeCredentials, testCredentials } = useOrgPaymentMutations(organisationId);
   const [editingCredentials, setEditingCredentials] = useState(false);
   const label = PAYMENT_METHOD_LABELS[method.method];
   const status = statusOf(method);
-  const busy = updateMethod.isPending || setCredentials.isPending || removeCredentials.isPending;
+  const busy = updateMethod.isPending || setCredentials.isPending || removeCredentials.isPending
+    || testCredentials.isPending;
 
   const run = async (action: () => Promise<unknown>, done: string) => {
     try {
@@ -80,14 +81,23 @@ export function OrgPaymentMethodCard({ organisationId, method, canEdit }: {
                 setEditingCredentials(false);
               }
             }}
-            onRemove={() => run(() => removeCredentials.mutateAsync(method.method), "Credentials removed")} />
+            onRemove={() => run(() => removeCredentials.mutateAsync(method.method), "Credentials removed")}
+            onTest={async () => {
+              try {
+                const result = await testCredentials.mutateAsync(method.method);
+                if (result.ok) toast.success(`${label}: the provider accepted these keys`);
+                else toast.error(result.message ?? "The provider refused these keys");
+              } catch (e) {
+                toast.error(getErrorMessage(e));
+              }
+            }} />
         ) : null}
       </CardContent>
     </Card>
   );
 }
 
-function CredentialsSection({ method, canEdit, busy, editing, onEdit, onSave, onRemove }: {
+function CredentialsSection({ method, canEdit, busy, editing, onEdit, onSave, onRemove, onTest }: {
   method: OrgPaymentMethod;
   canEdit: boolean;
   busy: boolean;
@@ -95,9 +105,19 @@ function CredentialsSection({ method, canEdit, busy, editing, onEdit, onSave, on
   onEdit: (editing: boolean) => void;
   onSave: (credentials: Record<string, string>) => void;
   onRemove: () => void;
+  onTest: () => void;
 }) {
+  if (!method.provider) {
+    return <p className="text-sm text-muted-foreground">Own keys are not available for this method yet: no provider is integrated.</p>;
+  }
   if (editing) {
-    return <PaymentCredentialsForm pending={busy} onSubmit={onSave} onCancel={() => onEdit(false)} />;
+    return (
+      <div className="space-y-1">
+        <p className="text-sm font-medium">{method.provider.name} keys</p>
+        <PaymentCredentialsForm fields={method.provider.fields} hasSaved={method.credentialsSet} pending={busy}
+          onSubmit={onSave} onCancel={() => onEdit(false)} />
+      </div>
+    );
   }
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -109,10 +129,13 @@ function CredentialsSection({ method, canEdit, busy, editing, onEdit, onSave, on
       {canEdit ? (
         <div className="ml-auto flex gap-2">
           <Button size="sm" variant="outline" disabled={busy || !method.byokAllowed} onClick={() => onEdit(true)}>
-            {method.credentialsSet ? "Replace" : "Add credentials"}
+            {method.credentialsSet ? "Change keys" : `Add ${method.provider.name} keys`}
           </Button>
           {method.credentialsSet ? (
-            <Button size="sm" variant="ghost" disabled={busy} onClick={onRemove}>Remove</Button>
+            <>
+              <Button size="sm" variant="outline" disabled={busy} onClick={onTest}>Test</Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={onRemove}>Remove</Button>
+            </>
           ) : null}
         </div>
       ) : null}

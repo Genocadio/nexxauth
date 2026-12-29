@@ -29,6 +29,11 @@ export type NotifyConfigSnapshot = {
   provider_catalog: NotifyProviderCatalog[];
 };
 
+export type SystemNexxpayConfig = Schemas["SystemNexxpayResponse"];
+export type SystemPaymentMethod = Schemas["SystemPaymentMethodResponse"];
+export type PaymentKeysTest = Schemas["PaymentKeysTestResponse"];
+type PaymentMethodName = SystemPaymentMethod["method"];
+
 /** Raised for any refused owner API call; 401 means the session is over (the console frame then returns to sign-in). */
 export class SystemApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -77,6 +82,16 @@ export const systemApi = {
     call<void>("PUT", `/platforms/${encodeURIComponent(slug)}/orgs/${orgId}/clients/${clientId}`, { enabled }),
   rotateKey: (slug: string, orgId: number) =>
     call<void>("POST", `/platforms/${encodeURIComponent(slug)}/orgs/${orgId}/rotate-key`),
+
+  nexxpayConfig: () => call<SystemNexxpayConfig>("GET", "/services/nexxpay/config"),
+  setPaymentMethodOffered: (method: PaymentMethodName, enabled: boolean) =>
+    call<SystemPaymentMethod>("PUT", `/services/nexxpay/methods/${method}`, { enabled }),
+  setPaymentKeys: (method: PaymentMethodName, credentials: Record<string, string>) =>
+    call<SystemPaymentMethod>("PUT", `/services/nexxpay/methods/${method}/keys`, { credentials }),
+  removePaymentKeys: (method: PaymentMethodName) =>
+    call<SystemPaymentMethod>("DELETE", `/services/nexxpay/methods/${method}/keys`),
+  testPaymentKeys: (method: PaymentMethodName) =>
+    call<PaymentKeysTest>("POST", `/services/nexxpay/methods/${method}/keys/test`),
 
   notifyConfig: () => call<NotifyConfigSnapshot>("GET", "/services/nexxnotify/config"),
   setNotifyChannel: (channel: NotifyChannel, enabled: boolean) =>

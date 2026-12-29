@@ -19,7 +19,6 @@ import org.mockito.ArgumentCaptor;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,14 +41,14 @@ class PaymentServiceTest {
         when(methods.requireReady(any(), eq(PaymentMethod.MOMO))).thenReturn(ProviderCredentials.managed());
         when(tracker.open(any(), any())).thenAnswer(call -> call.getArgument(0));
         when(gateway.charge(any(), any())).thenThrow(new IllegalStateException("read timed out"));
+        when(gateway.newReference(any())).thenReturn("ref-chosen-first");
         when(tracker.apply(any(), any(), any(), any())).thenAnswer(call -> call.getArgument(0));
 
         Organisation organisation = new Organisation();
         organisation.setId(7L);
         PaymentService service = new PaymentService(mock(PaymentRepository.class),
                 mock(PaymentEventRepository.class), tracker, methods, gateway,
-                new NexxpayProperties(true, false, Set.of(PaymentMethod.MOMO), List.of("RWF"),
-                        Duration.ofMinutes(15)),
+                new NexxpayProperties(true, false, List.of("RWF"), Duration.ofMinutes(15)),
                 rateLimits, new RateLimitProperties(), mock(PaymentMapper.class), mock(AuthAuditService.class),
                 mock(PlatformServicePolicy.class));
 
@@ -59,5 +58,9 @@ class PaymentServiceTest {
         ArgumentCaptor<ProviderResult> result = ArgumentCaptor.forClass(ProviderResult.class);
         verify(tracker).apply(any(Payment.class), result.capture(), eq(PaymentEventSource.PROVIDER), any());
         assertThat(result.getValue().status()).isEqualTo(PaymentStatus.PENDING);
+        // The reference was saved before the call, so the payment can still be looked up.
+        ArgumentCaptor<Payment> opened = ArgumentCaptor.forClass(Payment.class);
+        verify(tracker).open(opened.capture(), any());
+        assertThat(opened.getValue().getProviderReference()).isEqualTo("ref-chosen-first");
     }
 }

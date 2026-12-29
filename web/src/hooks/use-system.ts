@@ -10,6 +10,7 @@ const KEYS = {
   platforms: ["system", "platforms"] as const,
   platform: (slug: string) => ["system", "platform", slug] as const,
   notify: ["system", "nexxnotify"] as const,
+  nexxpay: ["system", "nexxpay"] as const,
 };
 
 function isExpired(error: unknown): boolean {
@@ -70,6 +71,23 @@ export function usePlatformChange<V>(slug: string, change: (vars: V) => Promise<
         queryClient.invalidateQueries({ queryKey: KEYS.platform(slug) }),
         queryClient.invalidateQueries({ queryKey: KEYS.platforms }),
       ]);
+    },
+    onError: (e) => toast.error(getErrorMessage(e)),
+  });
+}
+
+export function useSystemNexxpayConfig() {
+  return useQuery({ queryKey: KEYS.nexxpay, queryFn: systemApi.nexxpayConfig, retry: false });
+}
+
+/** A change to NexxPay's setup (offered methods, NexxPay's own keys); reloads it afterwards. */
+export function useNexxpayChange<V>(change: (vars: V) => Promise<unknown>, done: (vars: V) => string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess: async (_data, vars) => {
+      toast.success(done(vars));
+      await queryClient.invalidateQueries({ queryKey: KEYS.nexxpay });
     },
     onError: (e) => toast.error(getErrorMessage(e)),
   });

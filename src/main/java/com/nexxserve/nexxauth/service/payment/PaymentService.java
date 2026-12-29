@@ -115,6 +115,8 @@ public class PaymentService {
         ProviderCredentials credentials = methods.requireReady(organisation, request.method());
         Payment payment = newPayment(organisation, request, key, requestedBy);
         payment.setMode(credentials.mode());
+        // Saved before the call: a call that times out can still be looked up.
+        payment.setProviderReference(gateway.newReference(payment));
         try {
             payment = tracker.open(payment, Instant.now());
         } catch (DataIntegrityViolationException raced) {

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { href: "/system", label: "Platforms" },
   { href: "/system/nexxnotify", label: "NexxNotify" },
+  { href: "/system/nexxpay", label: "NexxPay" },
 ];
 
 /** The system owner console's frame: its own header, apart from any platform's console. */

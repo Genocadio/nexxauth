@@ -24,6 +24,9 @@ export type OrgPaymentsConfig = Schemas["OrganisationPaymentsConfigResponse"];
 
 export type Payment = Schemas["PaymentResponse"];
 
+/** The answer to a key test: ok, or what the provider said was wrong. */
+export type PaymentKeysTest = Schemas["PaymentKeysTestResponse"];
+
 /** One step in a payment's history. */
 export type PaymentEvent = Schemas["PaymentEventResponse"];
 
@@ -48,6 +51,9 @@ export const nexxpayApi = {
 
   setCredentials: (platformSlug: string, organisationId: number, method: PaymentMethod, credentials: Record<string, string>) =>
     put<OrgPaymentMethod>(endpoints.nexxpay(platformSlug, organisationId).credentials(method), { credentials }, "platform"),
+
+  testCredentials: (platformSlug: string, organisationId: number, method: PaymentMethod) =>
+    post<PaymentKeysTest>(endpoints.nexxpay(platformSlug, organisationId).testCredentials(method), undefined, "platform"),
 
   removeCredentials: (platformSlug: string, organisationId: number, method: PaymentMethod) =>
     del<OrgPaymentMethod>(endpoints.nexxpay(platformSlug, organisationId).credentials(method), "platform"),

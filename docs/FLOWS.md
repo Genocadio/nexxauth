@@ -627,7 +627,7 @@ is intentionally side-effect-free — it can never fail or slow down the request
 Configuration flows down three layers; each can only narrow the one above.
 
 ```
-operator env (NEXXPAY_METHODS)     → offers MOMO, AIRTEL_MONEY, CARD
+system owner (nexxpay_provider_accounts) → offers MOMO, AIRTEL_MONEY, CARD (+ NexxPay's sealed keys)
 platform (platform_payment_methods) → enabled? allowByok?
 tenant (organisation_payment_methods) → enabled? mode MANAGED | BYOK (+ sealed credentials)
 ```
@@ -671,11 +671,28 @@ transaction (`webhook_deliveries`), and `WebhookDispatcher` sends them.
 `PaymentFailureCode`; their raw messages stay in logs. The provider reference is
 stored for support but never returned to the tenant.
 
-**BYOK credentials** are a small map of field names to values, AES-GCM sealed with
-`SIGNING_KEY_ENCRYPTION_KEY` and bound to `nexxpay:{organisationId}:{method}`, so a
-sealed value copied to another tenant or method does not open. Responses only say
-whether they are set. Provider integrations decide later which fields they need,
-receive them as `ProviderCredentials`, and report back as `ProviderResult`.
+**Providers plug in behind the method.** Tenants and their clients only ever see
+`PaymentMethod`, `PaymentStatus` and `PaymentFailureCode`. Each integration is one
+`PaymentProvider` bean for one method: it lists the keys it needs
+(`PaymentProviderField`: label, secret, default, options, format), and
+`ProviderCredentialRules` checks saved keys against that list — so the console
+forms, the system owner's keys and a tenant's BYOK keys all follow the provider,
+and adding Airtel Money or cards is a new bean, nothing else. A method with no
+provider bean can be offered only in sandbox.
+
+**MTN MoMo** (`MtnMomoPaymentProvider`, Collection "request to pay"): the
+`X-Reference-Id` UUID is chosen and saved before the call, so a call that timed
+out is still found; 202/409 → pending, and `PaymentStatusChecker` polls
+`GET requesttopay/{ref}` until SUCCESSFUL/FAILED (MTN's callbacks are unsigned and
+not used). MTN's reasons map to NexxPay's failure codes. The API address is a
+choice from `NEXXPAY_MOMO_BASE_URLS`, checked again on every call, so keys cannot
+point NexxPay elsewhere. MTN's sandbox takes only EUR, so there the amount is sent
+as EUR.
+
+**Keys** (NexxPay's own and BYOK) are AES-GCM sealed with
+`SIGNING_KEY_ENCRYPTION_KEY`, bound to `nexxpay:operator:{method}` or
+`nexxpay:{organisationId}:{method}`, so a sealed value copied elsewhere does not
+open. Responses never return secrets; a blank secret on save keeps the saved one.
 
 **Notification deliveries.** `OrgVerificationCodes.deliver` records every send in
 `notification_deliveries` in its own transaction (a failed send rolls the caller

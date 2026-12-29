@@ -63,6 +63,7 @@ export const endpoints = {
       config: `${org}/nexxpay/config`,
       method: (method: string) => `${org}/nexxpay/methods/${method}`,
       credentials: (method: string) => `${org}/nexxpay/methods/${method}/credentials`,
+      testCredentials: (method: string) => `${org}/nexxpay/methods/${method}/credentials/test`,
       payments: `${org}/payments`,
       paymentEvents: (paymentId: number) => `${org}/payments/${paymentId}/events`,
       paymentReview: (paymentId: number) => `${org}/payments/${paymentId}/review`,

@@ -29,9 +29,11 @@ public class PlatformPaymentMethodService {
     private final PlatformPaymentMethodRepository repository;
     private final NexxpayProperties properties;
     private final AuthAuditService audit;
+    private final NexxpayProviderAccounts accounts;
 
     public PlatformPaymentMethodService(PlatformPaymentMethodRepository repository, NexxpayProperties properties,
-                                        AuthAuditService audit) {
+                                        AuthAuditService audit, NexxpayProviderAccounts accounts) {
+        this.accounts = accounts;
         this.repository = repository;
         this.properties = properties;
         this.audit = audit;
@@ -56,7 +58,7 @@ public class PlatformPaymentMethodService {
     @Transactional
     public PlatformPaymentMethodResponse update(Platform platform, PaymentMethod method,
                                                 UpdatePlatformPaymentMethodRequest request, String actor) {
-        if (request.enabled() && !properties.offers(method)) {
+        if (request.enabled() && !accounts.offers(method)) {
             throw new ConflictException(method + " is not offered by NexxPay yet");
         }
         PlatformPaymentMethod row = repository.findByPlatformIdAndMethod(platform.getId(), method)
@@ -71,7 +73,7 @@ public class PlatformPaymentMethodService {
 
     /** A method the operator stopped offering reads as off, whatever was saved. */
     private PlatformPaymentMethodResponse view(PaymentMethod method, PlatformPaymentMethod row) {
-        boolean offered = properties.offers(method);
+        boolean offered = accounts.offers(method);
         return new PlatformPaymentMethodResponse(method, offered,
                 offered && row != null && row.isEnabled(), row != null && row.isAllowByok());
     }

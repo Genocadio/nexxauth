@@ -1,5 +1,6 @@
 package com.nexxserve.nexxauth.service.payment;
 
+import com.nexxserve.nexxauth.entity.NexxpayProviderAccount;
 import com.nexxserve.nexxauth.entity.OrganisationPaymentMethod;
 import com.nexxserve.nexxauth.security.jwt.SigningKeyCipher;
 import org.springframework.stereotype.Component;
@@ -49,6 +50,32 @@ public class PaymentCredentialSealer {
     /** Seals the row's credentials again with the current encryption key. */
     public void reseal(OrganisationPaymentMethod row) throws GeneralSecurityException {
         row.setCredentialsCiphertext(cipher.reseal(row.getCredentialsCiphertext(), boundTo(row)));
+    }
+
+    /** The operator's keys for a method, bound to that method. */
+    public void seal(NexxpayProviderAccount row, Map<String, String> credentials) {
+        row.setCredentialsCiphertext(cipher.encrypt(objectMapper.writeValueAsString(credentials), boundTo(row)));
+    }
+
+    public Map<String, String> open(NexxpayProviderAccount row) {
+        try {
+            return objectMapper.readValue(cipher.decrypt(row.getCredentialsCiphertext(), boundTo(row)), MAP);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("NexxPay's stored " + row.getMethod()
+                    + " provider keys do not open; set them again", e);
+        }
+    }
+
+    public boolean isCurrent(NexxpayProviderAccount row) {
+        return cipher.isCurrent(row.getCredentialsCiphertext());
+    }
+
+    public void reseal(NexxpayProviderAccount row) throws GeneralSecurityException {
+        row.setCredentialsCiphertext(cipher.reseal(row.getCredentialsCiphertext(), boundTo(row)));
+    }
+
+    static String boundTo(NexxpayProviderAccount row) {
+        return "nexxpay:operator:" + row.getMethod();
     }
 
     static String boundTo(OrganisationPaymentMethod row) {

@@ -108,11 +108,14 @@ export function useOrgPaymentMutations(organisationId: number) {
     mutationFn: (method: PaymentMethod) => nexxpayApi.removeCredentials(slug!, organisationId, method),
     onSuccess: refreshConfig,
   });
+  const testCredentials = useMutation({
+    mutationFn: (method: PaymentMethod) => nexxpayApi.testCredentials(slug!, organisationId, method),
+  });
   const createPayment = useMutation({
     mutationFn: (body: CreatePaymentBody) => nexxpayApi.createPayment(slug!, organisationId, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.payments(slug, organisationId) }),
   });
-  return { updateMethod, setCredentials, removeCredentials, createPayment };
+  return { updateMethod, setCredentials, removeCredentials, testCredentials, createPayment };
 }
 
 /** Nexxpay's state for service cards: off until the deployment switches it on. */

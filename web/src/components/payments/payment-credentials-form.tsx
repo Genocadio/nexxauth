@@ -1,65 +1,82 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Schemas } from "@/types/schema";
 
-type Row = { id: number; key: string; value: string };
-
-const KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,49}$/;
+export type ProviderField = Schemas["PaymentProviderField"];
+export type ProviderKeyState = Schemas["PaymentKeyState"];
 
 /**
- * Write-only provider credentials: the tenant types field names and values,
- * which are sent once and never shown again.
+ * The keys one payment provider needs, asked for as the provider describes
+ * them. Secrets are write-only: when keys are already saved, a blank secret
+ * keeps the saved one. Visible values show what is saved (`saved`), or the
+ * provider's default.
  */
-export function PaymentCredentialsForm({ pending, onSubmit, onCancel }: {
+export function PaymentCredentialsForm({ fields, saved, hasSaved, pending, submitLabel = "Save keys", onSubmit, onCancel }: {
+  fields: ProviderField[];
+  saved?: ProviderKeyState[];
+  /** Keys are already saved, so blank fields keep their saved value. */
+  hasSaved: boolean;
   pending: boolean;
+  submitLabel?: string;
   onSubmit: (credentials: Record<string, string>) => void;
-  onCancel: () => void;
+  onCancel?: () => void;
 }) {
-  const [rows, setRows] = useState<Row[]>([{ id: 0, key: "apiKey", value: "" }]);
-  const [nextId, setNextId] = useState(1);
-
-  const edit = (id: number, change: Partial<Row>) =>
-    setRows((current) => current.map((r) => (r.id === id ? { ...r, ...change } : r)));
-  const filled = rows.filter((r) => r.key.trim() && r.value);
-  const invalidKey = filled.find((r) => !KEY_PATTERN.test(r.key.trim()));
-
-  const submit = () => onSubmit(Object.fromEntries(filled.map((r) => [r.key.trim(), r.value])));
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(fields.map((f) => {
+      const state = saved?.find((s) => s.key === f.key);
+      return [f.key, f.secret ? "" : (state?.value ?? f.defaultValue ?? "")];
+    })),
+  );
+  const isSet = (key: string) => hasSaved && (saved?.find((s) => s.key === key)?.set ?? true);
+  const missing = fields.filter((f) => f.required && !values[f.key]?.trim() && !isSet(f.key));
+  const badFormat = fields.filter((f) => {
+    const value = values[f.key]?.trim();
+    return f.pattern && value ? !new RegExp(`^(?:${f.pattern})$`).test(value) : false;
+  });
 
   return (
-    <div className="space-y-2 rounded-md border p-3">
-      {rows.map((r) => (
-        <div key={r.id} className="flex gap-2">
-          <Input aria-label="Field name" placeholder="field" value={r.key} className="w-36 font-mono text-xs"
-            onChange={(e) => edit(r.id, { key: e.target.value })} />
-          <Input aria-label={`Value for ${r.key || "field"}`} type="password" autoComplete="off" placeholder="value"
-            value={r.value} onChange={(e) => edit(r.id, { value: e.target.value })} />
-          <Button type="button" size="icon" variant="ghost" aria-label="Remove field" disabled={rows.length === 1}
-            onClick={() => setRows((current) => current.filter((x) => x.id !== r.id))}>
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
-      ))}
-      {invalidKey ? (
-        <p className="text-xs text-destructive">Field names start with a letter and use letters, digits or _.</p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="outline" onClick={() => {
-          setRows((current) => [...current, { id: nextId, key: "", value: "" }]);
-          setNextId((n) => n + 1);
-        }}>
-          <Plus className="mr-1 h-4 w-4" />Field
+    <form className="space-y-3 rounded-md border p-3" onSubmit={(e) => {
+      e.preventDefault();
+      onSubmit(Object.fromEntries(fields.map((f) => [f.key, values[f.key]?.trim() ?? ""])));
+    }}>
+      {fields.map((f) => {
+        const id = `provider-field-${f.key}`;
+        const set = isSet(f.key);
+        return (
+          <div key={f.key} className="space-y-1">
+            <Label htmlFor={id}>{f.label}</Label>
+            {f.options.length > 0 ? (
+              <Select value={values[f.key]} onValueChange={(v) => setValues((c) => ({ ...c, [f.key]: v }))}>
+                <SelectTrigger id={id}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {f.options.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input id={id} type={f.secret ? "password" : "text"} autoComplete="off"
+                placeholder={f.secret && set ? "Saved — leave blank to keep" : (f.defaultValue ?? "")}
+                aria-invalid={badFormat.includes(f) || undefined}
+                value={values[f.key] ?? ""} onChange={(e) => setValues((c) => ({ ...c, [f.key]: e.target.value }))} />
+            )}
+            {f.help ? <p className="text-xs text-muted-foreground">{f.help}</p> : null}
+            {badFormat.includes(f) ? <p className="text-xs text-destructive">Not in the expected format.</p> : null}
+          </div>
+        );
+      })}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {onCancel ? <Button type="button" size="sm" variant="ghost" onClick={onCancel}>Cancel</Button> : null}
+        <Button type="submit" size="sm" disabled={pending || missing.length > 0 || badFormat.length > 0}>
+          {submitLabel}
         </Button>
-        <div className="ml-auto flex gap-2">
-          <Button type="button" size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
-          <Button type="button" size="sm" disabled={pending || filled.length === 0 || !!invalidKey} onClick={submit}>
-            Save credentials
-          </Button>
-        </div>
       </div>
-      <p className="text-xs text-muted-foreground">Stored encrypted. They are never shown again, only replaced or removed.</p>
-    </div>
+      <p className="text-xs text-muted-foreground">
+        Stored encrypted. Secret keys are never shown again, only replaced or removed.
+      </p>
+    </form>
   );
 }

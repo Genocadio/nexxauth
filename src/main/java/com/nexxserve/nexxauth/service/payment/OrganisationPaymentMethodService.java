@@ -2,6 +2,7 @@ package com.nexxserve.nexxauth.service.payment;
 
 import com.nexxserve.nexxauth.dto.request.UpdateOrganisationPaymentMethodRequest;
 import com.nexxserve.nexxauth.dto.response.OrganisationPaymentMethodResponse;
+import com.nexxserve.nexxauth.dto.response.PaymentKeysTestResponse;
 import com.nexxserve.nexxauth.dto.response.OrganisationPaymentsConfigResponse;
 import com.nexxserve.nexxauth.dto.response.PlatformPaymentMethodResponse;
 import com.nexxserve.nexxauth.entity.LogCategory;
@@ -45,11 +46,16 @@ public class OrganisationPaymentMethodService {
     private final PaymentCredentialSealer sealer;
     private final NexxpayProperties properties;
     private final AuthAuditService audit;
+    private final NexxpayProviderAccounts accounts;
+    private final PaymentGateway gateway;
 
     public OrganisationPaymentMethodService(OrganisationPaymentMethodRepository repository,
                                             PlatformPaymentMethodService platformMethods,
                                             PaymentCredentialSealer sealer, NexxpayProperties properties,
-                                            AuthAuditService audit) {
+                                            AuthAuditService audit, NexxpayProviderAccounts accounts,
+                                            PaymentGateway gateway) {
+        this.accounts = accounts;
+        this.gateway = gateway;
         this.repository = repository;
         this.platformMethods = platformMethods;
         this.sealer = sealer;
@@ -87,7 +93,10 @@ public class OrganisationPaymentMethodService {
         return view(allowed, row);
     }
 
-    /** Replaces the tenant's own credentials for the method; they are never returned. */
+    /**
+     * Saves the tenant's own keys for the method, the fields its provider asks
+     * for; a field sent blank keeps its saved value. They are never returned.
+     */
     @Transactional
     public OrganisationPaymentMethodResponse setCredentials(Organisation organisation, PaymentMethod method,
                                                             Map<String, String> credentials, String actor) {
@@ -95,8 +104,11 @@ public class OrganisationPaymentMethodService {
         if (!allowed.allowByok()) {
             throw new ConflictException("This platform does not allow own provider keys for " + method);
         }
+        PaymentProvider provider = gateway.provider(method).orElseThrow(() ->
+                new ConflictException("No " + method + " provider is integrated yet"));
         OrganisationPaymentMethod row = rowFor(organisation, method);
-        sealer.seal(row, credentials);
+        Map<String, String> saved = row.hasCredentials() ? sealer.open(row).values() : Map.of();
+        sealer.seal(row, ProviderCredentialRules.merge(provider.fields(), saved, credentials));
         row.setCredentialsUpdatedAt(Instant.now());
         repository.save(row);
         log(organisation, actor, AuthAuditService.PAYMENT_CREDENTIALS_SET,
@@ -131,7 +143,7 @@ public class OrganisationPaymentMethodService {
             throw new ConflictException(method + " payments are not enabled for this organisation");
         }
         if (row.getMode() == PaymentMode.MANAGED) {
-            return ProviderCredentials.managed();
+            return accounts.managedCredentials(method);
         }
         if (!allowed.allowByok()) {
             throw new ConflictException("This platform no longer allows own provider keys for " + method);
@@ -151,14 +163,28 @@ public class OrganisationPaymentMethodService {
      */
     @Transactional(readOnly = true)
     public ProviderCredentials credentialsFor(Payment payment) {
-        if (payment.getMode() == PaymentMode.MANAGED || payment.isSandbox()) {
+        if (payment.isSandbox()) {
             return ProviderCredentials.managed();
+        }
+        if (payment.getMode() == PaymentMode.MANAGED) {
+            return accounts.managedCredentials(payment.getMethod());
         }
         return repository.findByOrganisationIdAndMethod(payment.getOrganisation().getId(), payment.getMethod())
                 .filter(OrganisationPaymentMethod::hasCredentials)
                 .map(sealer::open)
                 .orElseThrow(() -> new IllegalStateException(
                         "The tenant's own " + payment.getMethod() + " credentials were removed"));
+    }
+
+    /** Asks the provider whether the tenant's saved keys work; no money moves. */
+    @Transactional(readOnly = true)
+    public PaymentKeysTestResponse testCredentials(Organisation organisation, PaymentMethod method) {
+        PaymentProvider provider = gateway.provider(method).orElseThrow(() ->
+                new ConflictException("No " + method + " provider is integrated yet"));
+        OrganisationPaymentMethod row = repository.findByOrganisationIdAndMethod(organisation.getId(), method)
+                .filter(OrganisationPaymentMethod::hasCredentials)
+                .orElseThrow(() -> new ConflictException("Set your " + method + " provider credentials first"));
+        return NexxpayProviderAccounts.test(provider, sealer.open(row));
     }
 
     /** Seals one page of stored BYOK credentials with the current encryption key. */
@@ -190,15 +216,17 @@ public class OrganisationPaymentMethodService {
                 .orElseGet(() -> new OrganisationPaymentMethod(organisation, method));
     }
 
-    private static OrganisationPaymentMethodResponse view(PlatformPaymentMethodResponse allowed,
-                                                          OrganisationPaymentMethod row) {
+    private OrganisationPaymentMethodResponse view(PlatformPaymentMethodResponse allowed,
+                                                   OrganisationPaymentMethod row) {
         boolean enabled = row != null && row.isEnabled();
         PaymentMode mode = row != null ? row.getMode() : PaymentMode.MANAGED;
         boolean credentialsSet = row != null && row.hasCredentials();
         boolean ready = allowed.enabled() && enabled
-                && (mode == PaymentMode.MANAGED || (allowed.allowByok() && credentialsSet));
+                && (mode == PaymentMode.MANAGED ? accounts.managedReady(allowed.method())
+                : allowed.allowByok() && credentialsSet);
         return new OrganisationPaymentMethodResponse(allowed.method(), allowed.enabled(), allowed.allowByok(),
-                enabled, mode, credentialsSet, row != null ? row.getCredentialsUpdatedAt() : null, ready);
+                enabled, mode, credentialsSet, row != null ? row.getCredentialsUpdatedAt() : null, ready,
+                NexxpayProviderAccounts.describe(gateway.provider(allowed.method()).orElse(null)));
     }
 
     private void log(Organisation organisation, String actor, String event, String detail) {

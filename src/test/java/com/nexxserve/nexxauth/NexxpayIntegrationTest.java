@@ -92,6 +92,24 @@ class NexxpayIntegrationTest {
     @Autowired
     private WebhookDeliveryRepository webhookDeliveries;
 
+    @Autowired
+    private com.nexxserve.nexxauth.repository.NexxpayProviderAccountRepository providerAccounts;
+
+    /** The system owner offers mobile money (not cards); in sandbox no keys are needed. */
+    @org.junit.jupiter.api.BeforeEach
+    void offerMobileMoney() {
+        for (PaymentMethod method : List.of(PaymentMethod.MOMO, PaymentMethod.AIRTEL_MONEY)) {
+            var row = providerAccounts.findByMethod(method)
+                    .orElseGet(() -> new com.nexxserve.nexxauth.entity.NexxpayProviderAccount(method));
+            row.setOffered(true);
+            providerAccounts.save(row);
+        }
+        providerAccounts.findByMethod(PaymentMethod.CARD).ifPresent(row -> {
+            row.setOffered(false);
+            providerAccounts.save(row);
+        });
+    }
+
     @Test
     void methodsFlowFromOperatorToPlatformToTenant() throws Exception {
         Fixture f = fixture("pay-chain");
@@ -125,37 +143,55 @@ class NexxpayIntegrationTest {
     }
 
     @Test
-    void byokCredentialsAreSealedAndNeverReturned() throws Exception {
+    void byokCredentialsFollowTheProvidersFieldsAreSealedAndNeverReturned() throws Exception {
         Fixture f = fixture("pay-byok");
-        platformMethod(f, "AIRTEL_MONEY", true, true).andExpect(status().isOk());
-        tenantMethod(f, "AIRTEL_MONEY", true, "BYOK")
-                .andExpect(jsonPath("$.ready").value(false));
+        platformMethod(f, "MOMO", true, true).andExpect(status().isOk());
+        tenantMethod(f, "MOMO", true, "BYOK")
+                .andExpect(jsonPath("$.ready").value(false))
+                .andExpect(jsonPath("$.provider.id").value("mtn-momo"))
+                .andExpect(jsonPath("$.provider.fields[?(@.key == 'apiKey')].secret").value(true));
 
-        mockMvc.perform(withBoss(put(f.orgPath() + "/nexxpay/methods/AIRTEL_MONEY/credentials"), f)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("credentials", Map.of("clientId", "id-1", "clientSecret", "s3cr3t-value")))))
+        // Only the provider's fields, all required ones, in their format.
+        credentials(f, "MOMO", Map.of("clientId", "id-1")).andExpect(status().isBadRequest());
+        credentials(f, "MOMO", Map.of("apiKey", "s3cr3t-value")).andExpect(status().isBadRequest());
+        credentials(f, "MOMO", Map.of("subscriptionKey", "sub-key", "apiUser", "not-a-uuid",
+                "apiKey", "s3cr3t-value")).andExpect(status().isBadRequest());
+        credentials(f, "MOMO", Map.of("subscriptionKey", "sub-key", "apiKey", "s3cr3t-value",
+                        "apiUser", "0b9f5c2e-6f0a-4f43-9d2b-1d9a1c7c2a11", "baseUrl", "https://evil.example"))
+                .andExpect(status().isBadRequest());
+        credentials(f, "MOMO", Map.of("subscriptionKey", "sub-key", "apiKey", "s3cr3t-value",
+                        "apiUser", "0b9f5c2e-6f0a-4f43-9d2b-1d9a1c7c2a11"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.credentialsSet").value(true))
                 .andExpect(jsonPath("$.ready").value(true))
                 .andExpect(content().string(not(containsString("s3cr3t-value"))));
         OrganisationPaymentMethod row = tenantMethods
-                .findByOrganisationIdAndMethod(f.orgId(), PaymentMethod.AIRTEL_MONEY).orElseThrow();
+                .findByOrganisationIdAndMethod(f.orgId(), PaymentMethod.MOMO).orElseThrow();
         assertThat(row.getCredentialsCiphertext()).doesNotContain("s3cr3t-value");
+        // A blank secret keeps the saved one.
+        credentials(f, "MOMO", Map.of("apiKey", "", "targetEnvironment", "mtnrwanda")).andExpect(status().isOk());
 
-        pay(f, f.server(), Map.of("method", "AIRTEL_MONEY", "amount", 500, "currency", "RWF",
-                "payer", "+250733123456"), null)
+        pay(f, f.server(), Map.of("method", "MOMO", "amount", 500, "currency", "RWF",
+                "payer", "+250788123456"), null)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.mode").value("BYOK"));
 
         // Once the platform withdraws BYOK, the tenant's BYOK method stops working.
-        platformMethod(f, "AIRTEL_MONEY", true, false).andExpect(status().isOk());
-        pay(f, f.server(), Map.of("method", "AIRTEL_MONEY", "amount", 500, "currency", "RWF",
-                "payer", "+250733123456"), null)
+        platformMethod(f, "MOMO", true, false).andExpect(status().isOk());
+        pay(f, f.server(), Map.of("method", "MOMO", "amount", 500, "currency", "RWF",
+                "payer", "+250788123456"), null)
                 .andExpect(status().isConflict());
 
-        mockMvc.perform(withBoss(delete(f.orgPath() + "/nexxpay/methods/AIRTEL_MONEY/credentials"), f))
+        mockMvc.perform(withBoss(delete(f.orgPath() + "/nexxpay/methods/MOMO/credentials"), f))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.credentialsSet").value(false));
+    }
+
+    @Test
+    void ownKeysNeedAnIntegratedProvider() throws Exception {
+        Fixture f = fixture("pay-noprov");
+        platformMethod(f, "AIRTEL_MONEY", true, true).andExpect(status().isOk());
+        credentials(f, "AIRTEL_MONEY", Map.of("clientId", "id-1")).andExpect(status().isConflict());
     }
 
     @Test
@@ -490,6 +526,12 @@ class NexxpayIntegrationTest {
         return mockMvc.perform(withBoss(put("/" + f.slug() + "/services/nexxpay/methods/" + method), f)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(Map.of("enabled", enabled, "allowByok", allowByok))));
+    }
+
+    private ResultActions credentials(Fixture f, String method, Map<String, String> values) throws Exception {
+        return mockMvc.perform(withBoss(put(f.orgPath() + "/nexxpay/methods/" + method + "/credentials"), f)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("credentials", values))));
     }
 
     private ResultActions tenantMethod(Fixture f, String method, boolean enabled, String mode) throws Exception {

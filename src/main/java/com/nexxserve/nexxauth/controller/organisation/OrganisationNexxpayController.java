@@ -4,6 +4,7 @@ import com.nexxserve.nexxauth.service.payment.PaymentAccess;
 import com.nexxserve.nexxauth.dto.request.PaymentCredentialsRequest;
 import com.nexxserve.nexxauth.dto.request.UpdateOrganisationPaymentMethodRequest;
 import com.nexxserve.nexxauth.dto.response.OrganisationPaymentMethodResponse;
+import com.nexxserve.nexxauth.dto.response.PaymentKeysTestResponse;
 import com.nexxserve.nexxauth.dto.response.OrganisationPaymentsConfigResponse;
 import com.nexxserve.nexxauth.entity.Organisation;
 import com.nexxserve.nexxauth.entity.PaymentMethod;
@@ -17,6 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -70,6 +72,16 @@ public class OrganisationNexxpayController {
         Organisation organisation = resolve(platformSlug, organisationId, requester, true);
         return methods.setCredentials(organisation, method, request.credentials(),
                 requester.auditName());
+    }
+
+    /** Asks the provider whether the saved keys work, without moving money. */
+    @PostMapping("/methods/{method}/credentials/test")
+    public PaymentKeysTestResponse testCredentials(@PathVariable String platformSlug,
+                                                   @PathVariable Long organisationId,
+                                                   @PathVariable PaymentMethod method,
+                                                   @AuthenticationPrincipal OrgActor requester) {
+        Organisation organisation = resolve(platformSlug, organisationId, requester, true);
+        return methods.testCredentials(organisation, method);
     }
 
     @DeleteMapping("/methods/{method}/credentials")

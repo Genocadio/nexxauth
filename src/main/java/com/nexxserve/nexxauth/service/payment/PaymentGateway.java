@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Routes a payment to the sandbox, or to the live provider for its method. A
@@ -26,6 +27,20 @@ public class PaymentGateway {
                 throw new IllegalStateException("Two payment providers for " + provider.method());
             }
         });
+    }
+
+    /** The live provider of {@code method}, if one is integrated. */
+    public Optional<PaymentProvider> provider(PaymentMethod method) {
+        return Optional.ofNullable(providers.get(method));
+    }
+
+    /** The reference to save before the provider is called; null for the sandbox or when the provider picks it. */
+    public String newReference(Payment payment) {
+        if (payment.isSandbox()) {
+            return null;
+        }
+        PaymentProvider provider = providers.get(payment.getMethod());
+        return provider == null ? null : provider.newReference(payment);
     }
 
     public ProviderResult charge(Payment payment, ProviderCredentials credentials) {

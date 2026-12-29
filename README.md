@@ -171,8 +171,9 @@ Overridable via environment variables.
 | `RATE_LIMIT_STORE` / `REDIS_URL` / `REDIS_VERIFY_PEER` | `in-memory` / — / `true` | use `redis` with more than one instance; Heroku Redis needs `REDIS_VERIFY_PEER=false` |
 | `SECURITY_ALERT_WEBHOOK_URL` | — | Slack/Discord incoming webhook for security alerts (also always logged as `SECURITY_ALERT`) |
 | `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | private + loopback ranges | proxies whose `X-Forwarded-For` is trusted; set it only if your proxy has a public IP |
-| `NEXXPAY_ENABLED` / `NEXXPAY_SANDBOX` | `false` / `true` | offer NexxPay at all; in sandbox payments are simulated (live provider integrations come later) |
-| `NEXXPAY_METHODS` / `NEXXPAY_CURRENCIES` | — / `RWF` | comma lists: methods offered to platforms (`MOMO`, `AIRTEL_MONEY`, `CARD`) and allowed currencies |
+| `NEXXPAY_ENABLED` / `NEXXPAY_SANDBOX` | `false` / `true` | offer NexxPay at all; in sandbox payments are simulated and no provider is called. Which methods are offered, and NexxPay's provider keys, are set in the console (System › NexxPay) |
+| `NEXXPAY_CURRENCIES` | `RWF` | comma list of allowed currencies |
+| `NEXXPAY_MOMO_BASE_URLS` | MTN sandbox, MTN production | the only MTN MoMo API addresses keys may point at (first: sandbox); timeouts `NEXXPAY_MOMO_CONNECT_TIMEOUT_MS` / `NEXXPAY_MOMO_READ_TIMEOUT_MS` (3000 / 15000) |
 | `WEBHOOK_DISPATCH_INTERVAL_MS` | `2000` | how often queued webhooks are sent; failures retry for about a day (30 s … 12 h, 9 attempts) |
 | `WEBHOOK_DISABLE_AFTER_FAILING` | `3d` | an endpoint whose every delivery has failed for this long is turned off, and the platform's super users are emailed |
 | `SCHEDULER_POOL_SIZE` | `4` | threads for scheduled jobs (webhooks, payment status checks, maintenance), so one slow job never holds up the others |
@@ -371,8 +372,8 @@ console) include `{organisationId}` in the path.
 ### NexxPay — payments
 
 NexxPay runs inside nexxauth (Nexxnotify stays a separate service). Three layers
-decide whether a tenant can take a payment method: the **operator** offers it
-(`NEXXPAY_METHODS`), the **platform** turns it on for its tenants and decides
+decide whether a tenant can take a payment method: the **system owner** offers it
+(console › System › NexxPay, which also holds NexxPay's own provider keys), the **platform** turns it on for its tenants and decides
 whether they may bring their own provider keys (BYOK), and the **tenant** turns
 it on and picks `MANAGED` (NexxPay's provider account) or `BYOK`. In sandbox mode
 the payer's last digits choose the outcome: `0000` declined, `1111` pending then
@@ -381,11 +382,14 @@ else succeeded at once.
 
 | Method & path | Auth | Description |
 |---|---|---|
+| `GET /system/services/nexxpay/config` | system owner | each method: its provider and the keys it needs (`provider.fields`), `offered`, which keys are saved (secrets only as `set`), `ready` |
+| `PUT /system/services/nexxpay/methods/{method}` | system owner | `{enabled}`: offer it to platforms (409 if no provider is integrated and not in sandbox) |
+| `PUT/DELETE /system/services/nexxpay/methods/{method}/keys`, `POST .../keys/test` | system owner | NexxPay's own provider keys (`{credentials: {key: value}}`, only the provider's fields; a blank secret keeps the saved one), or test them with the provider |
 | `GET /{slug}/services/nexxpay/config` | member | operator settings + the platform's methods (`offered`, `enabled`, `allowByok`) |
 | `PUT /{slug}/services/nexxpay/methods/{method}` | super user | `{enabled, allowByok}`; enabling a method the operator does not offer → 409 |
 | `GET .../organisations/{id}/nexxpay/config` | member | the tenant's methods (`available`, `mode`, `credentialsSet`, `ready`) |
 | `PUT .../organisations/{id}/nexxpay/methods/{method}` | super user | `{enabled, mode}`; must stay within the platform's choice (409) |
-| `PUT/DELETE .../organisations/{id}/nexxpay/methods/{method}/credentials` | super user | set (`{credentials: {field: value}}`) or remove BYOK credentials — AES-GCM sealed, never returned |
+| `PUT/DELETE .../organisations/{id}/nexxpay/methods/{method}/credentials`, `POST .../credentials/test` | super user | set (`{credentials: {key: value}}`, the fields the method's `provider` lists), remove or test BYOK keys — AES-GCM sealed, never returned |
 | `POST .../organisations/payments` | the tenant's **SERVER** client with `PAYMENTS`, or super user | `{method, amount, currency, payer, reference, description}`; `Idempotency-Key` header **required from a backend** (a repeat must match method, amount, currency, payer and reference, else 409). **201** final status (SUCCEEDED, or FAILED with its reason), **202** still PENDING, **200** repeat of the same key; `Location` points at the payment |
 | `GET .../organisations/payments[?status=&needsReview=true]`, `GET .../payments/{id}` | SERVER client, or member | the tenant's payments, newest first |
 | `POST .../payments/{id}/review` `{"note"}` | SERVER client, or super user | clear `needsReview` after a refund or reconciliation |
