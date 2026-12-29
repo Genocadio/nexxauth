@@ -173,7 +173,7 @@ Overridable via environment variables.
 | `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | private + loopback ranges | proxies whose `X-Forwarded-For` is trusted; set it only if your proxy has a public IP |
 | `NEXXPAY_ENABLED` / `NEXXPAY_SANDBOX` | `false` / `true` | offer NexxPay at all; in sandbox payments are simulated and no provider is called. Which methods are offered, and NexxPay's provider keys, are set in the console (System › NexxPay) |
 | `NEXXPAY_CURRENCIES` | `RWF` | comma list of allowed currencies |
-| `NEXXPAY_MOMO_BASE_URLS` | MTN sandbox, MTN production | the only MTN MoMo API addresses keys may point at (first: sandbox); timeouts `NEXXPAY_MOMO_CONNECT_TIMEOUT_MS` / `NEXXPAY_MOMO_READ_TIMEOUT_MS` (3000 / 15000) |
+| `NEXXPAY_MOMO_BASE_URLS` | MTN sandbox, `https://momoapi.momo.africa` (MTN Rwanda live), `https://proxy.momoapi.mtn.com` | the only MTN MoMo API addresses keys may point at (first: sandbox); timeouts `NEXXPAY_MOMO_CONNECT_TIMEOUT_MS` / `NEXXPAY_MOMO_READ_TIMEOUT_MS` (3000 / 15000) |
 | `WEBHOOK_DISPATCH_INTERVAL_MS` | `2000` | how often queued webhooks are sent; failures retry for about a day (30 s … 12 h, 9 attempts) |
 | `WEBHOOK_DISABLE_AFTER_FAILING` | `3d` | an endpoint whose every delivery has failed for this long is turned off, and the platform's super users are emailed |
 | `SCHEDULER_POOL_SIZE` | `4` | threads for scheduled jobs (webhooks, payment status checks, maintenance), so one slow job never holds up the others |

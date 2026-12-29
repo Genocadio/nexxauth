@@ -18,7 +18,8 @@ public record MtnMomoProperties(List<String> baseUrls, Integer connectTimeoutMs,
 
     public MtnMomoProperties {
         baseUrls = baseUrls == null || baseUrls.isEmpty()
-                ? List.of("https://sandbox.momodeveloper.mtn.com", "https://proxy.momoapi.mtn.com")
+                ? List.of("https://sandbox.momodeveloper.mtn.com", "https://momoapi.momo.africa",
+                        "https://proxy.momoapi.mtn.com")
                 : List.copyOf(baseUrls);
         connectTimeoutMs = connectTimeoutMs == null ? 3_000 : connectTimeoutMs;
         readTimeoutMs = readTimeoutMs == null ? 15_000 : readTimeoutMs;
