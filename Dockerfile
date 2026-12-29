@@ -85,5 +85,6 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=12 \
 
 # Exit on OOM so an orchestrator restarts a wedged JVM instead of serving
 # degraded. Kept on the command line (not in JAVA_TOOL_OPTIONS) so it cannot be
-# lost by an environment override.
-ENTRYPOINT ["java", "-XX:+ExitOnOutOfMemoryError", "-jar", "nexxauth.jar"]
+# lost by an environment override. CMD, not ENTRYPOINT, so a one-off container
+# can run another command instead (`heroku run curl ...`, `docker run IMAGE sh`).
+CMD ["java", "-XX:+ExitOnOutOfMemoryError", "-jar", "nexxauth.jar"]
